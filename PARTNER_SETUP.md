@@ -57,6 +57,14 @@ Run `supabase/migrations/20240812000005_community_fuel_stations.sql` in **SQL Ed
 SUPABASE_DB_PASSWORD='…' node scripts/apply-migration.mjs community_fuel
 ```
 
+### Permanent account deletion
+
+Test `supabase/migrations/20261130000000_account_deletion.sql` on a staging project with the vehicle-sharing, archive, and refill migrations already installed. It runs in a transaction and does not delete any account when installed. Once validated, apply that file once in the production SQL Editor. Do not reset the database or disable the refill audit trigger. Deploy the matching app update so the confirmation dialog describes what is retained.
+
+In GasTa, sign in as an admin and open **Profile → User Management → Delete user → Delete Permanently**. An admin cannot delete their own login from this screen. A hard deletion in **Supabase → Authentication → Users** invokes the same history cleanup; deleting a row in `profiles` is not account deletion. Personal profile, trips, and budgets are deleted. Refills still record the original participant IDs (without retaining a login for them); accepted expenses remain on the other drivers' budgets. Vehicles with history are archived and their existing active collaborators become viewers. A deleted user's pending expense requests are cancelled. Supabase Storage can separately block deletion if the user owns stored objects; handle those through Storage before deleting the account. Do not delete shared expenses to work around a Storage error.
+
+Before rollout, verify on staging with disposable accounts that a shared refill remains visible and the surviving driver's accepted budget amount stays the same after the other account disappears. Separately test a dashboard hard delete and that an ordinary user cannot invoke the admin delete action.
+
 ## 4. Run the app
 
 **Android Studio emulator** (start emulator first):

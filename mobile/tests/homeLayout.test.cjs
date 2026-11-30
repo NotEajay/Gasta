@@ -21,14 +21,29 @@ const basePrice = { price: 65.5, stationName: 'Petron', source: 'doe', regionCod
   bulletinDate: '2026-10-05', vsLastBulletin: -0.5, savingsOnFill: null, runnersUp: [] };
 const vehicle = { id: 'car', nickname: 'Daily drive', brand: 'Toyota', model: 'Vios',
   fuel_type_id: 'gas', fuel_efficiency_km_per_liter: 14, last_refill_price: 65.5, last_refill_at: '2026-11-05T10:00:00Z' };
-function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], trips = [], desktop = false } = {}) {
-  const pushed = [], navigated = []; const router = { push: value => pushed.push(value), navigate: value => navigated.push(value) };
+function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], trips = [], desktop = false,
+  platform = 'ios', fetchNews = async () => [], storage = new Map(), initialUser = user } = {}) {
+  const pushed = [], navigated = [], opened = [];
+  const router = { push: value => pushed.push(value), navigate: value => navigated.push(value) };
+  let currentUser = initialUser;
+  const listeners = new Set();
+  const appState = { currentState: 'active', addEventListener(event, listener) {
+    assert.equal(event, 'change'); listeners.add(listener);
+    return { remove: () => listeners.delete(listener) };
+  } };
   const h = harness(path.join(__dirname, '../app/(tabs)/home.tsx'), {
     '@/constants/Theme': theme, '@/lib/format': format,
     'expo-router': { useRouter: () => router },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 20 }) },
     '@/app/(tabs)/_layout': { floatingNavContentInset: value => 100 + value },
-    '@/context/AuthProvider': { useAuth: () => ({ user, loading: false }) },
+    '@/context/AuthProvider': { useAuth: () => ({ user: currentUser, loading: false }) },
+    '@/components/ExternalLink': { ExternalLink: 'ExternalLink' },
+    '@/lib/services/fuelNews': { fetchFuelNewsPreview: fetchNews },
+    '@react-native-async-storage/async-storage': { __esModule: true, default: {
+      getItem: async key => storage.get(key) ?? null,
+      setItem: async (key, value) => { storage.set(key, value); },
+    } },
+    'react-native': { AppState: appState, Linking: { openURL: async url => { opened.push(url); } } },
     '@/context/TabBarVisibility': { useTabBarScrollHandler: () => () => {} },
     '@/hooks/useResponsive': { useResponsive: () => ({ width: desktop ? 1440 : 390, isDesktop: desktop, contentMaxWidth: desktop ? 1120 : 359, horizontalPadding: desktop ? 48 : 24 }) },
     '@/lib/supabase': { isSupabaseConfigured: true },
@@ -41,8 +56,12 @@ function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], t
     '@/lib/services/location': { resolveCurrentPlace: async () => null },
     '@/lib/services/trips': { fetchRecentTrips: async () => trips },
     '@/lib/services/vehicles': { fetchVehicles: async () => vehicles },
-  });
-  return { h, pushed, navigated, async ready() { await h.flush({}); await h.flush(); } };
+  }, platform, {}, { '@/hooks/useHomeFuelNews': path.join(__dirname, '../hooks/useHomeFuelNews.ts') });
+  return { h, pushed, navigated, opened, storage, listeners,
+    changeAppState(state) { appState.currentState = state; listeners.forEach(listener => listener(state)); },
+    setUser(next) { currentUser = next; },
+    async ready() { await h.flush({}); await h.flush(); },
+  };
 }
 const text = node => Array.isArray(node) ? node.map(text).join(' ') : typeof node === 'string' ? node : node && typeof node === 'object' ? text(node.props?.children) : '';
 const byLabel = (h, label) => find(h.tree, node => node.props?.accessibilityLabel === label);
@@ -92,4 +111,90 @@ test('recent activity still expands and collapses after the layout change', asyn
   assert(text(env.h.tree).includes('Start 5')); assert(!text(env.h.tree).includes('Start 0'));
   byLabel(env.h, 'View 4 more activities').props.onPress(); await env.h.flush(); assert(text(env.h.tree).includes('Start 0'));
   byLabel(env.h, 'Show fewer activities').props.onPress(); await env.h.flush(); assert(!text(env.h.tree).includes('Start 0'));
+});
+
+const story = (id, hoursAgo = 0) => ({
+  id, headline: `Fuel price update ${id}`, publisher: 'Publisher News',
+  canonicalUrl: `https://news.example/${id}`, publishedAt: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
+});
+const modal = env => find(env.h.tree, node => node.type === 'Modal');
+const newsSection = env => find(env.h.tree, node => node.props?.testID === 'home-fuel-news');
+const pressModal = (env, label) => find(modal(env), node => node.type === 'Pressable' && text(node).trim() === label).props.onPress();
+
+test('web Home restores publisher headlines below the quick actions without a popup', async t => {
+  const item = story('one');
+  const env = setup({ platform: 'web', desktop: true, fetchNews: async () => [item, story('two')] });
+  t.after(() => env.h.unmount());
+  await env.ready();
+  assert.match(text(newsSection(env)), /Fuel price update one +Publisher News/);
+  assert.ok(text(env.h.tree).indexOf('Log refill') < text(env.h.tree).indexOf('Fuel news'));
+  assert.ok(find(newsSection(env), node => node.props?.href === item.canonicalUrl));
+  assert.equal(modal(env), null);
+  assert.equal(env.listeners.size, 0);
+  assert.equal(env.storage.size, 0);
+});
+
+test('mobile popup opens the newest article, remembers it across launches, and shows a newer event on resume', async t => {
+  const first = story('first', 2);
+  const latest = story('latest', 1);
+  const storage = new Map();
+  let items = [first, latest];
+  const env = setup({ platform: 'android', storage, fetchNews: async () => items });
+  await env.ready();
+  assert.match(text(modal(env)), /Fuel price update latest +Publisher News/);
+  pressModal(env, 'Read article'); await env.ready();
+  assert.deepEqual(env.opened, [latest.canonicalUrl]);
+  assert.equal(modal(env), null);
+  env.h.unmount();
+
+  const reopened = setup({ storage, fetchNews: async () => items });
+  t.after(() => reopened.h.unmount());
+  await reopened.ready(); assert.equal(modal(reopened), null);
+  items = [{ ...latest, publisher: 'Another outlet' }, first];
+  reopened.h.focus(); await reopened.ready(); assert.equal(modal(reopened), null);
+  items = [first];
+  reopened.h.focus(); await reopened.ready(); assert.equal(modal(reopened), null);
+
+  reopened.changeAppState('background');
+  const next = story('newest');
+  items = [next, latest];
+  reopened.changeAppState('active'); await reopened.ready();
+  assert.match(text(modal(reopened)), /Fuel price update newest/);
+  modal(reopened).props.onRequestClose(); await reopened.ready();
+  assert.equal(modal(reopened), null);
+  assert.match(text(newsSection(reopened)), /Fuel price update newest/);
+});
+
+test('pops up only for recent dated headlines; failures do not hide Home', async t => {
+  let items = [story('old', 200), { ...story('undated'), publishedAt: null }, story('future', -1)];
+  const env = setup({ fetchNews: async () => {
+    if (!items) throw Error('Offline');
+    return items;
+  } });
+  t.after(() => env.h.unmount());
+  await env.ready();
+  assert.equal(modal(env), null);
+  assert.match(text(newsSection(env)), /Fuel price update old/);
+  items = []; env.h.focus(); await env.ready();
+  assert.match(text(newsSection(env)), /No fuel news yet/);
+  items = null; env.h.focus(); await env.ready();
+  assert.match(text(newsSection(env)), /Fuel news unavailable/);
+  assert.match(text(env.h.tree), /Log refill/);
+});
+
+test('ignores a late fetch after blur and scopes dismissal to the signed-in account', async t => {
+  const item = story('shared');
+  let finish;
+  let fetchResult = new Promise(resolve => { finish = resolve; });
+  const env = setup({ fetchNews: () => fetchResult });
+  t.after(() => env.h.unmount());
+  await env.ready();
+  env.h.blur(); finish([item]); await env.ready();
+  assert.equal(modal(env), null);
+  fetchResult = Promise.resolve([item]);
+  env.h.focus(); await env.ready();
+  pressModal(env, 'Dismiss'); await env.ready();
+  assert.equal(modal(env), null);
+  env.setUser({ ...user, id: 'second' }); await env.ready();
+  assert.match(text(modal(env)), /Fuel price update shared/);
 });

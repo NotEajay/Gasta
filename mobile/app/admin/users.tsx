@@ -349,7 +349,7 @@ function DeleteConfirmModal({
             <Text style={styles.readonlyText}>{user.email}</Text>
           </View>
           <Text style={styles.deleteSubText}>
-            This will delete all their vehicles, trips, budgets and data. This action cannot be undone.
+            This permanently removes the login, profile, personal trips and budgets. Shared refill history and accepted expenses are kept. Vehicles needed for that history are archived. This cannot be undone.
           </Text>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}

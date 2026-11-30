@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { User } from '@supabase/supabase-js';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { floatingNavContentInset } from '@/app/(tabs)/_layout';
@@ -12,10 +12,12 @@ import AuthPrompt from '@/components/AuthPrompt';
 import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
 import BrandWordmark from '@/components/ui/BrandWordmark';
 import LoadingState from '@/components/ui/LoadingState';
+import { ExternalLink } from '@/components/ExternalLink';
 import FuelInsightsPanel from '@/components/insights/FuelInsightsPanel';
 import { GasTaColors, palette, radii, spacing } from '@/constants/Theme';
 import { useAuth } from '@/context/AuthProvider';
 import { useTabBarScrollHandler } from '@/context/TabBarVisibility';
+import { useHomeFuelNews } from '@/hooks/useHomeFuelNews';
 import { useResponsive } from '@/hooks/useResponsive';
 import { getBulletinFreshness } from '@/lib/services/fuelPrices';
 import {
@@ -171,6 +173,9 @@ function reportStatusBadge(status: string): { label: string; tone: HomeActivityT
 export default function HomeScreen() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { preview: news, dismissAlert: dismissNewsAlert } = useHomeFuelNews(
+    isSupabaseConfigured && !authLoading ? user?.id : undefined,
+  );
   const {
     contentMaxWidth,
     horizontalPadding,
@@ -478,6 +483,39 @@ export default function HomeScreen() {
     </View>
   );
 
+  const fuelNews = (
+    <View testID="home-fuel-news" style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Fuel news</Text>
+      </View>
+      <View style={styles.recentList}>
+        {news?.items.length ? news.items.map((item, index) => (
+          <ExternalLink key={item.id} href={item.canonicalUrl} asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel={`${item.headline} — ${item.publisher}`}
+              style={({ pressed }) => [styles.newsRow, index > 0 && styles.newsDivider, pressed && styles.pressed]}>
+              <View style={styles.fill}>
+                <Text numberOfLines={3} style={styles.recentTitle}>{item.headline}</Text>
+                <Text style={styles.meta}>{item.publisher}</Text>
+              </View>
+              <Ionicons name="open-outline" size={16} color={GasTaColors.forest} />
+            </Pressable>
+          </ExternalLink>
+        )) : (
+          <Text style={styles.emptyLine}>{!news ? 'Loading fuel news…' : news.unavailable ? 'Fuel news unavailable' : 'No fuel news yet'}</Text>
+        )}
+      </View>
+    </View>
+  );
+
+  const newsAlert = news?.alert?.item;
+  const openNewsAlert = () => {
+    if (!newsAlert) return;
+    dismissNewsAlert();
+    void Linking.openURL(newsAlert.canonicalUrl).catch(() => {
+      Alert.alert('Could not open article', 'You can try again from Fuel news on Home.');
+    });
+  };
+
   const insightPreview = (
     <FuelInsightsPanel userId={user.id} year={insightNow.getFullYear()} month={insightNow.getMonth() + 1}
       compact highlight onViewHistory={goToFuelHistory} />
@@ -584,6 +622,7 @@ export default function HomeScreen() {
         <View style={[styles.mainColumn, isDesktop && styles.mainColumnDesktop]}>
           {pricePreview}
           {quickActions}
+          {fuelNews}
           {isDesktop ? recentActivity : null}
         </View>
         <View style={[styles.sideColumn, isDesktop && styles.sideColumnDesktop]}>
@@ -602,6 +641,27 @@ export default function HomeScreen() {
           {!isDesktop ? recentActivity : null}
         </View>
       </View>
+      {newsAlert ? (
+        <Modal transparent animationType="fade" onRequestClose={dismissNewsAlert}>
+          <View style={styles.newsBackdrop}>
+            <View style={styles.newsDialog} accessibilityViewIsModal>
+              <ScrollView bounces={false} contentContainerStyle={styles.newsDialogContent}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>Fuel news update</Text>
+                <Text style={styles.newsDialogHeadline}>{newsAlert.headline}</Text>
+                <Text style={styles.meta}>{newsAlert.publisher}</Text>
+                <View style={styles.newsActions}>
+                  <Pressable accessibilityRole="button" onPress={dismissNewsAlert} style={styles.newsAction}>
+                    <Text style={styles.sectionLinkText}>Dismiss</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" onPress={openNewsAlert} style={[styles.newsAction, styles.newsPrimary]}>
+                    <Text style={styles.compareLabel}>Read article</Text>
+                  </Pressable>
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </ScrollView>
   );
 }
@@ -674,6 +734,15 @@ const styles = StyleSheet.create({
   pendingCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, borderRadius: 16, backgroundColor: '#FFF7E9', marginTop: 16 },
   pendingTitle: { color: GasTaColors.textPrimary, fontSize: 13, fontWeight: '600' },
   pendingValue: { color: GasTaColors.textPrimary, fontSize: 14, fontWeight: '700' },
+  newsRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  newsDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GasTaColors.glassBorderSubtle },
+  newsBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.48)' },
+  newsDialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 20, backgroundColor: GasTaColors.white },
+  newsDialogContent: { padding: 20 },
+  newsDialogHeadline: { color: GasTaColors.textPrimary, fontSize: 18, lineHeight: 25, fontWeight: '700', marginTop: 12 },
+  newsActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
+  newsAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12 },
+  newsPrimary: { backgroundColor: GasTaColors.accent },
   recentList: { borderRadius: 18, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, overflow: 'hidden' },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: GasTaColors.glassBorderSubtle },
   recentIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: GasTaColors.forestGlow },

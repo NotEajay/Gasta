@@ -94,6 +94,7 @@ test('Home preview queries newest events, caps at three, and returns only compac
     headline: `Headline ${index + 1}`,
     publisher: `Source ${index + 1}`,
     canonicalUrl: `https://publisher.example/${index + 1}`,
+    publishedAt: '2026-11-16T08:00:00Z',
   })));
   assert.deepEqual(comparable(calls.filter(([kind]) => kind === 'order')), [
     ['order', 'published_at', { ascending: false, nullsFirst: false }],
@@ -143,6 +144,7 @@ test('Home preview drops events without a visible safe article and propagates qu
     headline: 'Usable report',
     publisher: 'Publisher A',
     canonicalUrl: 'https://publisher.example/a',
+    publishedAt: '2026-11-16T08:00:00Z',
   }]);
 
   const failure = new Error('fuel_news_events is missing');
