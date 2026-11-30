@@ -71,6 +71,7 @@ export default function SavedTripsScreen() {
         fuelCostWeight: String(trip.mcda_weights.fuelCost),
         travelTimeWeight: String(trip.mcda_weights.travelTime),
         templateName: trip.name,
+        templateRunId: `${trip.id}:${Date.now()}`,
       },
     });
   };

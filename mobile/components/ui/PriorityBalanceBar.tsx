@@ -30,9 +30,9 @@ interface PriorityBalanceBarProps {
    */
   value: number;
   onChange: (value: number) => void;
-  /** Live recommended-mode fuel/fare cost, or null before a route preview exists. */
+  /** Recommended fuel/fare cost from the completed comparison, or null. */
   estimatedCost: number | null;
-  /** Live recommended-mode travel time in minutes, or null before a route preview exists. */
+  /** Recommended travel time from the completed comparison, or null. */
   estimatedTimeMinutes: number | null;
   /**
    * Label for the cost card. Own-vehicle previews say "Estimated fuel cost";
@@ -59,8 +59,8 @@ function snapToStep(value: number): number {
 }
 
 /**
- * Option A — one slider with live outcome cards for SAW cost vs time.
- * Presentation only; parent owns weights and live estimates.
+ * One slider for SAW cost vs time, with optional comparison outcomes.
+ * Presentation only; the parent owns weights and calculated results.
  */
 export default function PriorityBalanceBar({
   value,
@@ -215,7 +215,7 @@ export default function PriorityBalanceBar({
         ))}
 
         {trackWidth > 0 ? (
-          <View pointerEvents="none" style={[styles.thumb, { left: thumbLeft }]} />
+          <View pointerEvents="none" style={[styles.thumb, dark && styles.thumbDark, { left: thumbLeft }]} />
         ) : null}
       </View>
 
@@ -250,10 +250,10 @@ export default function PriorityBalanceBar({
       <Text style={[styles.weightSummary, dark && styles.endLabelDark]}>
         Fuel cost {savingsPercent}% · Travel time {timePercent}%
       </Text>
-      <View style={styles.outcomeRow}>
+      {estimatedCost != null || estimatedTimeMinutes != null ? <View style={styles.outcomeRow}>
         <View style={[styles.outcomeCard, dark && styles.outcomeCardDark]}>
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             style={[styles.outcomeLabel, dark && styles.outcomeLabelDark]}>
             {costLabel}
           </Text>
@@ -286,7 +286,7 @@ export default function PriorityBalanceBar({
               : '—'}
           </Text>
         </View>
-      </View>
+      </View> : null}
     </View>
   );
 }
@@ -310,10 +310,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.20)',
   },
   markLabelDark: {
-    color: 'rgba(255, 255, 255, 0.62)',
+    color: 'rgba(255, 255, 255, 0.8)',
   },
   markLabelSelectedDark: {
-    color: GasTaColors.creamLight,
+    color: GasTaColors.forestDark,
     fontWeight: '800',
   },
   outcomeCardDark: {
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
    * track stays translucent white.
    */
   trackFillDark: {
-    backgroundColor: GasTaColors.creamLight,
+    backgroundColor: GasTaColors.accent,
   },
   endLabel: {
     fontSize: 13,
@@ -395,8 +395,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   markPressable: {
-    paddingVertical: 4,
-    paddingHorizontal: 2,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 8,
   },
   /*
    * Dark-tone marker chips. A slightly lighter forest surface with pale text,
@@ -412,8 +414,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   markPressableDarkSelected: {
-    backgroundColor: 'rgba(255, 255, 255, 0.24)',
-    borderColor: 'rgba(255, 255, 255, 0.34)',
+    backgroundColor: GasTaColors.accent,
+    borderColor: GasTaColors.accent,
+  },
+  thumbDark: {
+    backgroundColor: GasTaColors.accent,
+    borderColor: GasTaColors.forestDark,
   },
   markLabel: {
     fontSize: 12,

@@ -121,9 +121,10 @@ function tripScreen(options = {}) {
   const timers = new Map(); let timerId = 0;
   let vehicles = options.vehicles ?? [{ id: 'v1', nickname: 'Car', brand: 'Toyota', model: 'Vios', fuel_type_id: 'gas', fuel_efficiency_km_per_liter: 14, last_refill_price: 1 }, { id: 'v2', nickname: 'Truck', brand: 'Toyota', model: 'Hilux', fuel_type_id: 'diesel', fuel_efficiency_km_per_liter: 7 }];
   const params = options.params ?? { origin: 'Start', destination: 'End', vehicleId: 'v1', templateName: 'Commute' };
-  const user = { id: 'user' }, alerts = [], saves = [], logs = [], routes = [], prices = [], pushes = [];
+  const user = { id: 'user' }, alerts = [], saves = [], logs = [], routes = [], prices = [], pushes = [], calculations = [], originRestores = [];
+  const navigation = { push: value => pushes.push(value), setParams: updates => { if (!options.retainParams) Object.assign(params, updates); } };
   const mocks = {
-    'expo-router': { useLocalSearchParams: () => params, useRouter: () => ({ push: value => pushes.push(value) }) },
+    'expo-router': { useLocalSearchParams: () => params, useRouter: () => navigation },
     'react-native': { Alert: { alert: (...args) => alerts.push(args) }, Keyboard: { dismiss() {} } },
     '@/context/AuthProvider': { useAuth: () => ({ user }) },
     '@/context/TabBarVisibility': { useTabBarScrollHandler: () => () => {} },
@@ -134,7 +135,8 @@ function tripScreen(options = {}) {
     '@/lib/services/routeSelection': { consumeRouteSelection: options.consumeRouteSelection ?? (() => null) },
     '@/lib/services/savedTrips': { createSavedTrip: async value => { saves.push(value); return options.save ? options.save(value) : {}; } },
     '@/lib/services/trips': { logTripToHistory: async value => { logs.push(value); return options.history ? options.history(value) : {}; } },
-    '@/lib/services/googleGeocoding': { getReadableAddress: value => value, searchPlaces: async () => [{ formattedAddress: 'Start', latitude: 14.6, longitude: 121 }] },
+    '@/lib/services/googleGeocoding': { getReadableAddress: value => value, searchPlaces: async () => { throw Error('Legacy geocoding endpoint must not be used'); } },
+    '@/lib/services/savedTripOrigin': { restoreSavedTripOrigin: async (...args) => { originRestores.push(args); return options.restoreOrigin ? options.restoreOrigin(...args) : { displayName: args[0], latitude: 14.6, longitude: 121 }; }, SavedTripOriginError: class extends Error {} },
     '@/lib/services/googlePlacesAutocomplete': { searchPlaceSuggestions: async () => [{ placeId: 'new', description: 'New origin' }], resolvePlaceSuggestion: options.resolvePlace ?? (async () => ({ description: 'New origin', latitude: 15, longitude: 120 })), PlacesAutocompleteError: class extends Error {} },
     '@/lib/services/googleMaps': { DirectionsError: class extends Error {}, getDrivingRoute: async (...args) => { routes.push(args); return options.route ? options.route(...args) : { distanceKm: 28, durationMinutes: 40, coordinates: [] }; } },
     '@/lib/services/location': { regionFromCoordinates: lat => lat < 15 ? 'NCR' : 'NORTH_LUZON', reverseGeocodeCityOnly: options.city ?? (async () => 'Quezon City'), matchBulletinArea: city => city },
@@ -142,11 +144,12 @@ function tripScreen(options = {}) {
     '@/lib/services/tripFuelPrice': { resolveTripFuelPrice: async value => { prices.push(value); if (options.price) return options.price(value); return { status: 'ok', price: { pricePerLiter: value.fuelTypeId === 'diesel' ? 60 : 70, sourceLabel: 'DOE bulletin', detail: 'DOE area estimate' } }; } },
   };
   for (const name of ['@/constants/Theme', '@/constants/home', '@/constants/mcda', '@/constants/tripDefaults', '@/lib/mcda', '@/lib/tripCalculator']) mocks[name] = load(name);
+  mocks['@/lib/tripCalculator'] = { calculateTripRecommendation: value => { calculations.push(value); return calculator.calculateTripRecommendation(value); } };
   const h = harness(path.join(root, 'app/(tabs)/trip/index.tsx'), mocks, 'ios', {
     AbortController, console: { log() {}, warn() {} },
     setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id),
   });
-  return { h, params, alerts, saves, logs, routes, prices, pushes, setVehicles: value => { vehicles = value; },
+  return { h, params, alerts, saves, logs, routes, prices, pushes, calculations, originRestores, setVehicles: value => { vehicles = value; },
     async settle() { await h.flush({}); for (let i = 0; i < 3; i++) { const batch = [...timers.values()]; timers.clear(); batch.forEach(fn => fn()); await h.flush(); } },
     button: label => find(h.tree, n => n.props?.label === label),
     textField: placeholder => find(h.tree, n => n.props?.placeholder === placeholder),
@@ -217,14 +220,17 @@ test('save success captures correct setup and blocks duplicate taps before reren
   assert.equal(s.saves.length, 1); assert.equal(s.saves[0].vehicleId, 'v1'); assert.equal(s.saves[0].distanceKm, 28);
   await s.h.flush(); assert.equal(s.button('Saving…').props.disabled, true);
   pending.resolve({}); await Promise.all([first, second]); await s.h.flush();
-  assert.equal(s.alerts.at(-1)[0], 'Saved'); s.h.unmount();
+  assert(find(s.h.tree, n => n.props?.children === 'Route saved'));
+  assert(find(s.h.tree, n => n.props?.testID === 'template-save-feedback'));
+  assert.equal(s.alerts.length, 0); s.h.unmount();
 });
 test('save failure remains friendly and permits retry; compare double tap cannot double-log', async () => {
   const history = deferred(); const s = tripScreen({ save: async () => { throw Error('private Postgres constraint'); }, history: () => history.promise }); await s.settle();
   const compare = s.button('Compare trip costs'); const first = compare.props.onPress(); const second = compare.props.onPress();
   assert.equal(s.logs.length, 1); history.resolve({}); await Promise.all([first, second]); await s.h.flush();
   await s.button('Save as template').props.onPress(); await s.h.flush();
-  assert.equal(s.saves.length, 1); assert.match(s.alerts.at(-1)[1], /try again/); assert(!s.alerts.flat().includes('private Postgres constraint'));
+  assert.equal(s.saves.length, 1); assert(find(s.h.tree, n => typeof n.props?.children === 'string' && /Check your connection and try again/.test(n.props.children)));
+  assert(!find(s.h.tree, n => n.props?.children === 'private Postgres constraint'));
   assert.equal(s.button('Save as template').props.disabled, false); s.h.unmount();
 });
 test('focus refresh removes a missing/archived vehicle without silently selecting a different one', async () => {
@@ -361,11 +367,13 @@ test('route selection is delivered once, without losing display names or coordin
   service.publishRouteSelection({ origin, destination }); const received = service.consumeRouteSelection();
   assert.equal(received.origin, origin); assert.equal(received.destination, destination); assert.equal(service.consumeRouteSelection(), null);
 });
-test('late save completion after unmount does not open a native alert on another screen', async () => {
+test('late save completion after unmount does not show save feedback on another screen', async () => {
   const pending = deferred(); const s = tripScreen({ save: () => pending.promise }); await s.settle();
   await s.button('Compare trip costs').props.onPress(); await s.h.flush();
   const save = s.button('Save as template').props.onPress(); s.h.unmount(); pending.resolve({}); await save;
+  await s.h.flush();
   assert.equal(s.alerts.length, 0);
+  assert(!find(s.h.tree, n => n.props?.testID === 'template-save-feedback'));
 });
 test('manual override stays accessible when automatic prices are unavailable, with accurate UI provenance', async () => {
   const s = tripScreen({ price: async () => ({ status: 'unavailable', reason: 'no_doe_price', message: 'No current fuel price.' }) }); await s.settle();
@@ -463,7 +471,7 @@ test('slider feedback shows actual percentage weights and accessibility adjustme
   assert.equal(s.changes.at(-1), .45); s.h.unmount();
 });
 const screenPriority = s => find(s.h.tree, n => n.props?.onChange && 'estimatedTimeMinutes' in n.props);
-test('live priorities repeatedly change real recommended mode, score and badge without resetting inputs or refetching route/price', async () => {
+test('priority changes wait for Compare, then use the selected weights without refetching route or price', async () => {
   const s = tripScreen({ route: async () => ({ distanceKm: 10, durationMinutes: 20 }) }); await s.settle();
   const routeCount = s.routes.length, priceCount = s.prices.length;
   assert.equal(screenPriority(s).props.value, .4);
@@ -472,18 +480,27 @@ test('live priorities repeatedly change real recommended mode, score and badge w
   for (const [p, winner] of expected) {
     screenPriority(s).props.onChange(p); await s.h.flush();
     const live = screenPriority(s).props;
-    assert.equal(live.value, p); assert.equal(live.recommendedModeLabel, winner);
-    assert.equal(live.estimatedCost, winner === 'OWN_VEHICLE' ? 50 : 26); assert.equal(live.estimatedTimeMinutes, winner === 'OWN_VEHICLE' ? 20 : 33);
+    assert.equal(live.value, p); assert.equal(live.recommendedModeLabel, null);
+    assert.equal(live.estimatedCost, null); assert.equal(live.estimatedTimeMinutes, null);
+    assert(!find(s.h.tree, n => n.type === 'Modal' && n.props.visible));
+    assert(!find(s.h.tree, n => n.props?.accessibilityLabel === 'Show last trip comparison'));
+    const count = s.calculations.length;
+    await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+    assert.equal(s.calculations.length, count + 1);
+    const compared = screenPriority(s).props;
+    assert.equal(compared.recommendedModeLabel, winner);
+    assert.equal(compared.estimatedCost, winner === 'OWN_VEHICLE' ? 50 : 26);
+    assert.equal(compared.estimatedTimeMinutes, winner === 'OWN_VEHICLE' ? 20 : 33);
     assert.equal(s.textField('Search starting point').props.value, 'Start'); assert.equal(s.textField('Search destination').props.value, 'End');
     assert(find(s.h.tree, n => n.props?.accessibilityLabel === 'Car, 14 kilometers per liter' && n.props.accessibilityState.selected));
     assert.equal(s.routes.length, routeCount); assert.equal(s.prices.length, priceCount);
     assert(find(s.h.tree, n => n.props?.accessibilityLabel === 'Show last trip comparison'));
-    if (initialScore == null) initialScore = live.estimatedCost;
-    else if (p === .5) assert.equal(live.estimatedCost, initialScore);
+    if (initialScore == null) initialScore = compared.estimatedCost;
+    else if (p === .5) assert.equal(compared.estimatedCost, initialScore);
   }
   await s.button('Compare trip costs').props.onPress(); await s.h.flush();
   assert.equal(s.logs[0].distanceKm, 10); assert.equal(s.logs[0].evaluations[0].raw.travelTime, 20);
-  assert(find(s.h.tree, n => n.props?.children === 'Best match for your selected priority'));
+  assert(find(s.h.tree, n => n.props?.children === 'Recommended'));
   s.h.unmount();
 });
 test('actual drag callbacks feed the parent’s SAW result correctly even when rapid updates are batched', async () => {
@@ -492,7 +509,10 @@ test('actual drag callbacks feed the parent’s SAW result correctly even when r
   bar.props.onChange = p => { bar.changes.push(p); screenPriority(s).props.onChange(p); }; await bar.mount();
   const routeCount = s.routes.length;
   for (const pageX of [280, 120, 200]) bar.track().props.onPanResponderMove({ nativeEvent: { pageX } });
-  await s.h.flush(); assert.equal(screenPriority(s).props.value, .5); assert.equal(screenPriority(s).props.recommendedModeLabel, 'OWN_VEHICLE');
+  await s.h.flush(); assert.equal(screenPriority(s).props.value, .5); assert.equal(screenPriority(s).props.recommendedModeLabel, null);
+  assert.equal(s.calculations.length, 0);
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(screenPriority(s).props.recommendedModeLabel, 'OWN_VEHICLE');
   assert.equal(s.routes.length, routeCount); bar.h.unmount(); s.h.unmount();
 });
 test('current full-precision priorities are saved with their corresponding evaluations; historical runs stay immutable', async () => {
@@ -500,9 +520,10 @@ test('current full-precision priorities are saved with their corresponding evalu
   await s.button('Compare trip costs').props.onPress(); await s.h.flush(); const original = JSON.stringify(s.logs[0]);
   const p = .9123456789; screenPriority(s).props.onChange(p); await s.h.flush();
   assert.equal(s.logs.length, 1); assert.equal(JSON.stringify(s.logs[0]), original);
+  assert.equal(s.button('Save as template').props.disabled, true);
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
   await s.button('Save as template').props.onPress(); await s.h.flush();
   assert.equal(s.saves[0].weights.travelTime, p); assert.equal(s.saves[0].weights.fuelCost, 1 - p);
-  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
   assert.equal(s.logs[1].weights.travelTime, p);
   const expected = calculator.calculateTripRecommendation({ ...input, distanceKm: 10, ownVehicleTravelTimeMinutes: 20, weights: mcda.weightsForTimePriority(p) });
   assert.equal(JSON.stringify(s.logs[1].evaluations), JSON.stringify(expected.evaluations));
@@ -515,4 +536,300 @@ test('priority changes retain manual fuel override and do not trigger network re
   for (const p of [0, 1, .5]) { screenPriority(s).props.onChange(p); await s.h.flush(); }
   assert.equal(s.textField('e.g. 80.00').props.value, '80'); assert.equal(s.routes.length, routeCount); assert.equal(s.prices.length, priceCount);
   await s.button('Compare trip costs').props.onPress(); await s.h.flush(); assert.equal(s.own().raw.fuelCost, 160); s.h.unmount();
+});
+
+test('selecting endpoints loads route metrics without calculating costs, recommending a mode, or recording history', async () => {
+  const s = tripScreen(); await s.settle();
+  assert(s.routes.length > 0);
+  assert(find(s.h.tree, n => n.props?.children?.[0] === '28.0'));
+  assert.equal(s.calculations.length, 0);
+  assert.equal(s.logs.length, 0);
+  assert.equal(screenPriority(s).props.estimatedCost, null);
+  assert.equal(screenPriority(s).props.recommendedModeLabel, null);
+  assert(!find(s.h.tree, n => n.type === 'Modal' && n.props.visible));
+  const routeCount = s.routes.length;
+  screenPriority(s).props.onChange(1); await s.h.flush();
+  assert.equal(s.calculations.length, 0);
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(s.calculations.length, 1);
+  assert.equal(s.calculations[0].weights.travelTime, 1);
+  assert.equal(s.routes.length, routeCount);
+  assert.equal(s.logs.length, 1);
+  assert(find(s.h.tree, n => n.type === 'Modal' && n.props.visible));
+  s.h.unmount();
+});
+
+test('changing a route clears the previous comparison and waits for another Compare press', async () => {
+  const s = tripScreen(); await s.settle();
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(s.calculations.length, 1);
+  s.textField('Search destination').props.onChangeText('New destination'); await s.settle();
+  assert.equal(s.calculations.length, 1);
+  assert.equal(s.logs.length, 1);
+  assert.equal(screenPriority(s).props.recommendedModeLabel, null);
+  assert.equal(s.button('Save as template').props.disabled, true);
+  assert(!find(s.h.tree, n => n.type === 'Modal' && n.props.visible));
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(s.calculations.length, 2);
+  assert.equal(s.logs.length, 2);
+  assert.equal(s.logs[1].destinationLabel, 'New destination');
+  s.h.unmount();
+});
+
+test('changing priorities during an in-flight comparison discards the old result and history write', async () => {
+  const pending = deferred(); let calls = 0;
+  const s = tripScreen({ route: async () => {
+    calls += 1;
+    return calls === 2 ? pending.promise : { distanceKm: 28, durationMinutes: 40 };
+  } });
+  await s.settle();
+  s.textField('Search destination').props.onChangeText('Changed destination'); await s.h.flush();
+  const comparison = s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(calls, 2);
+  screenPriority(s).props.onChange(.1); await s.h.flush();
+  pending.resolve({ distanceKm: 999, durationMinutes: 999 }); await comparison; await s.h.flush();
+  assert.equal(s.calculations.length, 0);
+  assert.equal(s.logs.length, 0);
+  assert.equal(screenPriority(s).props.recommendedModeLabel, null);
+  assert(!find(s.h.tree, n => n.type === 'Modal' && n.props.visible));
+  await s.settle(); await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(s.logs.length, 1);
+  assert.equal(s.logs[0].weights.travelTime, .1);
+  assert.equal(s.logs[0].distanceKm, 28);
+  s.h.unmount();
+});
+
+test('guided steps preserve route and priorities and do not calculate while continuing or editing', async () => {
+  const s = tripScreen(); await s.settle();
+  const step = n => find(s.h.tree, node => node.props?.accessibilityLabel?.startsWith(`Step ${n},`));
+  assert.equal(step(1).props.accessibilityState.expanded, true);
+  assert.equal(step(2).props.accessibilityState.expanded, false);
+  assert.equal(s.button('Continue to vehicle').props.disabled, false);
+  s.button('Continue to vehicle').props.onPress(); await s.h.flush();
+  assert.equal(step(1).props.accessibilityState.expanded, false);
+  assert.equal(step(2).props.accessibilityState.expanded, true);
+  assert.equal(s.button('Continue to priorities').props.disabled, false);
+  s.button('Continue to priorities').props.onPress(); await s.h.flush();
+  assert.equal(step(3).props.accessibilityState.expanded, true);
+  screenPriority(s).props.onChange(.7); await s.h.flush();
+  step(1).props.onPress(); await s.h.flush();
+  assert.equal(step(1).props.accessibilityState.expanded, true);
+  assert.equal(s.textField('Search starting point').props.value, 'Start');
+  assert.equal(s.textField('Search destination').props.value, 'End');
+  assert.equal(screenPriority(s).props.value, .7);
+  assert.equal(s.calculations.length, 0);
+  assert.equal(s.logs.length, 0);
+  step(3).props.onPress(); await s.h.flush();
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(s.logs[0].weights.travelTime, .7);
+  s.h.unmount();
+});
+
+test('guided continue buttons expose missing route and fuel inputs without losing manual entry', async () => {
+  const s = tripScreen({ params: { vehicleId: 'manual' }, vehicles: [] }); await s.settle();
+  assert.equal(s.button('Continue to vehicle').props.disabled, true);
+  assert.equal(s.button('Continue to priorities').props.disabled, true);
+  s.textField('Search starting point').props.onChangeText('Start');
+  s.textField('Search destination').props.onChangeText('End'); await s.settle();
+  assert.equal(s.button('Continue to vehicle').props.disabled, false);
+  s.button('Continue to vehicle').props.onPress(); await s.h.flush();
+  s.textField('62.50').props.onChangeText('80'); await s.h.flush();
+  assert.equal(s.button('Continue to priorities').props.disabled, false);
+  assert.equal(s.calculations.length, 0);
+  s.h.unmount();
+});
+
+test('save failure preserves entered details, retry succeeds, and the success action opens Saved trips', async () => {
+  let attempts = 0;
+  const s = tripScreen({ save: async () => { if (++attempts === 1) throw Error('private server error'); return {}; } });
+  await s.settle(); await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  await s.button('Save as template').props.onPress(); await s.h.flush();
+  assert(find(s.h.tree, n => n.props?.children === 'Couldn’t save route'));
+  assert.equal(s.textField('e.g. Work commute').props.value, 'Commute');
+  assert.equal(s.textField('Search starting point').props.value, 'Start');
+  assert.equal(s.textField('Search destination').props.value, 'End');
+  await s.button('Try again').props.onPress(); await s.h.flush();
+  assert.equal(attempts, 2);
+  assert.equal(s.logs.length, 1);
+  assert(find(s.h.tree, n => n.props?.children === 'Route saved'));
+  assert(find(s.h.tree, n => n.props?.children === 'Commute'));
+  s.button('View saved trips').props.onPress(); await s.h.flush();
+  assert.equal(s.pushes.at(-1), '/(tabs)/trip/saved');
+  assert(!find(s.h.tree, n => n.type === 'Modal' && n.props.visible));
+  assert(!find(s.h.tree, n => n.props?.testID === 'template-save-feedback'));
+  s.h.unmount();
+});
+
+test('saved origin restoration loads DOE geography through Places and rehydrates another template with the same origin', async () => {
+  const s = tripScreen(); await s.settle();
+  assert.equal(s.originRestores[0][0], 'Start');
+  assert.equal(s.prices.at(-1).regionCode, 'NCR');
+  assert.equal(s.button('Continue to priorities').props.disabled, false);
+  const count = s.originRestores.length;
+  s.params.vehicleId = 'v2'; s.params.templateName = 'Second commute';
+  await s.settle();
+  assert(s.originRestores.length > count);
+  assert.equal(s.prices.at(-1).fuelTypeId, 'diesel');
+  assert.equal(s.prices.at(-1).regionCode, 'NCR');
+  assert.equal(s.button('Continue to priorities').props.disabled, false);
+  assert.equal(s.calculations.length, 0);
+  s.h.unmount();
+});
+
+test('saved origin lookup failure is visible and retry restores current DOE prices without manual price entry', async () => {
+  let fail = true;
+  const s = tripScreen({ restoreOrigin: async label => {
+    if (fail) throw Error('private server failure');
+    return { displayName: label, latitude: 14.6, longitude: 121 };
+  } }); await s.settle();
+  assert.equal(s.prices.length, 0);
+  assert(find(s.h.tree, n => n.props?.children === 'Saved origin needs attention'));
+  assert(!find(s.h.tree, n => n.props?.children === 'private server failure'));
+  fail = false; s.button('Retry origin lookup').props.onPress(); await s.settle();
+  assert.equal(s.prices.at(-1).regionCode, 'NCR');
+  assert.equal(s.button('Continue to priorities').props.disabled, false);
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  assert.equal(s.own().raw.fuelCost, 140);
+  s.h.unmount();
+});
+
+test('editing a destination does not cancel the saved origin lookup; editing an origin prevents a late restore', async () => {
+  const pending = deferred();
+  const s = tripScreen({ restoreOrigin: () => pending.promise }); await s.settle();
+  assert(find(s.h.tree, n => n.props?.children === 'Restoring saved origin…'));
+  s.textField('Search destination').props.onChangeText('New destination'); await s.h.flush();
+  pending.resolve({ displayName: 'Start', latitude: 14.6, longitude: 121 }); await s.settle();
+  assert.equal(s.prices.at(-1).regionCode, 'NCR');
+  s.h.unmount();
+  const late = deferred();
+  const changed = tripScreen({ restoreOrigin: () => late.promise }); await changed.settle();
+  changed.textField('Search starting point').props.onChangeText('Edited origin'); await changed.h.flush();
+  late.resolve({ displayName: 'Start', latitude: 14.6, longitude: 121 }); await changed.settle();
+  assert.equal(changed.prices.length, 0);
+  assert.equal(changed.textField('Search starting point').props.value, 'Edited origin');
+  changed.h.unmount();
+});
+
+function savedOriginResolver({ suggestions = [{ placeId: 'naga', description: 'Naga City' }], point = { latitude: 13.62, longitude: 123.19 }, error } = {}) {
+  const calls = [];
+  const service = modules({ '@/lib/services/googlePlacesAutocomplete': {
+    PlacesAutocompleteError: class extends Error {},
+    searchPlaceSuggestions: async (...args) => { calls.push(['search', ...args]); if (error) throw error; return suggestions; },
+    resolvePlaceSuggestion: async (...args) => { calls.push(['details', ...args]); return point; },
+  } })('@/lib/services/savedTripOrigin');
+  return { ...service, calls };
+}
+test('saved address resolver uses Places suggestions/details and preserves the saved label and abort signal', async () => {
+  const s = savedOriginResolver(); const controller = new AbortController();
+  const point = await s.restoreSavedTripOrigin('Del Rosario, Naga City', controller.signal);
+  assert.equal(point.displayName, 'Del Rosario, Naga City');
+  assert.equal(point.latitude, 13.62); assert.equal(point.longitude, 123.19);
+  assert.equal(s.calls[0][1], 'Del Rosario, Naga City');
+  assert.equal(s.calls[0][3], controller.signal); assert.equal(s.calls[1][2], controller.signal);
+});
+test('saved pinned coordinates restore exactly while old generic current-location labels never guess geography', async () => {
+  const s = savedOriginResolver();
+  const point = await s.restoreSavedTripOrigin('Pinned location (13.62180, 123.19480)');
+  assert.equal(point.latitude, 13.6218); assert.equal(point.longitude, 123.1948);
+  for (const label of ['Current location', 'Current location · Naga City', 'Pinned location (90, 180)']) {
+    await assert.rejects(s.restoreSavedTripOrigin(label), error => error instanceof s.SavedTripOriginError && !error.canRetry);
+  }
+  assert.equal(s.calls.length, 0);
+});
+test('missing or invalid Places results do not fabricate a DOE pricing region', async () => {
+  for (const options of [{ suggestions: [] }, { point: { latitude: NaN, longitude: 123 } }, { point: { latitude: 40, longitude: -73 } }]) {
+    const s = savedOriginResolver(options);
+    await assert.rejects(s.restoreSavedTripOrigin('Saved address'), error => error instanceof s.SavedTripOriginError && !error.canRetry);
+  }
+});
+
+test('re-running an identical template clears edited origin state and restores its saved location again', async () => {
+  const s = tripScreen(); await s.settle();
+  s.textField('Search starting point').props.onChangeText('Unsaved change'); await s.settle();
+  const count = s.originRestores.length;
+  s.params.templateRunId = 'same-template:new-run'; await s.settle();
+  assert.equal(s.textField('Search starting point').props.value, 'Start');
+  assert(s.originRestores.length > count);
+  assert.equal(s.prices.at(-1).regionCode, 'NCR');
+  assert.equal(s.button('Continue to priorities').props.disabled, false);
+  assert.equal(s.calculations.length, 0);
+  s.h.unmount();
+});
+
+const summaryDone = s => find(find(s.h.tree, n => n.props?.testID === 'trip-summary-footer'), n => n.props?.label === 'Done');
+test('Done clears saved-template inputs, coordinates, overrides, catalog selection and priorities without changing saved records', async () => {
+  const s = tripScreen({ params: {origin:'Start',destination:'End',vehicleId:'v1',templateName:'Commute',fuelCostWeight:'.2',travelTimeWeight:'.8',templateRunId:'saved:1'} });
+  await s.settle(); s.button('Use my own price').props.onPress(); await s.h.flush();
+  s.textField('e.g. 80.00').props.onChangeText('80'); await s.h.flush();
+  await s.button('Compare trip costs').props.onPress(); await s.h.flush();
+  await s.button('Save as template').props.onPress(); await s.h.flush();
+  find(s.h.tree,n=>n.type==='Pressable'&&find(n.props.children,child=>child.props?.children==='Back to summary')).props.onPress();await s.h.flush();
+  const snapshot=JSON.stringify({saves:s.saves,logs:s.logs});
+  summaryDone(s).props.onPress(); await s.settle();
+  assert.equal(s.textField('Search starting point').props.value, '');
+  assert.equal(s.textField('Search destination').props.value, '');
+  assert.equal(s.textField('e.g. Work commute').props.value, '');
+  assert.equal(s.textField('Type brand or model…').props.value, '');
+  assert.equal(s.textField('14.0').props.value, '');
+  assert.equal(s.textField('62.50').props.value, '');
+  assert.equal(screenPriority(s).props.value, .4);
+  assert.equal(screenPriority(s).props.estimatedCost, null);
+  assert.equal(s.button('Continue to vehicle').props.disabled, true);
+  assert.equal(find(s.h.tree,n=>n.props?.accessibilityLabel==='Step 1, Route').props.accessibilityState.expanded,true);
+  assert(!find(s.h.tree,n=>n.type==='Modal'&&n.props.visible));
+  assert(!find(s.h.tree,n=>n.props?.testID==='template-save-feedback'));
+  assert(!find(s.h.tree,n=>n.props?.accessibilityLabel==='Show last trip comparison'));
+  assert(Object.values(s.params).every(value=>value===undefined));
+  assert.equal(JSON.stringify({saves:s.saves,logs:s.logs}),snapshot);
+  const restored=s.originRestores.length;s.h.focus();await s.settle();
+  assert.equal(s.originRestores.length,restored);
+  assert.equal(s.textField('Search starting point').props.value,'');
+  s.h.unmount();
+});
+
+test('Done ignores a pending save response while preserving its already submitted payload', async () => {
+  const pending=deferred();const s=tripScreen({save:()=>pending.promise});await s.settle();
+  await s.button('Compare trip costs').props.onPress();await s.h.flush();
+  const saving=s.button('Save as template').props.onPress();await s.h.flush();
+  assert.equal(s.saves.length,1);
+  summaryDone(s).props.onPress();await s.settle();
+  pending.resolve({});await saving;await s.settle();
+  assert.equal(s.saves[0].name,'Commute');
+  assert.equal(s.textField('e.g. Work commute').props.value,'');
+  assert.equal(s.textField('Search starting point').props.value,'');
+  assert(!find(s.h.tree,n=>n.props?.testID==='template-save-feedback'));
+  assert(!find(s.h.tree,n=>n.type==='Modal'&&n.props.visible));
+  s.h.unmount();
+});
+
+test('Done prevents a late place-detail response and history error from repopulating the next trip', async () => {
+  const history=deferred(), place=deferred();
+  const s=tripScreen({history:()=>history.promise,resolvePlace:()=>place.promise});await s.settle();
+  const comparing=s.button('Compare trip costs').props.onPress();await s.h.flush();
+  s.textField('Search starting point').props.onChangeText('Another origin');await s.settle();
+  const selecting=find(s.h.tree,n=>n.props?.accessibilityLabel==='Use New origin').props.onPress();await s.h.flush();
+  summaryDone(s).props.onPress();await s.settle();
+  place.resolve({description:'Late origin',latitude:15,longitude:120});await selecting;
+  history.reject(Error('late failure'));await comparing;await s.settle();
+  assert.equal(s.textField('Search starting point').props.value,'');
+  assert.equal(s.textField('Search destination').props.value,'');
+  assert(!find(s.h.tree,n=>typeof n.props?.children==='string'&&n.props.children.includes('could not be saved to Trip History')));
+  s.h.unmount();
+});
+
+test('Done stays reset if native navigation retains or partially clears old template parameters', async () => {
+  const s=tripScreen({retainParams:true,params:{origin:'Start',destination:'End',vehicleId:'v1',templateName:'Commute',templateRunId:'original-run'}});
+  await s.settle();await s.button('Compare trip costs').props.onPress();await s.h.flush();
+  summaryDone(s).props.onPress();await s.settle();
+  assert.equal(s.textField('Search starting point').props.value,'');
+  s.params.vehicleId=undefined;s.params.templateName=undefined;await s.settle();
+  assert.equal(s.textField('Search starting point').props.value,'');
+  assert.equal(s.textField('Search destination').props.value,'');
+  assert.equal(s.button('Continue to vehicle').props.disabled,true);
+  const restores=s.originRestores.length;s.h.focus();await s.settle();
+  assert.equal(s.originRestores.length,restores);
+  s.params.templateRunId='explicit-new-run';s.params.vehicleId='v1';s.params.templateName='Commute';await s.settle();
+  assert.equal(s.textField('Search starting point').props.value,'Start');
+  assert.equal(s.button('Continue to priorities').props.disabled,false);
+  s.h.unmount();
 });

@@ -1,14 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/Themed';
 import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
 import TripSectionHeader from '@/components/trip/TripSectionHeader';
 import LabeledInput from '@/components/ui/LabeledInput';
 import LoadingState from '@/components/ui/LoadingState';
-import ModeRankCard from '@/components/ui/ModeRankCard';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import PriorityBalanceBar from '@/components/ui/PriorityBalanceBar';
 import { DEFAULT_MCDA_WEIGHTS } from '@/constants/mcda';
@@ -53,9 +53,10 @@ import {
   searchPlaceSuggestions,
   type PlaceSuggestion,
 } from '@/lib/services/googlePlacesAutocomplete';
-import { getReadableAddress, searchPlaces } from '@/lib/services/googleGeocoding';
+import { getReadableAddress } from '@/lib/services/googleGeocoding';
+import { restoreSavedTripOrigin, SavedTripOriginError } from '@/lib/services/savedTripOrigin';
 import { useTheme } from '@/lib/useTheme';
-import type { MCDAWeights, ModeEvaluation } from '@/types/mcda';
+import type { MCDAWeights } from '@/types/mcda';
 import type { Vehicle, VehicleCatalogEntry } from '@/types';
 
 type RouteField = 'origin' | 'destination';
@@ -76,21 +77,20 @@ const EMPTY_PLACE_SEARCH: PlaceSearchState = {
   error: null,
 };
 
-const COMPARE_TRANSPORT_ROWS: {
-  code: TransportModeCode;
-  title: string;
-  tint: 'own' | 'jeepney' | 'tricycle' | 'rideHailing' | 'walking';
-}[] = [
-  { code: 'OWN_VEHICLE', title: 'Own vehicle', tint: 'own' },
-  { code: 'JEEPNEY', title: 'Jeepney', tint: 'jeepney' },
-  { code: 'TRICYCLE', title: 'Tricycle', tint: 'tricycle' },
-  { code: 'RIDE_HAILING', title: 'Ride-hailing', tint: 'rideHailing' },
-  { code: 'WALKING', title: 'Walking', tint: 'walking' },
-];
+function summaryModeIcon(mode: TransportModeCode): keyof typeof Ionicons.glyphMap {
+  switch (mode) {
+    case 'OWN_VEHICLE': return 'car-sport-outline';
+    case 'JEEPNEY': return 'bus-outline';
+    case 'TRICYCLE': return 'bicycle-outline';
+    case 'RIDE_HAILING': return 'car-outline';
+    case 'WALKING': return 'walk-outline';
+  }
+}
 
 export default function TripOptimizerScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     origin?: string;
     destination?: string;
@@ -98,15 +98,19 @@ export default function TripOptimizerScreen() {
     fuelCostWeight?: string;
     travelTimeWeight?: string;
     templateName?: string;
+    templateRunId?: string;
   }>();
   const { user } = useAuth();
   const tabBarScrollHandler = useTabBarScrollHandler();
-  const { contentMaxWidth, isDesktop } = useResponsive();
+  const { isDesktop } = useResponsive();
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
+  const tripScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [origin, setOrigin] = useState('');
   const [originLocation, setOriginLocation] = useState<RouteLocation | null>(
     null,
   );
   const [destination, setDestination] = useState('');
+  const [routeInputHeights, setRouteInputHeights] = useState({ origin: 44, destination: 44 });
   const [destinationRouteValue, setDestinationRouteValue] = useState('');
   /**
    * Destination coordinates, kept alongside the Directions string so the trip
@@ -117,6 +121,12 @@ export default function TripOptimizerScreen() {
    */
   const [destinationPoint, setDestinationPoint] = useState<RouteLocation | null>(null);
   const pickedRouteActive = useRef(false);
+  const dismissedTemplateRun = useRef<{ id: string | undefined } | null>(null);
+  const [originWasEdited, setOriginWasEdited] = useState(false);
+  const [originRestoreAttempt, setOriginRestoreAttempt] = useState(0);
+  const [originRestoration, setOriginRestoration] = useState<{
+    label: string; loading: boolean; error: string | null; canRetry: boolean;
+  } | null>(null);
   const [templateName, setTemplateName] = useState('');
   /**
    * Inline validation for the missing-template-name case. This replaces the
@@ -129,6 +139,7 @@ export default function TripOptimizerScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [catalog, setCatalog] = useState<VehicleCatalogEntry[]>([]);
   const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
+  const [catalogSearchExpanded, setCatalogSearchExpanded] = useState(false);
   const [selectedCatalogEntry, setSelectedCatalogEntry] = useState<VehicleCatalogEntry | null>(
     null,
   );
@@ -136,6 +147,10 @@ export default function TripOptimizerScreen() {
   const [weights, setWeights] = useState<MCDAWeights>(DEFAULT_MCDA_WEIGHTS);
   const [loading, setLoading] = useState(true);
   const [savingTemplate, setSavingTemplate] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{
+    kind: 'success' | 'error';
+    name: string;
+  } | null>(null);
   const [optimizing, setOptimizing] = useState(false);
   const [placeSearch, setPlaceSearch] = useState<PlaceSearchState>(EMPTY_PLACE_SEARCH);
   const [resolvingPlaceId, setResolvingPlaceId] = useState<string | null>(null);
@@ -155,6 +170,7 @@ export default function TripOptimizerScreen() {
   const routePreviewRequestId = useRef(0);
   const optimizeAbort = useRef<AbortController | null>(null);
   const saveInFlight = useRef(false);
+  const formRevision = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -169,7 +185,14 @@ export default function TripOptimizerScreen() {
   const [result, setResult] = useState<ReturnType<typeof calculateTripRecommendation> | null>(null);
 
   useEffect(() => {
+    // Native navigation can retain old template parameters while clearing them.
+    // Only a new explicit Re-run may hydrate a form that Done has finished.
+    if (dismissedTemplateRun.current &&
+      (!params.templateRunId || params.templateRunId === dismissedTemplateRun.current.id)) return;
+    dismissedTemplateRun.current = null;
     pickedRouteActive.current = false;
+    setOriginWasEdited(false);
+    setActiveStep(1);
     if (params.origin !== undefined) {
       setOrigin(params.origin);
       setOriginLocation(null);
@@ -197,6 +220,7 @@ export default function TripOptimizerScreen() {
     params.fuelCostWeight,
     params.travelTimeWeight,
     params.templateName,
+    params.templateRunId,
   ]);
 
   useFocusEffect(
@@ -204,6 +228,7 @@ export default function TripOptimizerScreen() {
       const selection = consumeRouteSelection();
       if (!selection) return;
       pickedRouteActive.current = true;
+      setActiveStep(1);
       placeResolveRequestId.current += 1;
       placeSearchRequestId.current += 1;
       placeSearchAbort.current?.abort();
@@ -253,20 +278,27 @@ export default function TripOptimizerScreen() {
     return () => { cancelled = true; };
   }, [user, params.vehicleId]));
 
-  // Templates store labels, not coordinates. Resolve their saved origin once
-  // so reopening a template can use current prices without inventing geography.
+  // Resolve restored labels through the same working Places API as manual selection.
+  // Watch actual origin state too: reopening another template with the same label
+  // can clear its coordinates even though params.origin itself has not changed.
   useEffect(() => {
-    if (!params.origin?.trim() || pickedRouteActive.current) return;
+    const label = params.origin?.trim();
+    if (!user || !label || origin.trim() !== label || originLocation || originWasEdited || pickedRouteActive.current) {
+      setOriginRestoration(null);
+      return;
+    }
     let cancelled = false;
-    const requestId = placeResolveRequestId.current;
-    void searchPlaces(params.origin).then((places) => {
-      const place = places[0];
-      if (!cancelled && requestId === placeResolveRequestId.current && place) {
-        setOriginLocation({ displayName: params.origin!, latitude: place.latitude, longitude: place.longitude });
-      }
-    }).catch(() => { /* Manual selection/price remains available if geocoding fails. */ });
-    return () => { cancelled = true; };
-  }, [params.origin]);
+    const controller = new AbortController();
+    setOriginRestoration({ label, loading: true, error: null, canRetry: true });
+    void restoreSavedTripOrigin(label, controller.signal).then((point) => {
+      if (!cancelled) setOriginLocation(point);
+    }).catch((error) => {
+      if (!cancelled) setOriginRestoration({ label, loading: false,
+        error: error instanceof SavedTripOriginError ? error.userMessage : 'Could not restore this saved origin. Check your connection and try again.',
+        canRetry: error instanceof SavedTripOriginError ? error.canRetry : true });
+    });
+    return () => { cancelled = true; controller.abort(); };
+  }, [params.origin, origin, originLocation, originWasEdited, originRestoreAttempt, user?.id]);
 
   const selectedVehicle = vehicles.find((vehicle) => vehicle.id === selectedVehicleId);
   const hasRegisteredVehicles = vehicles.length > 0;
@@ -337,9 +369,18 @@ export default function TripOptimizerScreen() {
   /**
    * The comparison result is presented in a bottom sheet, which is the single
    * canonical place it appears. The form underneath keeps its state, so
-   * dismissing the sheet never costs the user their inputs.
+   * closing the sheet keeps its inputs; Done starts a fresh trip.
    */
   const [showResultSheet, setShowResultSheet] = useState(false);
+  const [showCostBreakdown, setShowCostBreakdown] = useState(false);
+  const [showTemplateForm, setShowTemplateForm] = useState(false);
+  const [showFullRoute, setShowFullRoute] = useState(false);
+  useEffect(() => {
+    setShowCostBreakdown(false);
+    setShowTemplateForm(false);
+    setShowFullRoute(false);
+    setSaveFeedback(null);
+  }, [result]);
 
   const manualPriceValue = useMemo(() => {
     if (!isManualVehicle && !useCustomFuelPrice) return null;
@@ -641,8 +682,8 @@ export default function TripOptimizerScreen() {
    * The old preview may remain visible as "Updating", but its endpoint key
    * must match before it can be scored, compared or saved.
    *
-   * Weight changes still do not clear the route -- they live-rescore the
-   * existing distance and time.
+   * Priority changes invalidate the comparison but retain the resolved route,
+   * so the next explicit comparison does not need another Directions request.
    */
   useEffect(() => {
     optimizeRequestId.current += 1;
@@ -664,36 +705,8 @@ export default function TripOptimizerScreen() {
     origin,
     originLocation,
     selectedVehicleId,
+    weights,
   ]);
-
-  // Live SAW rescore when priorities change after a successful Optimize.
-  useEffect(() => {
-    if (resolvedRouteKey !== routeKey || routeDistanceKm == null || routeDurationMinutes == null) {
-      setResult(null);
-      return;
-    }
-
-    const fuelEfficiencyKmPerLiter = Number(efficiency.trim());
-    const price = effectiveFuelPrice;
-    if (!Number.isFinite(fuelEfficiencyKmPerLiter) || fuelEfficiencyKmPerLiter <= 0 ||
-        price == null || !Number.isFinite(price) || price <= 0 || !weightsSumToOne(weights)) {
-      setResult(null);
-      return;
-    }
-
-    try {
-      setResult(calculateTripRecommendation({
-        distanceKm: routeDistanceKm,
-        fuelPricePerLiter: price,
-        fuelEfficiencyKmPerLiter,
-        weights,
-        ownVehicleTravelTimeMinutes: routeDurationMinutes,
-      }));
-    } catch {
-      setResult(null);
-      setRouteError('These trip values could not be calculated. Check the distance, fuel price and efficiency.');
-    }
-  }, [weights, routeDistanceKm, routeDurationMinutes, efficiency, effectiveFuelPrice, routeKey, resolvedRouteKey]);
 
   /*
    * Resolve the driving route as soon as the endpoints are set.
@@ -705,8 +718,8 @@ export default function TripOptimizerScreen() {
    * the very action meant to use it.
    *
    * This resolves the route on its own, from route/directions state, so the
-   * Route card updates as soon as the endpoints settle. The optimize handler
-   * keeps its own call, because scoring needs a duration fetched at that moment.
+   * Route card updates as soon as the endpoints settle. Compare reuses this
+   * route when it matches the current endpoints, or fetches it if needed.
    *
    * Debounced so it never fires per keystroke, and guarded so a stale response
    * from a previous pair of endpoints cannot overwrite the current one. Clearing
@@ -786,6 +799,7 @@ export default function TripOptimizerScreen() {
       distanceKm: number,
     ) => {
       if (!user || !scored.recommended) return;
+      const revision = formRevision.current;
       try {
         await logTripToHistory({
           userId: user.id,
@@ -798,7 +812,7 @@ export default function TripOptimizerScreen() {
           recommendedModeCode: scored.recommended.modeCode,
         });
       } catch (error) {
-        if (mounted.current) setHistoryError('This comparison could not be saved to Trip History. Please try comparing again.');
+        if (mounted.current && revision === formRevision.current) setHistoryError('This comparison could not be saved to Trip History. Please try comparing again.');
       }
     },
     [destination, origin, selectedVehicleId, user, weights],
@@ -807,6 +821,7 @@ export default function TripOptimizerScreen() {
   const handleRouteQueryChange = useCallback(
     (field: RouteField, value: string) => {
       if (field === 'origin') {
+        setOriginWasEdited(true);
         setOrigin(value);
         setOriginLocation(null);
         setOriginPlace(null);
@@ -911,6 +926,7 @@ export default function TripOptimizerScreen() {
       });
 
       if (field === 'origin') {
+        setOriginWasEdited(true);
         setOrigin(suggestion.description);
         setOriginLocation(null);
         setOriginPlace(null);
@@ -1025,10 +1041,8 @@ export default function TripOptimizerScreen() {
       });
 
     /*
-     * Fast path: the live route preview already produced distance, duration,
-     * and (usually) a scored result. Opening the sheet immediately is what
-     * "Compare trip costs" should feel like — a second Directions round-trip
-     * is unnecessary and was easy to cancel via optimizeRequestId races.
+     * Reuse the resolved distance and duration, then score only on this button
+     * press. Selecting endpoints and adjusting priorities never score a trip.
      */
     if (resolvedRouteKey === routeKey && routeDistanceKm != null && routeDurationMinutes != null) {
       let next: ReturnType<typeof calculateTripRecommendation>;
@@ -1125,8 +1139,6 @@ export default function TripOptimizerScreen() {
     weights,
   ]);
 
-  const maxScore = result?.evaluations[0]?.weightedScore ?? 1;
-
   /**
    * Presentation helper only. `result.evaluations` is already sorted by
    * weightedScore and `result.recommended` is its first entry, so removing it
@@ -1139,24 +1151,6 @@ export default function TripOptimizerScreen() {
         : [],
     [result]
   );
-
-  /** Fast lookup for the Compare Transport preview column. */
-  const evaluationByMode = useMemo(() => {
-    const map = new Map<TransportModeCode, ModeEvaluation>();
-    if (!result) return map;
-    for (const evaluation of result.evaluations) {
-      map.set(evaluation.modeCode, evaluation);
-    }
-    return map;
-  }, [result]);
-
-  const modeRowTintStyle = {
-    own: styles.modeRowOwn,
-    jeepney: styles.modeRowJeepney,
-    tricycle: styles.modeRowTricycle,
-    rideHailing: styles.modeRowRideHailing,
-    walking: styles.modeRowWalking,
-  } as const;
 
   /**
    * User-facing presets for the same two MCDA weights.
@@ -1200,6 +1194,9 @@ export default function TripOptimizerScreen() {
     }
 
     saveInFlight.current = true;
+    const revision = formRevision.current;
+    Keyboard.dismiss();
+    setSaveFeedback(null);
     setSavingTemplate(true);
     try {
       await createSavedTrip({
@@ -1211,12 +1208,17 @@ export default function TripOptimizerScreen() {
         distanceKm: routeDistanceKm,
         weights,
       });
-      if (mounted.current) Alert.alert('Saved', 'Trip template saved. Re-run it anytime from Saved Trips.');
+      if (mounted.current && revision === formRevision.current) {
+        setShowTemplateForm(false);
+        setSaveFeedback({ kind: 'success', name });
+      }
     } catch (e) {
-      if (mounted.current) Alert.alert('Couldn’t save template', 'We couldn’t save this trip. Check that your vehicle is still active and try again.');
+      if (mounted.current && revision === formRevision.current) setSaveFeedback({ kind: 'error', name });
     } finally {
-      saveInFlight.current = false;
-      if (mounted.current) setSavingTemplate(false);
+      if (revision === formRevision.current) {
+        saveInFlight.current = false;
+        if (mounted.current) setSavingTemplate(false);
+      }
     }
   }, [
     user,
@@ -1232,6 +1234,75 @@ export default function TripOptimizerScreen() {
     weights,
   ]);
 
+  const handleDone = useCallback(() => {
+    Keyboard.dismiss();
+    dismissedTemplateRun.current = { id: params.templateRunId };
+    formRevision.current += 1;
+    optimizeRequestId.current += 1;
+    routePreviewRequestId.current += 1;
+    placeSearchRequestId.current += 1;
+    placeResolveRequestId.current += 1;
+    optimizeAbort.current?.abort();
+    optimizeAbort.current = null;
+    placeSearchAbort.current?.abort();
+    placeSearchAbort.current = null;
+    if (placeSearchTimer.current) clearTimeout(placeSearchTimer.current);
+    placeSearchTimer.current = null;
+    compareInFlight.current = null;
+    saveInFlight.current = false;
+    pickedRouteActive.current = false;
+    setShowResultSheet(false);
+    setSaveFeedback(null);
+    setSavingTemplate(false);
+    setOptimizing(false);
+    setResult(null);
+    setOrigin('');
+    setOriginLocation(null);
+    setDestination('');
+    setDestinationRouteValue('');
+    setDestinationPoint(null);
+    setRouteInputHeights({ origin: 44, destination: 44 });
+    setOriginWasEdited(true);
+    setOriginRestoreAttempt(0);
+    setOriginRestoration(null);
+    setOriginPlace(null);
+    setOriginArea(null);
+    setOriginAreaKey(null);
+    setRouteDistanceKm(null);
+    setRouteDurationMinutes(null);
+    setResolvedRouteKey(null);
+    setRoutePreviewLoading(false);
+    setRouteError(null);
+    setHistoryError(null);
+    setVehicleError(null);
+    setLastOptimizeElapsedMs(null);
+    setPlaceSearch(EMPTY_PLACE_SEARCH);
+    setResolvingPlaceId(null);
+    setSelectedVehicleId('manual');
+    setSelectedCatalogEntry(null);
+    setCatalogSearchQuery('');
+    setCatalogSearchExpanded(false);
+    setEfficiency('');
+    setManualTripFuelPrice('');
+    setUseCustomFuelPrice(false);
+    setCustomFuelPriceInput('');
+    setCustomFuelPriceError(null);
+    setCustomPriceConfirmed(false);
+    setTripFuelPrice(null);
+    setTripFuelPriceLoading(false);
+    setTemplateName('');
+    setTemplateNameError(null);
+    setWeights(DEFAULT_MCDA_WEIGHTS);
+    setShowCostBreakdown(false);
+    setShowTemplateForm(false);
+    setShowFullRoute(false);
+    setActiveStep(1);
+    // Remove template parameters so an old saved origin cannot refill the form.
+    router.setParams({ origin: undefined, destination: undefined, vehicleId: undefined,
+      fuelCostWeight: undefined, travelTimeWeight: undefined, templateName: undefined, templateRunId: undefined });
+    tripScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [router, params.templateRunId]);
+
   if (!isSupabaseConfigured) {
     return (
       <View style={styles.flex}>
@@ -1242,46 +1313,71 @@ export default function TripOptimizerScreen() {
 
   if (loading) return <LoadingState message="Loading trip data…" />;
 
+  const routeStepReady = Boolean(origin.trim() && destination.trim());
+  const vehicleStepReady = (isManualVehicle || Boolean(selectedVehicle)) &&
+    Number.isFinite(Number(efficiency)) && Number(efficiency) > 0 && effectiveFuelPrice != null;
+
+  function openStep(step: 1 | 2 | 3) {
+    Keyboard.dismiss();
+    setActiveStep(step);
+    tripScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function renderStepHeader(step: 1 | 2 | 3, title: string, summary: string) {
+    const expanded = activeStep === step;
+    const complete = step === 1 ? routeStepReady : step === 2 ? vehicleStepReady : result != null;
+    return <Pressable accessibilityRole="button" accessibilityLabel={`Step ${step}, ${title}`}
+      accessibilityState={{ expanded }} aria-expanded={expanded} onPress={() => openStep(step)}
+      style={({ pressed }) => [styles.stepHeader, pressed && styles.pressed]}>
+      <View style={[styles.stepNumber, expanded && styles.stepNumberActive, !expanded && complete && styles.stepNumberComplete]}>
+        {!expanded && complete ? <Ionicons name="checkmark" size={16} color={GasTaColors.forestDark} />
+          : <Text style={[styles.stepNumberText, expanded && styles.stepNumberTextActive]}>{step}</Text>}
+      </View>
+      <View style={styles.stepHeaderCopy}>
+        <Text style={styles.stepTitle}>{title}</Text>
+        {!expanded ? <Text style={styles.stepSummary} numberOfLines={2}>{summary}</Text> : null}
+      </View>
+      <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={GasTaColors.forestMuted} />
+    </Pressable>;
+  }
+
   return (
     <View style={styles.flex}>
     <ScrollView
+      key={formRevision.current}
+      ref={tripScrollRef}
       onScroll={tabBarScrollHandler}
       scrollEventThrottle={16}
       style={[styles.flex, { backgroundColor: theme.background }]}
       contentContainerStyle={[
         styles.padding,
-        { maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' },
+        { maxWidth: 720, alignSelf: 'center', width: '100%' },
       ]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag">
       <TripSectionHeader active="new" />
 
-      <View style={[styles.sectionsGrid, isDesktop && styles.sectionsGridDesktop]}>
+      <View style={styles.sectionsGrid}>
       {/*
         ROUTE. One warm-white surface holding the two endpoints, the map
         picker and the live distance summary. The picker, its params and the
         Google Directions call are all unchanged -- only the presentation moved
         onto a card.
       */}
-      <View style={[styles.section, isDesktop && styles.sectionDesktop]}>
-        <Text style={styles.sectionLabel}>Route</Text>
-        <View style={styles.sectionCard}>
-          {/*
-            The two endpoints are the most important content in this card, so
-            they are the largest thing in it. The label sits INSIDE the field as
-            a small uppercase eyebrow rather than above it, which puts the
-            address on the first line the eye lands on and removes a row of
-            chrome from each field.
-
-            Both remain real `TextInput`s, so typing works exactly as before and
-            there is no duplicate route state: the same `origin` / `destination`
-            values and the same `setOriginLocation(null)` on edit are all that
-            drive selection, pricing and routing.
-          */}
+      <View style={[styles.step, activeStep === 1 && styles.stepActive]}>
+        {renderStepHeader(1, 'Route', origin.trim() && destination.trim() ? `${origin.trim()} → ${destination.trim()}` : 'Choose your start and destination')}
+        <View style={[styles.stepBody, styles.routeStepBody, activeStep !== 1 && styles.hiddenStep]}>
+      <View style={styles.innerStepSection}>
+        <View style={[styles.sectionCard, styles.routeCard]}>
+          {/* Addresses wrap inside their own input area, below the field label. */}
           <View style={styles.routeFields}>
             <View style={styles.routeField}>
-              <Text style={styles.routeFieldLabel}>Origin</Text>
+              <View style={styles.routeFieldHeading}>
+                <Ionicons name="radio-button-on-outline" size={14} color={GasTaColors.forest} />
+                <Text style={styles.routeFieldLabel}>Origin</Text>
+              </View>
               <TextInput
+                accessibilityLabel="Origin"
                 value={origin}
                 onChangeText={(value) => handleRouteQueryChange('origin', value)}
                 onFocus={() => {
@@ -1291,7 +1387,14 @@ export default function TripOptimizerScreen() {
                 }}
                 placeholder="Search starting point"
                 placeholderTextColor={GasTaColors.textMuted}
-                style={styles.routeFieldInput}
+                style={[styles.routeFieldInput, { height: routeInputHeights.origin }]}
+                onContentSizeChange={({ nativeEvent }) => {
+                  const height = Math.max(44, Math.min(144, Math.ceil(nativeEvent.contentSize.height)));
+                  setRouteInputHeights((current) => current.origin === height ? current : { ...current, origin: height });
+                }}
+                multiline
+                numberOfLines={2}
+                submitBehavior="blurAndSubmit"
                 autoCorrect={false}
                 returnKeyType="search"
               />
@@ -1336,8 +1439,12 @@ export default function TripOptimizerScreen() {
             <View style={styles.routeConnector} />
 
             <View style={styles.routeField}>
-              <Text style={styles.routeFieldLabel}>Destination</Text>
+              <View style={styles.routeFieldHeading}>
+                <Ionicons name="location-outline" size={14} color={GasTaColors.forest} />
+                <Text style={styles.routeFieldLabel}>Destination</Text>
+              </View>
               <TextInput
+                accessibilityLabel="Destination"
                 value={destination}
                 onChangeText={(value) => handleRouteQueryChange('destination', value)}
                 onFocus={() => {
@@ -1350,7 +1457,14 @@ export default function TripOptimizerScreen() {
                 }}
                 placeholder="Search destination"
                 placeholderTextColor={GasTaColors.textMuted}
-                style={styles.routeFieldInput}
+                style={[styles.routeFieldInput, { height: routeInputHeights.destination }]}
+                onContentSizeChange={({ nativeEvent }) => {
+                  const height = Math.max(44, Math.min(144, Math.ceil(nativeEvent.contentSize.height)));
+                  setRouteInputHeights((current) => current.destination === height ? current : { ...current, destination: height });
+                }}
+                multiline
+                numberOfLines={2}
+                submitBehavior="blurAndSubmit"
                 autoCorrect={false}
                 returnKeyType="search"
               />
@@ -1439,14 +1553,23 @@ export default function TripOptimizerScreen() {
               })
             }
             style={({ pressed }) => [styles.pickMapPill, pressed && styles.pressed]}>
-            <Ionicons name="map-outline" size={14} color={GasTaColors.textOnForest} />
+            <Ionicons name="map-outline" size={17} color={GasTaColors.forestDark} />
             <Text style={styles.pickMapPillText}>Pick on map</Text>
+            <Ionicons name="arrow-forward" size={15} color={GasTaColors.forestDark} />
           </Pressable>
 
-          {routeError ? <Text style={styles.error}>{routeError}</Text> : null}
+          {routeError ? <Text style={[styles.error, styles.routeError]}>{routeError}</Text> : null}
         </View>
       </View>
 
+        <PrimaryButton label="Continue to vehicle" onPress={() => openStep(2)}
+          disabled={!origin.trim() || !destination.trim()} style={styles.routeContinue} />
+        </View>
+      </View>
+
+      <View style={[styles.step, activeStep === 2 && styles.stepActive]}>
+        {renderStepHeader(2, 'Vehicle & fuel', `${selectedVehicle ? selectedVehicle.nickname ?? `${selectedVehicle.brand} ${selectedVehicle.model}` : 'Other vehicle'} · ${effectiveFuelPrice != null ? `${formatPeso(effectiveFuelPrice)}/L` : 'Fuel price needed'}`)}
+        <View style={[styles.stepBody, activeStep !== 2 && styles.hiddenStep]}>
       {/*
         VEHICLE. Owned vehicles are compact selectable tiles rather than a chip
         row, because a chip row read as a filter and gave no room to show the
@@ -1454,10 +1577,10 @@ export default function TripOptimizerScreen() {
         query and `handleVehicleChipChange` are untouched -- only the control
         changed, and it calls the same handler.
       */}
-      <View style={[styles.section, isDesktop && styles.sectionDesktop]}>
-        <Text style={styles.sectionLabel}>Vehicle</Text>
+      <View style={[styles.innerStepSection, !hasRegisteredVehicles && styles.hiddenStep]}>
+        <Text style={styles.stepFieldLabel}>Your vehicle</Text>
         {vehicleError ? <Text style={styles.error}>{vehicleError}</Text> : null}
-        <View style={styles.sectionCard}>
+        <View style={styles.flatStepCard}>
           {hasRegisteredVehicles ? (
             <>
               <View style={styles.vehicleGrid}>
@@ -1480,11 +1603,7 @@ export default function TripOptimizerScreen() {
                         <Ionicons
                           name="car-outline"
                           size={15}
-                          // Selected tile is solid forest, so the icon must be
-                          // light. Using `forest` here (as an earlier pass did)
-                          // painted the icon the same colour as its own
-                          // background and made it disappear.
-                          color={selected ? GasTaColors.textOnForest : GasTaColors.forestMuted}
+                          color={selected ? GasTaColors.white : GasTaColors.forest}
                         />
                         <Text
                           numberOfLines={1}
@@ -1496,7 +1615,7 @@ export default function TripOptimizerScreen() {
                             <Ionicons
                               name="checkmark"
                               size={11}
-                              color={GasTaColors.textOnForest}
+                              color={GasTaColors.forestDark}
                             />
                           </View>
                         ) : null}
@@ -1524,9 +1643,7 @@ export default function TripOptimizerScreen() {
                     <Ionicons
                       name="add-circle-outline"
                       size={15}
-                      color={
-                        isManualVehicle ? GasTaColors.textOnForest : GasTaColors.forestMuted
-                      }
+                      color={isManualVehicle ? GasTaColors.white : GasTaColors.forest}
                     />
                     <Text
                       numberOfLines={1}
@@ -1538,7 +1655,7 @@ export default function TripOptimizerScreen() {
                     </Text>
                     {isManualVehicle ? (
                       <View style={[styles.vehicleTileCheck, styles.vehicleTileCheckOnDark]}>
-                        <Ionicons name="checkmark" size={11} color={GasTaColors.textOnForest} />
+                        <Ionicons name="checkmark" size={11} color={GasTaColors.forestDark} />
                       </View>
                     ) : null}
                   </View>
@@ -1553,25 +1670,6 @@ export default function TripOptimizerScreen() {
                 </Pressable>
               </View>
 
-              {/*
-                The selected tile already shows efficiency in its meta line,
-                but a tile meta is meant to be scannable, not authoritative.
-                This strip is the primary reading of the value, so the number is
-                set larger here and the tile keeps its compact secondary role.
-              */}
-              {selectedVehicle ? (
-                <View style={styles.effRow}>
-                  <Ionicons
-                    name="speedometer-outline"
-                    size={14}
-                    color={GasTaColors.forestMuted}
-                  />
-                  <Text style={styles.effLabel}>Fuel efficiency</Text>
-                  <Text style={styles.effValue}>
-                    {selectedVehicle.fuel_efficiency_km_per_liter} km/L
-                  </Text>
-                </View>
-              ) : null}
             </>
           ) : null}
         </View>
@@ -1584,9 +1682,9 @@ export default function TripOptimizerScreen() {
         comparing anything. Precedence is unchanged: manual > verified community
         > DOE > unavailable.
       */}
-      <View style={[styles.section, isDesktop && styles.sectionDesktop]}>
-        <Text style={styles.sectionLabel}>Fuel price</Text>
-        <View style={styles.sectionCard}>
+      <View style={styles.innerStepSection}>
+        <Text style={styles.stepFieldLabel}>Fuel price</Text>
+        <View style={styles.flatStepCard}>
           {!isManualVehicle && selectedVehicle ? (
             <>
               {/*
@@ -1606,12 +1704,16 @@ export default function TripOptimizerScreen() {
               {!useCustomFuelPrice && !tripRegion ? (
                 <View style={styles.originNeededBox}>
                   <Text style={styles.originNeededTitle}>
-                    Select an origin to load local fuel prices.
+                    {originRestoration?.loading ? 'Restoring saved origin…' : originRestoration?.error ? 'Saved origin needs attention' : 'Select an origin to load local fuel prices.'}
                   </Text>
                   <Text style={styles.originNeededBody}>
-                    Fuel pricing is based on where your trip starts. Choose a start
-                    point, or pick your current location on the map.
+                    {originRestoration?.loading ? 'Finding its location to load current local fuel prices.'
+                      : originRestoration?.error ?? 'Fuel pricing is based on where your trip starts. Choose a start point, or pick your current location on the map.'}
                   </Text>
+                  {originRestoration?.error ? <PrimaryButton size="sm" variant="secondary"
+                    label={originRestoration.canRetry ? 'Retry origin lookup' : 'Choose starting point'}
+                    onPress={() => originRestoration.canRetry ? setOriginRestoreAttempt((value) => value + 1) : openStep(1)}
+                    style={styles.originRestoreButton} /> : null}
                 </View>
               ) : !useCustomFuelPrice && (missingFuelPrice || tripFuelPriceLoading) ? (
               <View style={styles.warnBox}>
@@ -1631,11 +1733,6 @@ export default function TripOptimizerScreen() {
               </View>
             ) : (
               <>
-                <View style={styles.statRow}>
-                  <Text style={styles.statLabel}>Fuel efficiency</Text>
-                  <Text style={styles.statValue}>{efficiency} km/L</Text>
-                </View>
-                <View style={styles.statDivider} />
                 <View style={styles.statRow}>
                   <Text style={styles.statLabel}>{useCustomFuelPrice ? 'Trip fuel price' : 'Current fuel price'}</Text>
                   <View style={styles.statValueBlock}>
@@ -1700,7 +1797,7 @@ export default function TripOptimizerScreen() {
                   {!customPriceConfirmed ? (
                     <View style={styles.overrideButtonsRow}>
                       <PrimaryButton
-                        label="Done"
+                        label="Apply price"
                         variant="primary"
                         size="sm"
                         onPress={() => {
@@ -1763,10 +1860,19 @@ export default function TripOptimizerScreen() {
           <>
             <Text style={styles.sectionHint}>
               {hasRegisteredVehicles
-                ? 'Search the catalog to fill efficiency, then enter the fuel price for this trip.'
-                : 'No vehicle registered. Search the catalog or enter fuel details manually.'}
+                ? 'Enter efficiency and price for this trip.'
+                : 'Enter your vehicle’s efficiency and fuel price.'}
             </Text>
 
+            <Pressable accessibilityRole="button" accessibilityLabel="Look up a vehicle"
+              accessibilityState={{ expanded: catalogSearchExpanded }} aria-expanded={catalogSearchExpanded}
+              onPress={() => { Keyboard.dismiss(); setCatalogSearchExpanded((value) => !value); }}
+              style={({ pressed }) => [styles.catalogToggle, pressed && styles.pressed]}>
+              <Ionicons name="search-outline" size={17} color={GasTaColors.forest} />
+              <Text style={styles.catalogToggleText}>{selectedCatalogEntry ? `${selectedCatalogEntry.brand} ${selectedCatalogEntry.model}` : 'Look up a vehicle'}</Text>
+              <Ionicons name={catalogSearchExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={GasTaColors.forest} />
+            </Pressable>
+            <View style={!catalogSearchExpanded && styles.hiddenStep}>
             <LabeledInput
               label="Search vehicle catalog"
               value={catalogSearchQuery}
@@ -1817,6 +1923,8 @@ export default function TripOptimizerScreen() {
               </View>
             ) : null}
 
+            </View>
+
             <LabeledInput
               label="Fuel efficiency (km/L)"
               value={efficiency}
@@ -1826,13 +1934,6 @@ export default function TripOptimizerScreen() {
               onSubmitEditing={() => Keyboard.dismiss()}
               placeholder="14.0"
             />
-            {!selectedCatalogEntry ? (
-              <Text style={styles.hint}>
-                Tip: pick a catalog car to auto-fill, or use a typical sedan range of about
-                12–15 km/L.
-              </Text>
-            ) : null}
-
             <LabeledInput
               label="Fuel price (₱/L)"
               value={manualTripFuelPrice}
@@ -1848,89 +1949,25 @@ export default function TripOptimizerScreen() {
         </View>
       </View>
 
-      {/*
-        COMPARE TRANSPORT. Live preview costs fill in once a route + fuel price
-        exist (same SAW numbers the result sheet uses). Source notes stay so a
-        jeepney estimate is never read as a confirmed booking fare.
-      */}
-      <View style={[styles.section, isDesktop && styles.sectionDesktop]}>
-        <Text style={styles.sectionLabel}>Compare transport</Text>
-        <Text style={styles.sectionCostNote}>
-          Estimated out-of-pocket trip cost for each option (what you will spend, not savings).
-        </Text>
-        <View style={[styles.sectionCard, styles.modeList]}>
-          {COMPARE_TRANSPORT_ROWS.map((row) => {
-            const evaluation = evaluationByMode.get(row.code);
-            const isRecommended = result?.recommended?.modeCode === row.code;
-            const ineligible =
-              result != null &&
-              evaluation == null &&
-              row.code !== 'OWN_VEHICLE';
-            const previewHint =
-              routeDistanceKm == null
-                ? 'Set a route'
-                : effectiveFuelPrice == null
-                  ? 'Need fuel price'
-                  : 'Updating…';
-            return (
-              <View
-                key={row.code}
-                style={[
-                  styles.modeRow,
-                  modeRowTintStyle[row.tint],
-                  isRecommended && styles.modeRowRecommended,
-                ]}>
-                <View style={styles.modeRowBody}>
-                  <View style={styles.modeRowTitleRow}>
-                    <Text style={styles.modeRowTitle}>{row.title}</Text>
-                    {isRecommended ? (
-                      <Text style={styles.modeRowBadge}>Best match</Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.modeRowNote}>
-                    {row.code === 'WALKING' ? 'No fare' : modeFareNote(row.code)}
-                  </Text>
-                </View>
-                <View style={styles.modeRowMetrics}>
-                  <Text style={styles.modeRowCostLabel}>Trip cost</Text>
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.7}
-                    style={styles.modeRowCost}>
-                    {evaluation
-                      ? formatPeso(evaluation.raw.fuelCost)
-                      : ineligible
-                        ? 'N/A'
-                        : '—'}
-                  </Text>
-                  <Text style={styles.modeRowTime}>
-                    {evaluation
-                      ? `${Math.round(evaluation.raw.travelTime)} min`
-                      : ineligible
-                        ? 'Too far'
-                        : previewHint}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
+        <PrimaryButton label="Continue to priorities" onPress={() => openStep(3)}
+          disabled={!vehicleStepReady} style={styles.stepContinue} />
         </View>
       </View>
 
+      <View style={[styles.step, activeStep === 3 && styles.stepActive]}>
+        {renderStepHeader(3, 'Priorities & compare', `${Math.round(weights.fuelCost * 100)}% cost · ${Math.round(weights.travelTime * 100)}% time`)}
+        <View style={[styles.stepBody, activeStep !== 3 && styles.hiddenStep]}>
       {/*
-        Option A priority UI: one slider + live outcome cards. The slider and
-        SAW weights are the same state — dragging rescores an existing route
-        without a new Directions call.
+        The slider sets the two SAW weights. Results appear only when the user
+        presses Compare; changing priority keeps the resolved route available.
       */}
       <View style={[styles.prefBlock, isDesktop && styles.fullWidthDesktop]}>
         <View style={styles.prefHeadRow}>
-          <Ionicons name="options-outline" size={15} color="rgba(255, 255, 255, 0.8)" />
-          <Text style={[styles.prefTitle, styles.prefTitleOnDark]}>What matters more?</Text>
+          <Ionicons name="options-outline" size={18} color={GasTaColors.accent} />
+          <Text style={styles.prefTitle}>What matters more?</Text>
         </View>
-        <Text style={[styles.prefHint, styles.prefHintOnDark]}>
-          Drag to balance saving money and travel time. Preview updates when a
-          route and fuel price are ready.
+        <Text style={styles.prefHint}>
+          Choose what matters most for this trip.
         </Text>
 
         <PriorityBalanceBar
@@ -1949,7 +1986,7 @@ export default function TripOptimizerScreen() {
         />
 
         {!weightsSumToOne(weights) ? (
-          <Text style={[styles.tuneError, styles.tuneErrorOnDark]}>Weights must sum to 1.0</Text>
+          <Text style={styles.tuneError}>Weights must sum to 1.0</Text>
         ) : null}
       </View>
 
@@ -1958,8 +1995,8 @@ export default function TripOptimizerScreen() {
           untouched. */}
       <View style={[styles.ctaBlock, isDesktop && styles.fullWidthDesktop]}>
         <PrimaryButton
-          label={optimizing ? 'Finding route…' : 'Compare trip costs'}
-          variant="secondary"
+          label={optimizing ? 'Comparing…' : 'Compare trip costs'}
+          variant="primary"
           onPress={handleOptimize}
           disabled={optimizing}
           style={styles.optimizeBtn}
@@ -1993,6 +2030,8 @@ export default function TripOptimizerScreen() {
           </Text>
         </Pressable>
       ) : null}
+        </View>
+      </View>
       </View>
     </ScrollView>
 
@@ -2005,155 +2044,140 @@ export default function TripOptimizerScreen() {
         visible={showResultSheet && result?.recommended != null}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowResultSheet(false)}>
-        <View style={styles.sheetBackdrop}>
+        onRequestClose={() => saveFeedback ? setSaveFeedback(null) : setShowResultSheet(false)}>
+        <View style={[styles.sheetBackdrop, saveFeedback && styles.saveFeedbackBackdrop]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Dismiss trip comparison"
-            style={styles.sheetBackdropDismiss}
-            onPress={() => setShowResultSheet(false)}
+            accessibilityLabel={saveFeedback ? 'Dismiss save message' : 'Dismiss trip comparison'}
+            style={saveFeedback ? StyleSheet.absoluteFill : styles.sheetBackdropDismiss}
+            onPress={() => saveFeedback ? setSaveFeedback(null) : setShowResultSheet(false)}
           />
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.receiptHead}>
-              <Text style={styles.sheetKicker}>Trip summary</Text>
-              <Text style={styles.receiptRoute} numberOfLines={1}>
-                {origin.trim() || 'Origin'} → {destination.trim() || 'Destination'}
-              </Text>
+          {saveFeedback ? <View accessibilityViewIsModal accessibilityRole="alert" accessibilityLiveRegion="polite"
+            style={styles.saveFeedbackCard} testID="template-save-feedback">
+            <ScrollView style={styles.saveFeedbackBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <View style={[styles.saveFeedbackIcon, saveFeedback.kind === 'error' && styles.saveFeedbackErrorIcon]}>
+              <Ionicons name={saveFeedback.kind === 'success' ? 'bookmark' : 'alert-circle-outline'} size={28}
+                color={saveFeedback.kind === 'success' ? GasTaColors.forestDark : palette.danger} />
             </View>
-            <ScrollView
-              style={styles.sheetBody}
-              contentContainerStyle={styles.sheetBodyContent}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
-              <View style={styles.receiptTotal}>
-                <Text style={styles.receiptTotalLabel}>Recommended option · Total trip cost</Text>
-                <Text style={styles.hint}>Best match for your selected priority</Text>
-                <Text style={styles.hint}>
-                  Priority: {100 - Math.round(weights.travelTime * 100)}% fuel cost · {Math.round(weights.travelTime * 100)}% travel time
-                </Text>
-                <Text style={styles.receiptTotalMode}>
-                  {result ? transportModeLabel(result.recommended.modeCode) : ''}
-                </Text>
-                <Text
-                  style={styles.receiptTotalValue}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}>
-                  {result ? formatPeso(result.recommended.raw.fuelCost) : ''}
-                </Text>
-                <Text style={styles.receiptCostTypeTag}>
-                  Estimated cost to take this trip (what you will spend, not savings)
-                </Text>
-                {recommendedCost?.sourceNote ? (
-                  <Text style={styles.receiptNote}>{recommendedCost.sourceNote}</Text>
-                ) : null}
-              </View>
-
-              {ownVehicleBreakdown ? (
-                <>
-                  <Text style={styles.receiptSectionLabel}>Breakdown</Text>
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptRowLabel}>Distance</Text>
-                    <Text style={styles.receiptRowValue}>
-                      {ownVehicleBreakdown.distanceKm.toFixed(1)} km
-                    </Text>
-                  </View>
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptRowLabel}>Fuel efficiency</Text>
-                    <Text style={styles.receiptRowValue}>
-                      {ownVehicleBreakdown.efficiencyKmPerLiter} km/L
-                    </Text>
-                  </View>
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptRowLabel}>Fuel needed</Text>
-                    <Text style={styles.receiptRowValue}>
-                      {ownVehicleBreakdown.litersNeeded.toFixed(2)} L
-                    </Text>
-                  </View>
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptRowLabel}>Fuel price</Text>
-                    <Text style={styles.receiptRowValue}>
-                      {formatPeso(ownVehicleBreakdown.pricePerLiter)}/L
-                    </Text>
-                  </View>
-                  {fuelPriceProvenance ? (
-                    <Text style={styles.receiptNote}>
-                      {fuelPriceProvenance.label} · {fuelPriceProvenance.detail}
-                    </Text>
-                  ) : null}
-                  <View style={styles.receiptDivider} />
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptRowLabelStrong}>Total trip cost (you spend)</Text>
-                    <Text style={styles.receiptRowValueStrong}>
-                      {formatPeso(ownVehicleBreakdown.totalCost)}
-                    </Text>
-                  </View>
-                  {selectedVehicle ? (
-                    <Text style={styles.receiptNote}>
-                      {selectedVehicle.nickname ??
-                        `${selectedVehicle.brand} ${selectedVehicle.model}`}{' '}
-                        · {ownVehicleBreakdown.efficiencyKmPerLiter} km/L
-                    </Text>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <Text style={styles.receiptSectionLabel}>Trip</Text>
-                  {routeDistanceKm != null ? (
-                    <View style={styles.receiptRow}>
-                      <Text style={styles.receiptRowLabel}>Distance</Text>
-                      <Text style={styles.receiptRowValue}>
-                        {routeDistanceKm.toFixed(1)} km
-                      </Text>
-                    </View>
-                  ) : null}
-                  {result ? (
-                    <View style={styles.receiptRow}>
-                      <Text style={styles.receiptRowLabel}>Travel time</Text>
-                      <Text style={styles.receiptRowValue}>
-                        {Math.round(result.recommended.raw.travelTime)} min
-                      </Text>
-                    </View>
-                  ) : null}
-                  {recommendedCost?.disclaimer ? (
-                    <Text style={styles.receiptNote}>{recommendedCost.disclaimer}</Text>
-                  ) : null}
-                  <View style={styles.receiptDivider} />
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptRowLabelStrong}>Total trip cost (you spend)</Text>
-                    <Text style={styles.receiptRowValueStrong}>
+            <Text accessibilityRole="header" style={styles.saveFeedbackTitle}>{saveFeedback.kind === 'success' ? 'Route saved' : 'Couldn’t save route'}</Text>
+            <Text style={styles.saveFeedbackName} numberOfLines={3}>{saveFeedback.name}</Text>
+            <Text style={styles.saveFeedbackMessage}>{saveFeedback.kind === 'success'
+              ? 'Your template is ready in Saved trips. Open it anytime to compare this route again.'
+              : 'Your details are still here. Check your connection and try again. If you chose a registered vehicle, make sure it is still active.'}</Text>
+            </ScrollView>
+            <PrimaryButton label={saveFeedback.kind === 'success' ? 'View saved trips' : 'Try again'}
+              onPress={saveFeedback.kind === 'success' ? () => {
+                setSaveFeedback(null);
+                setShowResultSheet(false);
+                router.push('/(tabs)/trip/saved');
+              } : handleSaveTemplate} style={styles.saveFeedbackPrimary} />
+            <Pressable accessibilityRole="button" onPress={() => setSaveFeedback(null)}
+              style={({ pressed }) => [styles.saveFeedbackSecondary, pressed && styles.pressed]}>
+              <Text style={styles.saveFeedbackSecondaryText}>{saveFeedback.kind === 'success' ? 'Back to summary' : 'Back to template'}</Text>
+            </Pressable>
+          </View> : null}
+          <View accessibilityViewIsModal style={[styles.sheet, isDesktop && styles.sheetDesktop, { paddingBottom: Math.max(insets.bottom, 16) }, saveFeedback && styles.hiddenStep]}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.summaryHeader}>
+              <Text accessibilityRole="header" style={styles.summaryTitle}>Trip summary</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close trip summary"
+                onPress={() => setShowResultSheet(false)} style={styles.summaryClose}>
+                <Ionicons name="close" size={22} color={GasTaColors.forestDark} />
+              </Pressable>
+            </View>
+            <ScrollView style={styles.sheetBody} contentContainerStyle={styles.sheetBodyContent}
+              keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <View style={styles.summaryHero} testID="trip-summary-recommendation">
+                <View style={styles.summaryBadge}><Ionicons name="checkmark-circle" size={14} color={GasTaColors.forestDark} />
+                  <Text style={styles.summaryBadgeText}>Recommended</Text></View>
+                <Text style={styles.summaryMode}>{result ? transportModeLabel(result.recommended.modeCode) : ''}</Text>
+                <View style={styles.summaryMetrics}>
+                  <View style={styles.summaryCostBlock}>
+                    <Text style={styles.summaryMetricLabel}>{result?.recommended.modeCode === 'OWN_VEHICLE' ? 'Estimated fuel cost' : 'Estimated fare'}</Text>
+                    <Text style={styles.summaryCost} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
                       {result ? formatPeso(result.recommended.raw.fuelCost) : ''}
                     </Text>
                   </View>
-                </>
-              )}
+                  <View style={styles.summaryTimeBlock}>
+                    <Text style={styles.summaryMetricLabel}>Travel time</Text>
+                    <Text style={styles.summaryTime} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      {result ? `${Math.round(result.recommended.raw.travelTime)} min` : '—'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.summaryPriority}>
+                  <Ionicons name="options-outline" size={14} color={GasTaColors.accent} />
+                  <Text style={styles.summaryPriorityText}>{Math.round(weights.fuelCost * 100)}% cost · {Math.round(weights.travelTime * 100)}% time</Text>
+                </View>
+              </View>
+              {recommendedCost?.sourceNote ? <View style={styles.summarySource}>
+                <Ionicons name="information-circle-outline" size={15} color={GasTaColors.forestMuted} />
+                <Text style={styles.summarySourceText}>{recommendedCost.sourceNote}</Text>
+              </View> : null}
+              {recommendedCost?.disclaimer ? <Text style={styles.summarySourceText}>{recommendedCost.disclaimer}</Text> : null}
 
-              {remainingEvaluations.length > 0 ? (
-                <>
-                  <Text style={styles.receiptSectionLabel}>Other options</Text>
-                  {remainingEvaluations.map((ev) => (
-                    <View key={ev.modeCode} style={styles.receiptOptionBlock}>
-                      <View style={styles.receiptRow}>
-                        <Text style={styles.receiptRowLabel}>
-                          {transportModeLabel(ev.modeCode)}
-                        </Text>
-                        <Text style={styles.receiptRowValue}>
-                          Trip cost: {formatPeso(ev.raw.fuelCost)} ·{' '}
-                          {Math.round(ev.raw.travelTime)} min
-                        </Text>
-                      </View>
-                      <Text style={styles.receiptNote}>{modeFareNote(ev.modeCode)}</Text>
-                    </View>
-                  ))}
-                </>
-              ) : null}
+              <Pressable accessibilityRole="button" accessibilityLabel="Show full route"
+                accessibilityState={{ expanded: showFullRoute }} aria-expanded={showFullRoute}
+                onPress={() => setShowFullRoute((value) => !value)} style={styles.summaryRoute}>
+                <View style={styles.summaryRouteHeader}>
+                  <Ionicons name="map-outline" size={16} color={GasTaColors.forest} />
+                  <Text style={styles.summaryRouteTitle}>Your route</Text>
+                  {routeDistanceKm != null ? <Text style={styles.summaryDistance}>{routeDistanceKm.toFixed(1)} km</Text> : null}
+                  <Ionicons name={showFullRoute ? 'chevron-up' : 'chevron-down'} size={15} color={GasTaColors.forestMuted} />
+                </View>
+                <View style={styles.summaryRoutePoint}><Text style={styles.summaryPointLabel}>From</Text>
+                  <Text style={styles.summaryPointValue} numberOfLines={showFullRoute ? undefined : 2}>{origin.trim() || 'Origin'}</Text></View>
+                <View style={styles.summaryRoutePoint}><Text style={styles.summaryPointLabel}>To</Text>
+                  <Text style={styles.summaryPointValue} numberOfLines={showFullRoute ? undefined : 2}>{destination.trim() || 'Destination'}</Text></View>
+              </Pressable>
 
-              {/* Save moved out of the form page into this sheet. */}
-              <View style={styles.sheetSaveBlock}>
-                <Text style={styles.saveActionTitle}>Save as template</Text>
-                <Text style={styles.hint}>Reusable route setup you can run again later.</Text>
+              {remainingEvaluations.length > 0 ? <View style={styles.summaryAlternatives}>
+                <Text style={styles.summarySectionTitle}>Other options</Text>
+                {remainingEvaluations.map((ev) => <View key={ev.modeCode} style={styles.summaryAlternative}>
+                  <View style={styles.summaryModeIcon}><Ionicons name={summaryModeIcon(ev.modeCode)} size={19} color={GasTaColors.forest} /></View>
+                  <Text style={styles.summaryAlternativeName}>{transportModeLabel(ev.modeCode)}</Text>
+                  <View style={styles.summaryAlternativeMetrics}>
+                    <Text style={styles.summaryAlternativeCost}>{formatPeso(ev.raw.fuelCost)}</Text>
+                    <Text style={styles.summaryAlternativeTime}>{Math.round(ev.raw.travelTime)} min</Text>
+                  </View>
+                </View>)}
+              </View> : null}
+
+              <View style={styles.summaryDisclosure}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Show cost breakdown"
+                  accessibilityState={{ expanded: showCostBreakdown }} aria-expanded={showCostBreakdown}
+                  onPress={() => setShowCostBreakdown((value) => !value)} style={styles.summaryDisclosureButton}>
+                  <Ionicons name="receipt-outline" size={18} color={GasTaColors.forest} />
+                  <Text style={styles.summaryDisclosureTitle}>Cost breakdown</Text>
+                  <Ionicons name={showCostBreakdown ? 'chevron-up' : 'chevron-down'} size={17} color={GasTaColors.forestMuted} />
+                </Pressable>
+                <View style={[styles.summaryDisclosureBody, !showCostBreakdown && styles.hiddenStep]}>
+                  {ownVehicleBreakdown ? <>
+                    <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Distance</Text><Text style={styles.receiptRowValue}>{ownVehicleBreakdown.distanceKm.toFixed(1)} km</Text></View>
+                    <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Fuel efficiency</Text><Text style={styles.receiptRowValue}>{ownVehicleBreakdown.efficiencyKmPerLiter} km/L</Text></View>
+                    <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Fuel needed</Text><Text style={styles.receiptRowValue}>{ownVehicleBreakdown.litersNeeded.toFixed(2)} L</Text></View>
+                    <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Fuel price</Text><Text style={styles.receiptRowValue}>{formatPeso(ownVehicleBreakdown.pricePerLiter)}/L</Text></View>
+                    {selectedVehicle ? <Text style={styles.receiptNote}>{selectedVehicle.nickname ?? `${selectedVehicle.brand} ${selectedVehicle.model}`}</Text> : null}
+                  </> : <Text style={styles.receiptNote}>{result ? modeFareNote(result.recommended.modeCode) : ''}</Text>}
+                  {remainingEvaluations.map((ev) => <View key={ev.modeCode} style={styles.summaryFareAssumption}>
+                    <Text style={styles.summaryAssumptionLabel}>{transportModeLabel(ev.modeCode)}</Text>
+                    <Text style={styles.receiptNote}>{modeFareNote(ev.modeCode)}</Text>
+                  </View>)}
+                </View>
+              </View>
+
+              <View style={styles.summaryDisclosure}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Show save template form"
+                  accessibilityState={{ expanded: showTemplateForm }} aria-expanded={showTemplateForm}
+                  onPress={() => setShowTemplateForm((value) => !value)} style={styles.summaryDisclosureButton}>
+                  <Ionicons name="bookmark-outline" size={18} color={GasTaColors.forest} />
+                  <Text style={styles.summaryDisclosureTitle}>Save this route</Text>
+                  <Ionicons name={showTemplateForm ? 'chevron-up' : 'chevron-down'} size={17} color={GasTaColors.forestMuted} />
+                </Pressable>
+                <View style={[styles.summaryDisclosureBody, !showTemplateForm && styles.hiddenStep]}>
+                  <Text style={styles.summarySaveHint}>Keep this setup in Saved trips to compare again later.</Text>
                 <LabeledInput
+                  key={`template-${formRevision.current}`}
                   label="Template name"
                   value={templateName}
                   onChangeText={(value) => {
@@ -2173,12 +2197,14 @@ export default function TripOptimizerScreen() {
                   disabled={savingTemplate || !result?.recommended || resolvedRouteKey !== routeKey}
                   style={styles.saveSecondaryBtn}
                 />
-                <Text style={styles.sheetHistoryNote}>
-                  {historyError ?? 'This comparison is saved to Trip History automatically.'}
-                </Text>
+                </View>
+              </View>
+              <View style={styles.summaryHistory}>
+                <Ionicons name={historyError ? 'alert-circle-outline' : 'time-outline'} size={14} color={GasTaColors.forestMuted} />
+                <Text style={styles.summarySourceText}>{historyError ?? 'Trip History updates automatically.'}</Text>
               </View>
             </ScrollView>
-            <PrimaryButton label="Done" onPress={() => setShowResultSheet(false)} />
+            <View style={styles.summaryFooter} testID="trip-summary-footer"><PrimaryButton label="Done" onPress={handleDone} style={styles.summaryDone} /></View>
           </View>
         </View>
       </Modal>
@@ -2186,18 +2212,6 @@ export default function TripOptimizerScreen() {
   );
 }
 
-/**
- * Trip Optimizer presentation tokens.
- *
- * Flat surfaces on the cool light background, navy headings, GasTa green for the
- * single primary action. No gradients, blur, or heavy shadows — the only
- * elevation is a hairline border.
- *
- * The page reads as a guided task flow: a light header, two numbered step
- * blocks (Route, then Vehicle & fuel), one quiet optional tuning block, the
- * main action, the result, and finally the save/log follow-up. Spacing and type
- * scale — not decoration — create that order.
- */
 /**
  * How long the endpoints must sit still before the route is previewed.
  *
@@ -2208,11 +2222,86 @@ export default function TripOptimizerScreen() {
 const ROUTE_PREVIEW_DEBOUNCE_MS = 600;
 
 const styles = StyleSheet.create({
+  saveFeedbackBackdrop: { justifyContent: 'center', alignItems: 'center', padding: 24 },
+  saveFeedbackCard: { width: '100%', maxWidth: 360, maxHeight: '90%', borderRadius: 24, backgroundColor: GasTaColors.white, padding: 24 },
+  saveFeedbackBody: { flexGrow: 0, flexShrink: 1 },
+  saveFeedbackIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: GasTaColors.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
+  saveFeedbackErrorIcon: { backgroundColor: palette.dangerSoft },
+  saveFeedbackTitle: { fontSize: 23, lineHeight: 30, fontWeight: '700', color: GasTaColors.forestDark },
+  saveFeedbackName: { fontSize: 15, lineHeight: 22, fontWeight: '600', color: GasTaColors.forest, marginTop: 8 },
+  saveFeedbackMessage: { fontSize: 14, lineHeight: 21, color: GasTaColors.forestMuted, marginTop: 12, marginBottom: 22 },
+  saveFeedbackPrimary: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 13 },
+  saveFeedbackSecondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  saveFeedbackSecondaryText: { fontSize: 13, lineHeight: 20, fontWeight: '600', color: GasTaColors.forestMuted },
+  summaryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  summaryTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: GasTaColors.forestDark },
+  summaryClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: GasTaColors.cream },
+  summaryHero: { backgroundColor: GasTaColors.forestDark, borderRadius: 20, padding: 16 },
+  summaryBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: GasTaColors.accent },
+  summaryBadgeText: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: GasTaColors.forestDark },
+  summaryMode: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: GasTaColors.white, marginTop: 6 },
+  summaryMetrics: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
+  summaryCostBlock: { flex: 1, minWidth: 0 },
+  summaryMetricLabel: { fontSize: 11, lineHeight: 16, color: 'rgba(255,255,255,0.8)' },
+  summaryCost: { fontSize: 38, lineHeight: 42, fontWeight: '700', letterSpacing: -0.7, fontVariant: ['tabular-nums'], color: GasTaColors.white, marginTop: 2 },
+  summaryTimeBlock: { minWidth: 76, paddingLeft: 14, borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.2)' },
+  summaryTime: { fontSize: 22, lineHeight: 30, fontWeight: '600', fontVariant: ['tabular-nums'], color: GasTaColors.white, marginTop: 4 },
+  summaryPriority: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 10, marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.16)' },
+  summaryPriorityText: { flex: 1, fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.85)' },
+  summarySource: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 10, marginBottom: 4 },
+  summarySourceText: { flex: 1, fontSize: 11, lineHeight: 17, color: GasTaColors.forestMuted },
+  summaryRoute: { padding: 10, marginTop: 12, borderRadius: 14, backgroundColor: GasTaColors.cream, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
+  summaryRouteHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 8 },
+  summaryRouteTitle: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: '600', color: GasTaColors.forestDark },
+  summaryDistance: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: GasTaColors.forest },
+  summaryRoutePoint: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 4 },
+  summaryPointLabel: { width: 30, fontSize: 11, lineHeight: 18, color: GasTaColors.forestMuted },
+  summaryPointValue: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 18, color: GasTaColors.forestDark },
+  summaryAlternatives: { marginTop: 16, marginBottom: 8 },
+  summarySectionTitle: { fontSize: 14, lineHeight: 21, fontWeight: '700', color: GasTaColors.forestDark, marginBottom: 4 },
+  summaryAlternative: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: GasTaColors.glassBorderSubtle },
+  summaryModeIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: GasTaColors.forestGlow, alignItems: 'center', justifyContent: 'center' },
+  summaryAlternativeName: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19, fontWeight: '600', color: GasTaColors.forestDark },
+  summaryAlternativeMetrics: { alignItems: 'flex-end' },
+  summaryAlternativeCost: { fontSize: 15, lineHeight: 21, fontWeight: '700', fontVariant: ['tabular-nums'], color: GasTaColors.forestDark },
+  summaryAlternativeTime: { fontSize: 11, lineHeight: 16, color: GasTaColors.forestMuted, marginTop: 1 },
+  summaryDisclosure: { borderBottomWidth: 1, borderBottomColor: GasTaColors.glassBorderSubtle },
+  summaryDisclosureButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  summaryDisclosureTitle: { flex: 1, fontSize: 13, lineHeight: 20, fontWeight: '600', color: GasTaColors.forestDark },
+  summaryDisclosureBody: { paddingBottom: 14 },
+  summaryFareAssumption: { marginTop: 12 },
+  summaryAssumptionLabel: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: GasTaColors.forestDark },
+  summarySaveHint: { fontSize: 12, lineHeight: 18, color: GasTaColors.forestMuted, marginBottom: 12 },
+  summaryHistory: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 14 },
+  summaryFooter: { paddingTop: 12, borderTopWidth: 1, borderTopColor: GasTaColors.glassBorderSubtle },
+  summaryDone: { minHeight: 48, paddingVertical: 12, borderRadius: 14 },
+
   flex: { flex: 1 },
+  step: { borderRadius: 20, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, backgroundColor: GasTaColors.white, marginBottom: 12, overflow: 'hidden' },
+  stepActive: { borderColor: GasTaColors.forestBorder },
+  stepHeader: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  stepNumber: { width: 32, height: 32, borderRadius: 11, backgroundColor: GasTaColors.cream, alignItems: 'center', justifyContent: 'center' },
+  stepNumberActive: { backgroundColor: GasTaColors.forestDark },
+  stepNumberComplete: { backgroundColor: GasTaColors.accent },
+  stepNumberText: { fontSize: 13, fontWeight: '700', color: GasTaColors.forestMuted },
+  stepNumberTextActive: { color: GasTaColors.white },
+  stepHeaderCopy: { flex: 1, minWidth: 0 },
+  stepTitle: { fontSize: 15, lineHeight: 21, fontWeight: '700', color: GasTaColors.forestDark },
+  stepSummary: { fontSize: 12, lineHeight: 18, color: GasTaColors.forestMuted, marginTop: 3 },
+  stepBody: { paddingHorizontal: 12, paddingBottom: 12 },
+  routeStepBody: { paddingHorizontal: 0 },
+  hiddenStep: { display: 'none' },
+  innerStepSection: { marginBottom: 12 },
+  flatStepCard: { padding: 0 },
+  catalogToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  catalogToggleText: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: '600', color: GasTaColors.forest },
+  stepFieldLabel: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: GasTaColors.forestMuted, marginBottom: 8 },
+  stepContinue: { minHeight: 48, borderRadius: 12 },
+  routeContinue: { minHeight: 48, borderRadius: 12, marginHorizontal: 12 },
+
   padding: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    // Extra room so the Save controls and result rows clear the floating tab bar.
+    paddingHorizontal: spacing.md,
+    paddingTop: 20,
     paddingBottom: 120,
   },
 
@@ -2234,16 +2323,17 @@ const styles = StyleSheet.create({
      Result surfaces. */
   /* ---- origin-needed notice (not an error, not a permission prompt) ---- */
   originNeededBox: {
-    padding: spacing.md,
+    padding: 14,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: GasTaColors.forestBorder,
-    borderStyle: 'dashed',
-    backgroundColor: GasTaColors.cream,
+    backgroundColor: GasTaColors.forestGlow,
   },
+  originRestoreButton: { marginTop: 12, alignSelf: 'flex-start' },
   originNeededTitle: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '600',
     color: GasTaColors.forestDark,
   },
   originNeededBody: {
@@ -2253,6 +2343,16 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   /* ---- route fields (label inside, address is the hero) ---- */
+  routeCard: {
+    backgroundColor: GasTaColors.forestDark,
+    borderColor: GasTaColors.forestDark,
+    borderRadius: 0,
+    padding: 16,
+  },
+  routeError: {
+    color: '#FECACA',
+    marginTop: 10,
+  },
   routeFields: {
     gap: spacing.xs,
   },
@@ -2301,10 +2401,17 @@ const styles = StyleSheet.create({
     backgroundColor: GasTaColors.cream,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: GasTaColors.forestGlow,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
+    borderColor: GasTaColors.glassBorderSubtle,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
+    overflow: 'hidden',
+  },
+  routeFieldHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
   routeFieldLabel: {
     fontSize: 12,
@@ -2312,79 +2419,72 @@ const styles = StyleSheet.create({
     color: GasTaColors.textMuted,
   },
   routeFieldInput: {
-    // Largest text in the card: the address is the point of the Route section.
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 22,
-    fontWeight: '600',
+    fontWeight: '500',
     color: GasTaColors.forestDark,
-    padding: 0,
-    marginTop: 2,
-    // Long addresses wrap to at most two lines rather than growing the card.
-    minHeight: 44,
+    marginTop: 6,
+    paddingHorizontal: 0,
+    paddingVertical: 6,
+    height: 44,
     textAlignVertical: 'top',
   },
-  /* Thin connector between the two fields. Narrow, so it marks the relationship
-     without competing with the addresses. */
   routeConnector: {
     width: 2,
-    height: 12,
+    height: 10,
     alignSelf: 'flex-start',
-    marginLeft: spacing.lg,
+    marginLeft: 19,
     borderRadius: 1,
-    backgroundColor: GasTaColors.forestGlow,
+    backgroundColor: GasTaColors.accent,
   },
   routeStatRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.md,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: GasTaColors.forestGlow,
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.16)',
   },
   routeStatLabel: {
     fontSize: 12,
-    fontWeight: '600',
-    color: GasTaColors.forestMuted,
+    fontWeight: '500',
+    color: 'rgba(255,255,255,0.8)',
   },
   routeStatChip: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: GasTaColors.cream,
+    paddingVertical: 2,
   },
   routeStatValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: GasTaColors.forestDark,
+    fontSize: 19,
+    fontWeight: '700',
+    color: GasTaColors.white,
   },
   routeStatMeta: {
-    fontSize: 11,
-    color: GasTaColors.textSoft,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.8)',
   },
   /* Secondary map action -- a small pill, not a full-width block. */
   pickMapPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    // Centred in the card and only as wide as its own content. Filled forest so
-    // it has real presence, but still lighter than the outlined Compare trip
-    // costs button further down the page.
-    alignSelf: 'center',
-    gap: 5,
-    marginTop: spacing.md,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: GasTaColors.forestDark,
-    backgroundColor: GasTaColors.forest,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    marginTop: 14,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: GasTaColors.accent,
   },
   pickMapPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: GasTaColors.textOnForest,
+    fontSize: 13,
+    fontWeight: '700',
+    color: GasTaColors.forestDark,
   },
   /* ---- receipt sheet ---- */
   receiptHead: {
@@ -2406,17 +2506,13 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: GasTaColors.forestBorder,
-    backgroundColor: GasTaColors.cream,
-    shadowColor: GasTaColors.forestDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
-    elevation: 2,
+    backgroundColor: GasTaColors.forestGlow,
   },
   receiptTotalLabel: {
     ...typography.label,
-    fontSize: 10,
-    letterSpacing: 1.1,
+    fontSize: 11,
+    lineHeight: 17,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: GasTaColors.forestMuted,
   },
@@ -2451,9 +2547,12 @@ const styles = StyleSheet.create({
   },
   receiptRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingVertical: 4,
+    columnGap: 12,
+    rowGap: 4,
+    paddingVertical: 7,
   },
   receiptRowLabel: {
     flex: 1,
@@ -2463,9 +2562,11 @@ const styles = StyleSheet.create({
   },
   receiptRowValue: {
     fontSize: 13,
-    fontWeight: '700',
+    lineHeight: 19,
+    fontWeight: '600',
     color: GasTaColors.forestDark,
-    flexShrink: 0,
+    flexShrink: 1,
+    textAlign: 'right',
   },
   receiptRowLabelStrong: {
     flex: 1,
@@ -2507,7 +2608,7 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
   section: {
-    marginBottom: spacing.xl,
+    marginBottom: 20,
   },
   sectionDesktop: {
     flexBasis: '45%',
@@ -2519,21 +2620,25 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   sectionLabel: {
-    ...typography.section,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
     color: GasTaColors.textPrimary,
-    marginBottom: spacing.sm,
+    marginBottom: 10,
   },
   sectionCostNote: {
     fontSize: 12,
+    lineHeight: 18,
     color: GasTaColors.textSoft,
-    marginBottom: spacing.sm,
+    marginTop: -4,
+    marginBottom: 10,
   },
   sectionCard: {
     backgroundColor: GasTaColors.white,
-    borderRadius: radii.lg,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
-    padding: spacing.lg,
+    padding: spacing.md,
   },
   /* Inner fields sit on a warm-beige well so the card does not read as one
      undifferentiated white block. */
@@ -2544,36 +2649,25 @@ const styles = StyleSheet.create({
   },
   /* ---- vehicle tiles ---- */
   vehicleGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   vehicleTile: {
-    // Two comfortable columns on a phone; the tile still shrinks rather than
-    // overflowing on very narrow screens.
-    flexGrow: 1,
-    flexBasis: '46%',
-    minWidth: 132,
-    padding: spacing.md,
-    borderRadius: 14,
+    minWidth: 0,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: GasTaColors.forestBorder,
-    backgroundColor: GasTaColors.creamLight,
+    borderColor: GasTaColors.glassBorderSubtle,
+    backgroundColor: GasTaColors.white,
   },
-  /*
-   * Selected reads as a solid forest tile with white text, not a pale tint: on
-   * a light cream page a filled tile is the only selection signal that stays
-   * obvious at a glance, and it matches the filled segmented tab in the header.
-   */
   vehicleTileSelected: {
     backgroundColor: GasTaColors.forest,
     borderColor: GasTaColors.forest,
   },
   vehicleTileSelectedText: {
-    color: GasTaColors.textOnForest,
+    color: GasTaColors.white,
   },
   vehicleTileSelectedMeta: {
-    color: 'rgba(255, 255, 255, 0.74)',
+    color: 'rgba(255,255,255,0.86)',
   },
   vehicleTileTop: {
     flexDirection: 'row',
@@ -2586,8 +2680,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: GasTaColors.forestDark,
   },
-  /* Check sits top-right. On a selected (dark) tile the badge inverts to
-     white-on-transparent so it stays visible against the forest fill. */
   vehicleTileCheck: {
     width: 18,
     height: 18,
@@ -2597,7 +2689,7 @@ const styles = StyleSheet.create({
     backgroundColor: GasTaColors.forestGlow,
   },
   vehicleTileCheckOnDark: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: GasTaColors.accent,
   },
   vehicleTileMeta: {
     fontSize: 12,
@@ -2623,23 +2715,19 @@ const styles = StyleSheet.create({
   /* ---- fuel efficiency strip (inside the Vehicle card) ---- */
   effRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 14,
-    backgroundColor: GasTaColors.cream,
-    borderWidth: 1,
-    borderColor: GasTaColors.forestGlow,
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: GasTaColors.glassBorderSubtle,
   },
   effLabel: {
     flex: 1,
     minWidth: 0,
-    ...typography.label,
-    fontSize: 10,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
+    fontSize: 12,
+    fontWeight: '500',
     color: GasTaColors.forestMuted,
   },
   effValue: {
@@ -2649,52 +2737,49 @@ const styles = StyleSheet.create({
   },
   /* ---- compare transport rows ---- */
   modeList: {
-    gap: spacing.xs,
+    gap: 10,
+    padding: 0,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
   },
-  /*
-   * Per-mode tint. All five are the SAME pale value -- the distinction is the
-   * 3px accent bar on the leading edge, which keeps the list reading as one
-   * block instead of a rainbow of cards. Backgrounds differ only in
-   * lightness, so nothing here competes with the dark panel below.
-   */
   modeRowOwn: {
-    backgroundColor: '#F1F6F1',
-    borderLeftColor: GasTaColors.forest,
+    backgroundColor: GasTaColors.white,
   },
   modeRowJeepney: {
-    backgroundColor: '#F6F7EC',
-    borderLeftColor: '#7C9A2E',
+    backgroundColor: GasTaColors.white,
   },
   modeRowTricycle: {
-    backgroundColor: '#F0F4F7',
-    borderLeftColor: '#5C8299',
+    backgroundColor: GasTaColors.white,
   },
   modeRowRideHailing: {
-    backgroundColor: '#FBF4EA',
-    borderLeftColor: '#B07C2A',
+    backgroundColor: GasTaColors.white,
   },
   modeRowWalking: {
-    backgroundColor: '#F4F6F3',
-    borderLeftColor: '#8A9A8A',
+    backgroundColor: GasTaColors.white,
   },
   modeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm + 2,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.md,
+    gap: 10,
+    padding: 12,
     borderRadius: 12,
-    overflow: 'hidden',
-    // The accent is painted as a left border rather than a child view, so it
-    // cannot affect the row's measured width or push the note out of the card.
-    borderWidth: 0,
-    borderLeftWidth: 3,
+    borderWidth: 1,
+    borderColor: GasTaColors.glassBorderSubtle,
   },
   modeRowRecommended: {
-    borderWidth: 1,
-    borderLeftWidth: 3,
-    borderColor: GasTaColors.forest,
+    backgroundColor: GasTaColors.accent,
+    borderColor: GasTaColors.accent,
+  },
+  modeIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: GasTaColors.forestGlow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeIconRecommended: {
+    backgroundColor: GasTaColors.forestDark,
   },
   modeRowBody: {
     flex: 1,
@@ -2703,7 +2788,7 @@ const styles = StyleSheet.create({
   modeRowTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 7,
     flexWrap: 'wrap',
   },
   modeRowTitle: {
@@ -2713,19 +2798,14 @@ const styles = StyleSheet.create({
   },
   modeRowBadge: {
     fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-    color: GasTaColors.forest,
+    fontWeight: '700',
+    color: GasTaColors.forestDark,
   },
   modeRowNote: {
-    fontSize: 11,
-    lineHeight: 15,
-    // forestMuted rather than textSoft: on the palest tints the softer grey was
-    // washing out, and the Ride-hailing line in particular is the one that must
-    // stay readable because it carries the fare disclaimer.
+    fontSize: 12,
+    lineHeight: 17,
     color: GasTaColors.forestMuted,
-    marginTop: 2,
+    marginTop: 3,
   },
   modeRowMetrics: {
     alignItems: 'flex-end',
@@ -2733,12 +2813,10 @@ const styles = StyleSheet.create({
     minWidth: 72,
   },
   modeRowCostLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    fontSize: 10,
+    fontWeight: '500',
     color: GasTaColors.forestMuted,
-    marginBottom: 1,
+    marginBottom: 2,
   },
   modeRowCost: {
     fontSize: 15,
@@ -2773,7 +2851,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: HomeColors.muted,
-    marginTop: -spacing.xs,
+    marginTop: 4,
     marginBottom: spacing.md,
   },
 
@@ -2945,49 +3023,31 @@ const styles = StyleSheet.create({
 
   // ------------------ what matters more (presets + savings slider)
   // Deliberately the lightest block: tinted surface, muted copy, no step badge.
-  /*
-   * The lower half's strong dark card. Paired with the header panel it brackets
-   * the form: dark at the top, dark in the middle, light sections between. The
-   * shadow is deliberately minimal because the fill already carries the weight.
-   */
   prefBlock: {
-    padding: spacing.lg,
+    padding: 20,
     borderRadius: 20,
-    backgroundColor: GasTaColors.forest,
+    backgroundColor: GasTaColors.forestDark,
     borderWidth: 1,
     borderColor: GasTaColors.forestDark,
-    marginBottom: spacing.lg,
-    shadowColor: GasTaColors.forestDark,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
-    elevation: 3,
+    marginBottom: spacing.md,
   },
   prefHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  prefTitleOnDark: {
-    color: GasTaColors.textOnForest,
-  },
-  prefHintOnDark: {
-    color: 'rgba(255, 255, 255, 0.72)',
-  },
-  tuneErrorOnDark: {
-    color: 'rgba(255, 255, 255, 0.86)',
-  },
   prefTitle: {
-    fontSize: 14,
+    fontSize: 17,
+    lineHeight: 24,
     fontWeight: '700',
-    color: HomeColors.navy,
+    color: GasTaColors.white,
     flex: 1,
   },
   prefHint: {
     fontSize: 12,
-    lineHeight: 17,
-    color: HomeColors.muted,
-    marginTop: 4,
+    lineHeight: 18,
+    color: 'rgba(255,255,255,0.8)',
+    marginTop: 6,
     marginBottom: spacing.md,
   },
   tuneError: {
@@ -3002,19 +3062,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   optimizeBtn: {
-    // Outlined rather than filled: it must stay the strongest action on the
-    // lower half while staying visually lighter than the dark priority panel
-    // directly above it. Sized, not giant.
-    borderRadius: 16,
-    borderWidth: 1.5,
-    paddingVertical: spacing.md,
+    minHeight: 50,
+    borderRadius: 14,
+    paddingVertical: 12,
   },
   ctaHint: {
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     color: HomeColors.muted,
     textAlign: 'center',
-    marginTop: spacing.md,
+    marginTop: 10,
   },
 
   // ------------------------------------------------------- result section
@@ -3102,7 +3159,7 @@ const styles = StyleSheet.create({
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(1, 19, 9, 0.45)',
+    backgroundColor: 'rgba(25,45,66,0.45)',
     justifyContent: 'flex-end',
   },
   /** Tappable dimmed area above the sheet; keeps the sheet itself a plain View. */
@@ -3115,8 +3172,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
     borderTopWidth: 1,
     borderColor: GasTaColors.forestBorder,
     shadowColor: GasTaColors.forestDark,
@@ -3124,6 +3181,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 20,
     elevation: 16,
+  },
+  sheetDesktop: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   sheetSaveBlock: {
     marginTop: spacing.lg,
@@ -3136,7 +3198,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: GasTaColors.forestGlow,
+    backgroundColor: GasTaColors.glassBorderSubtle,
     marginBottom: spacing.md,
   },
   sheetKicker: {
