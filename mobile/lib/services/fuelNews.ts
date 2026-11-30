@@ -7,6 +7,7 @@ export interface FuelNewsPreviewItem {
   headline: string;
   publisher: string;
   canonicalUrl: string;
+  publishedAt: string | null;
 }
 
 type ArticleRow = {
@@ -154,6 +155,7 @@ function mapPreview(row: EventRow): FuelNewsPreviewItem | null {
     headline: article.headline.trim(),
     publisher: article.publisher.trim(),
     canonicalUrl,
+    publishedAt: article.published_at,
   };
 }
 

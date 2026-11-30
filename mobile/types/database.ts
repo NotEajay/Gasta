@@ -178,7 +178,7 @@ export interface Database {
       vehicles: {
         Row: {
           id: string;
-          user_id: string;
+          user_id: string | null;
           catalog_id: string | null;
           brand: string;
           model: string;

@@ -148,7 +148,7 @@ export type SharedVehicle = {
 
 export interface Vehicle {
   id: string;
-  user_id: string;
+  user_id: string | null;
   catalog_id: string | null;
   brand: string;
   model: string;
