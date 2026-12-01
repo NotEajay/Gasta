@@ -1,9 +1,9 @@
 """RSS-first fuel-news ingestion for GasTa.
 
 The importer deliberately consumes publisher feeds only. It does not fetch article
-pages, copy images, or retain full article bodies. Feed values are untrusted: XML and
-field sizes are bounded, HTML is reduced to plain text, URLs are allow-listed per
-publisher, and only deterministic parse results are persisted.
+pages, fetch images, or retain full article bodies. Feed values are untrusted: XML and
+field sizes are bounded, HTML yields only plain text and optional image metadata, URLs
+are allow-listed per publisher, and only deterministic parse results are persisted.
 
 Supabase contract
 -----------------
@@ -82,9 +82,16 @@ MAX_HEADLINE_CHARS = 300
 MAX_EXCERPT_CHARS = 500
 MAX_GUID_CHARS = 500
 MAX_URL_CHARS = 2_048
+MAX_PREVIEW_HTML_CHARS = 16_384
 MAX_ERROR_CHARS = 300
 MAX_API_RESPONSE_BYTES = 1_000_000
 EXTRACTION_VERSION = 1
+_MEDIA_RSS_NS = "{http://search.yahoo.com/mrss/}"
+_ATOM_NS = "{http://www.w3.org/2005/Atom}"
+_RSS_CONTENT_ENCODED = "{http://purl.org/rss/1.0/modules/content/}encoded"
+_PREVIEW_HTML_TAGS = frozenset(
+    {"description", _ATOM_NS + "summary", _ATOM_NS + "content", _RSS_CONTENT_ENCODED}
+)
 MAX_FUTURE_PUBLICATION_AGE = timedelta(hours=48)
 MAX_PAST_PUBLICATION_YEARS = 10
 
@@ -107,24 +114,13 @@ class NewsSource:
     publisher: str
     feed_url: str
     allowed_hosts: tuple[str, ...]
+    image_cdn_hosts: tuple[str, ...] = ()
 
 
 SOURCES: tuple[NewsSource, ...] = (
     NewsSource(
-        key="gma_money",
-        publisher="GMA News Money",
-        feed_url="https://data.gmanetwork.com/gno/rss/money/feed.xml",
-        allowed_hosts=("gmanetwork.com",),
-    ),
-    NewsSource(
-        key="inquirer_business",
-        publisher="Inquirer Business",
-        feed_url="https://business.inquirer.net/feed",
-        allowed_hosts=("inquirer.net",),
-    ),
-    NewsSource(
         key="philstar_business",
-        publisher="Philstar Business",
+        publisher="The Philippine Star",
         feed_url="https://www.philstar.com/rss/business",
         allowed_hosts=("philstar.com",),
     ),
@@ -141,6 +137,7 @@ class FeedItem:
     excerpt: str
     published_at: datetime | None
     categories: tuple[str, ...] = ()
+    image_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -175,7 +172,7 @@ class ParsedArticle:
 
     @property
     def parse_result(self) -> dict[str, Any]:
-        return {
+        result: dict[str, Any] = {
             "version": EXTRACTION_VERSION,
             "direction": self.direction,
             "effective_at": (
@@ -194,6 +191,10 @@ class ParsedArticle:
             ],
             "conflicts": list(self.extraction_conflicts),
         }
+        image_url = _validated_image_url(self.item.image_url, self.source)
+        if image_url:
+            result["image_url"] = image_url
+        return result
 
 
 @dataclass(frozen=True)
@@ -378,6 +379,117 @@ def canonicalize_url(url: str | None, source: NewsSource) -> str:
     return canonical
 
 
+def _validated_image_url(raw: str | None, source: NewsSource) -> str | None:
+    """Validate a feed preview reference without fetching or rewriting it."""
+    if not raw or len(raw) > MAX_URL_CHARS:
+        return None
+    if any(
+        char in '\\<>"#' or char.isspace() or unicodedata.category(char) in {"Cc", "Cf"}
+        for char in raw
+    ):
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https"
+        or not parsed.path
+        or not re.fullmatch(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?::443)?", parsed.netloc)
+    ):
+        return None
+    host = parsed.hostname
+    if not (_host_allowed(host, source.allowed_hosts) or host in source.image_cdn_hosts):
+        return None
+    # Image transformations and signed URLs can depend on exact query bytes/order.
+    return raw
+
+
+class _PreviewImageExtractor(HTMLParser):
+    def __init__(self, source: NewsSource) -> None:
+        super().__init__(convert_charrefs=True)
+        self.source = source
+        self.image_url: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "img" and self.image_url is None:
+            src = next((value for name, value in attrs if name == "src"), None)
+            self.image_url = _validated_image_url(src, self.source)
+
+
+def _item_media(element: ET.Element) -> Iterable[ET.Element]:
+    for child in element:
+        entries = child if child.tag == _MEDIA_RSS_NS + "group" else (child,)
+        for entry in entries:
+            if entry.tag == _MEDIA_RSS_NS + "thumbnail":
+                yield entry
+            elif entry.tag == _MEDIA_RSS_NS + "content":
+                yield entry
+                yield from entry.iterfind(_MEDIA_RSS_NS + "thumbnail")
+
+
+def _is_image_mime(value: str) -> bool:
+    return value.startswith("image/") and len(value) > len("image/")
+
+
+def _media_content_is_image(content: ET.Element, url: str) -> bool:
+    medium = content.get("medium", "").strip().casefold()
+    mime = content.get("type", "").strip().casefold()
+    if (medium and medium != "image") or (mime and not _is_image_mime(mime)):
+        return False
+    return bool(medium or mime) or urllib.parse.urlsplit(url).path.casefold().endswith(
+        (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
+    )
+
+
+def _item_image_url(element: ET.Element, source: NewsSource) -> str | None:
+    media_image = None
+    for media in _item_media(element):
+        url = _validated_image_url(media.get("url"), source)
+        if not url:
+            continue
+        if media.tag == _MEDIA_RSS_NS + "thumbnail":
+            return url
+        if media_image is None and _media_content_is_image(media, url):
+            media_image = url
+    if media_image:
+        return media_image
+
+    for child in element:
+        if child.tag == "enclosure":
+            raw = child.get("url")
+        elif child.tag == _ATOM_NS + "link" and child.get("rel") == "enclosure":
+            raw = child.get("href")
+        else:
+            continue
+        if _is_image_mime(child.get("type", "").strip().casefold()):
+            url = _validated_image_url(raw, source)
+            if url:
+                return url
+
+    remaining = MAX_PREVIEW_HTML_CHARS
+    for child in element:
+        # GMA also embeds an HTML image in media:content instead of a URL attribute.
+        if child.tag not in _PREVIEW_HTML_TAGS and not (
+            child.tag == _MEDIA_RSS_NS + "content" and not child.get("url")
+        ):
+            continue
+        markup = (child.text or "")[:remaining]
+        remaining -= len(markup)
+        if "<" in markup:
+            extractor = _PreviewImageExtractor(source)
+            try:
+                extractor.feed(markup)
+            except (ValueError, AssertionError):
+                # Malformed optional HTML must not block the article itself.
+                pass
+            if extractor.image_url:
+                return extractor.image_url
+        if not remaining:
+            break
+    return None
+
+
 def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].casefold()
 
@@ -462,7 +574,7 @@ def parse_feed(
     *,
     poll_time: datetime | None = None,
 ) -> list[FeedItem]:
-    """Parse bounded RSS/Atom metadata without consuming full-content feed fields."""
+    """Parse bounded RSS/Atom metadata and optional feed-supplied image references."""
     if len(xml_bytes) > MAX_FEED_BYTES:
         raise FeedError(f"feed exceeds {MAX_FEED_BYTES} bytes")
     lowered_prefix = xml_bytes[:4096].lower()
@@ -490,8 +602,8 @@ def parse_feed(
         guid = _bounded_text(
             _child_text(element, {"guid", "id"}), MAX_GUID_CHARS
         ) or None
-        # Intentionally ignore content:encoded/content. A short RSS description or Atom
-        # summary is enough for candidate filtering and factual extraction.
+        # Only description/summary contributes text. Full content is consulted
+        # separately for optional image metadata, never for facts or excerpts.
         excerpt = _bounded_text(
             _child_text(element, {"description", "summary"}), MAX_EXCERPT_CHARS
         )
@@ -518,6 +630,7 @@ def parse_feed(
                 excerpt=excerpt,
                 published_at=published_at,
                 categories=tuple(categories[:20]),
+                image_url=_item_image_url(element, source),
             )
         )
     return items

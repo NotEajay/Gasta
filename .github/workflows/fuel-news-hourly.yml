@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   import:
-    name: Import publisher RSS feeds
+    name: Import The Philippine Star RSS feed
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

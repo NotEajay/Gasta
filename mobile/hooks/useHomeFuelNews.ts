@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 
 import { fetchFuelNewsPreview, type FuelNewsPreviewItem } from '@/lib/services/fuelNews';
 
+const NEWS_REFRESH_MS = 5 * 60 * 1000;
 const ALERT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SEEN_EVENTS = 32;
 const storageKey = (userId: string) => `gasta:fuel-news:seen:${userId}`;
@@ -67,11 +68,13 @@ export function useHomeFuelNews(userId: string | undefined) {
     }
 
     void refresh();
+    const timer = setInterval(() => void refresh(), NEWS_REFRESH_MS);
     const subscription = native ? AppState.addEventListener('change', (state) => {
       if (state === 'active') void refresh();
     }) : null;
     return () => {
       focused = false;
+      clearInterval(timer);
       subscription?.remove();
       setPreview((current) => current?.alert ? { ...current, alert: null } : current);
     };

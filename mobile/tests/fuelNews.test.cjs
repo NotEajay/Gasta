@@ -11,8 +11,8 @@ const source = fs.readFileSync(file, 'utf8');
 function article(overrides = {}) {
   return {
     id: 'article-a',
-    publisher: 'Publisher A',
-    canonical_url: 'https://publisher.example/a',
+    source_key: 'philstar_business',
+    canonical_url: 'https://www.philstar.com/business/a',
     headline: 'Fuel update A',
     published_at: '2026-11-16T08:00:00Z',
     fetched_at: '2026-11-16T08:05:00Z',
@@ -26,6 +26,7 @@ function loadService({ data = [], error = null } = {}) {
   const result = Promise.resolve({ data, error });
   const query = {
     select(value) { calls.push(['select', value]); return this; },
+    eq(column, value) { calls.push(['eq', column, value]); return this; },
     order(column, options) { calls.push(['order', column, options]); return this; },
     limit(value) { calls.push(['limit', value]); return result; },
   };
@@ -62,39 +63,48 @@ test('safe links accept only credential-free HTTPS publisher URLs', () => {
   assert.equal(news.safeHttpsUrl('not a url'), null);
 });
 
-test('lead selection chooses the newest linked visible article with a safe URL', () => {
+test('lead selection chooses the newest visible Philippine Star article with a safe URL', () => {
   const { news } = loadService();
   const lead = news.selectNewestVisibleArticle([
     { article: article({ id: 'old', headline: 'Older', published_at: '2026-11-15T08:00:00Z' }) },
     { article: article({ id: 'hidden', headline: 'Hidden newest', published_at: '2026-11-17T08:00:00Z', is_feed_visible: false }) },
-    { article: article({ id: 'unsafe', headline: 'Unsafe newer', published_at: '2026-11-16T10:00:00Z', canonical_url: 'http://publisher.example/unsafe' }) },
-    { article: [article({ id: 'new', headline: 'Newest usable', publisher: 'Publisher B', canonical_url: 'https://publisher.example/new', published_at: '2026-11-16T09:00:00Z' })] },
+    { article: article({ id: 'unsafe', headline: 'Unsafe newer', published_at: '2026-11-16T10:00:00Z', canonical_url: 'http://www.philstar.com/unsafe' }) },
+    { article: article({ id: 'other', source_key: 'gma_money', published_at: '2026-11-17T12:00:00Z', canonical_url: 'https://www.gmanetwork.com/news/story/' }) },
+    { article: [article({ id: 'new', headline: 'Newest usable', published_at: '2026-11-16T09:00:00Z' })] },
   ]);
   assert.equal(lead.id, 'new');
   assert.equal(lead.headline, 'Newest usable');
 });
 
-test('Home preview queries newest events, caps at three, and returns only compact content', async () => {
+test('Home fetches a bounded list with the lead article’s thumbnail and event direction', async () => {
   const rows = Array.from({ length: 4 }, (_, index) => ({
     id: `event-${index + 1}`,
+    direction: index === 0 ? 'rollback' : 'hike',
     fuel_news_event_articles: [{
       article: article({
         id: `article-${index + 1}`,
         headline: `Headline ${index + 1}`,
-        publisher: `Source ${index + 1}`,
-        canonical_url: `https://publisher.example/${index + 1}`,
+        canonical_url: `https://www.philstar.com/business/${index + 1}`,
+        image_url: index === 0 ? 'https://www.philstar.com/thumbnail.jpg?w=640' : 'http://www.philstar.com/insecure.jpg',
       }),
     }],
   }));
+  rows[0].fuel_news_event_articles.push({ article: article({
+    id: 'older-article',
+    published_at: '2026-11-14T08:00:00Z',
+    image_url: 'https://old.example/alternate.jpg',
+  }) });
   const { news, calls } = loadService({ data: rows });
   const result = await news.fetchFuelNewsPreview();
 
-  assert.deepEqual(comparable(result), rows.slice(0, 3).map((row, index) => ({
+  assert.deepEqual(comparable(result), rows.map((row, index) => ({
     id: row.id,
     headline: `Headline ${index + 1}`,
-    publisher: `Source ${index + 1}`,
-    canonicalUrl: `https://publisher.example/${index + 1}`,
+    publisher: 'The Philippine Star',
+    canonicalUrl: `https://www.philstar.com/business/${index + 1}`,
     publishedAt: '2026-11-16T08:00:00Z',
+    imageUrl: index === 0 ? 'https://www.philstar.com/thumbnail.jpg?w=640' : null,
+    isRollback: index === 0,
   })));
   assert.deepEqual(comparable(calls.filter(([kind]) => kind === 'order')), [
     ['order', 'published_at', { ascending: false, nullsFirst: false }],
@@ -104,7 +114,14 @@ test('Home preview queries newest events, caps at three, and returns only compac
   assert.deepEqual(comparable(calls.find(([kind]) => kind === 'limit')), ['limit', 12]);
 
   const select = calls.find(([kind]) => kind === 'select')[1];
-  for (const field of ['id', 'headline', 'publisher', 'canonical_url', 'published_at', 'fetched_at', 'is_feed_visible']) {
+  assert.match(select, /fuel_news_event_articles!inner\s*\(/);
+  assert.match(select, /article:fuel_news_articles!inner\s*\(/);
+  assert.match(select, /image_url:parse_result->>image_url/);
+  assert.deepEqual(comparable(calls.slice(2, 4)), [
+    ['eq', 'fuel_news_event_articles.article.source_key', 'philstar_business'],
+    ['eq', 'fuel_news_event_articles.article.is_feed_visible', true],
+  ]);
+  for (const field of ['id', 'direction', 'headline', 'source_key', 'canonical_url', 'published_at', 'fetched_at', 'is_feed_visible']) {
     assert(select.includes(field));
   }
   for (const forbidden of ['excerpt', 'summary', 'adjustments', 'source_state', 'confidence', 'parse_status']) {
@@ -112,10 +129,12 @@ test('Home preview queries newest events, caps at three, and returns only compac
   }
 });
 
-test('Home preview skips unusable leading events before applying the three-row cap', async () => {
+test('Home skips other outlets and events with no usable Philippine Star link', async () => {
+  const otherOutlet = { article: article({ source_key: 'inquirer_business', canonical_url: 'https://business.inquirer.net/report' }) };
   const rows = [
-    { id: 'unsafe', fuel_news_event_articles: [{ article: article({ canonical_url: 'http://publisher.example/no' }) }] },
-    { id: 'hidden', fuel_news_event_articles: [{ article: article({ is_feed_visible: false }) }] },
+    { id: 'other-outlet', fuel_news_event_articles: [otherOutlet] },
+    { id: 'unsafe', fuel_news_event_articles: [otherOutlet, { article: article({ canonical_url: 'http://www.philstar.com/no' }) }] },
+    { id: 'hidden', fuel_news_event_articles: [otherOutlet, { article: article({ is_feed_visible: false }) }] },
     ...Array.from({ length: 4 }, (_, index) => ({
       id: `good-${index + 1}`,
       fuel_news_event_articles: [{ article: article({
@@ -128,7 +147,7 @@ test('Home preview skips unusable leading events before applying the three-row c
   const loaded = loadService({ data: rows });
   assert.deepEqual(
     comparable(await loaded.news.fetchFuelNewsPreview()).map((item) => item.id),
-    ['good-1', 'good-2', 'good-3'],
+    ['good-1', 'good-2', 'good-3', 'good-4'],
   );
 });
 
@@ -142,9 +161,11 @@ test('Home preview drops events without a visible safe article and propagates qu
   assert.deepEqual(comparable(await loaded.news.fetchFuelNewsPreview()), [{
     id: 'good',
     headline: 'Usable report',
-    publisher: 'Publisher A',
-    canonicalUrl: 'https://publisher.example/a',
+    publisher: 'The Philippine Star',
+    canonicalUrl: 'https://www.philstar.com/business/a',
     publishedAt: '2026-11-16T08:00:00Z',
+    imageUrl: null,
+    isRollback: false,
   }]);
 
   const failure = new Error('fuel_news_events is missing');
@@ -163,4 +184,12 @@ test('service exposes one Home API and no feed, detail, health, or pagination ex
   for (const stale of ['fetchFuelNewsPage', 'fetchFuelNewsDetail', 'fetchFuelNewsSourceState', 'FUEL_NEWS_PAGE_SIZE']) {
     assert.equal(news[stale], undefined);
   }
+});
+
+test('Home ranks events by the date of their displayed Philippine Star article', async () => {
+  const { news } = loadService({ data: [
+    { id: 'older-lead', fuel_news_event_articles: [{ article: article({ published_at: '2026-11-14T08:00:00Z' }) }] },
+    { id: 'newer-lead', fuel_news_event_articles: [{ article: article({ published_at: '2026-11-16T08:00:00Z' }) }] },
+  ] });
+  assert.deepEqual(comparable(await news.fetchFuelNewsPreview()).map(item => item.id), ['newer-lead', 'older-lead']);
 });

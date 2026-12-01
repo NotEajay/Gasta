@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from email.message import Message
 from types import SimpleNamespace
+from xml.sax.saxutils import quoteattr
 import urllib.error
 import urllib.request
 
 import pytest
 
 from src.fuel_news import (
+    MAX_PREVIEW_HTML_CHARS,
+    MAX_URL_CHARS,
+    SOURCE_BY_KEY,
     FeedError,
     FeedItem,
     FetchResult,
@@ -36,6 +41,7 @@ SOURCE = NewsSource(
     feed_url="https://feeds.example.test/business.xml",
     allowed_hosts=("example.test",),
 )
+CDN_SOURCE = replace(SOURCE, image_cdn_hosts=("images.example-cdn.test", "cdn.example-cdn.test"))
 PUBLISHED = datetime(2026, 11, 16, 3, 30, tzinfo=timezone.utc)  # 11:30 Asia/Manila
 
 
@@ -102,6 +108,172 @@ def test_parse_rss_metadata_and_filter_candidates_without_full_article() -> None
     assert parsed[0].published_at == PUBLISHED
     assert is_fuel_news_candidate(parsed[0])
     assert not is_fuel_news_candidate(parsed[1])
+    assert "image_url" not in parse_article(SOURCE, parsed[0]).parse_result
+
+
+def _preview_feed(
+    markup: str, *, article_url: str = "https://news.example.test/story"
+) -> bytes:
+    return f"""<rss xmlns:media="http://search.yahoo.com/mrss/"
+        xmlns:content="http://purl.org/rss/1.0/modules/content/"
+        xmlns:other="https://example.test/not-media-rss"><channel>
+      <image><url>https://news.example.test/logo.jpg</url></image>
+      <item><title>Diesel rollback announced</title><link>{article_url}</link>
+        {markup}
+      </item>
+    </channel></rss>""".encode()
+
+
+@pytest.mark.parametrize("host", CDN_SOURCE.image_cdn_hosts)
+@pytest.mark.parametrize("field", ["description", "media:content"])
+def test_embedded_preview_uses_cdn_without_extending_article_allowlist(
+    host: str, field: str
+) -> None:
+    image_url = f"https://{host}/fuel.jpg?width=320&sig=A%2Bb"
+    feed = _preview_feed(
+        f'<{field}><![CDATA[<img src="{image_url.replace("&", "&amp;")}"/>'
+        f'<br/>Diesel price cut.]]></{field}>',
+    )
+    (entry,) = parse_feed(feed, CDN_SOURCE)
+
+    assert entry.image_url == image_url
+    assert entry.excerpt == ("Diesel price cut." if field == "description" else "")
+    assert parse_article(CDN_SOURCE, entry).parse_result["image_url"] == image_url
+    with pytest.raises(ValueError, match="host does not match publisher"):
+        canonicalize_url(image_url, CDN_SOURCE)
+
+
+def test_philstar_story_without_item_image() -> None:
+    philstar = SOURCE_BY_KEY["philstar_business"]
+    (entry,) = parse_feed(
+        _preview_feed(
+            "<description>Diesel price cut.</description>",
+            article_url="https://www.philstar.com/business/2026/11/16/123/diesel",
+        ),
+        philstar,
+    )
+    assert "image_url" not in parse_article(philstar, entry).parse_result
+
+
+def test_default_import_polls_only_the_philippine_star() -> None:
+    polled = []
+
+    def fetcher(source: NewsSource, _state: SourceState | None) -> FetchResult:
+        polled.append((source.key, source.publisher, source.feed_url))
+        return FetchResult(200, b"<rss><channel/></rss>", None, None, source.feed_url)
+
+    summary = import_fuel_news(dry_run=True, fetcher=fetcher)
+
+    assert polled == [
+        ("philstar_business", "The Philippine Star", "https://www.philstar.com/rss/business")
+    ]
+    assert tuple(SOURCE_BY_KEY) == ("philstar_business",)
+    assert summary.successful_sources == 1
+
+
+def test_media_thumbnail_preferred_over_content_enclosure_and_html() -> None:
+    (entry,) = parse_feed(
+        _preview_feed("""
+          <media:thumbnail url="http://news.example.test/insecure.jpg"/>
+          <media:content medium="image" url="https://news.example.test/media.jpg"/>
+          <media:group><media:content medium="video" url="https://news.example.test/video.mp4">
+            <media:thumbnail url="https://news.example.test/thumbnail.jpg"/>
+          </media:content></media:group>
+          <enclosure type="image/jpeg" url="https://news.example.test/enclosure.jpg"/>
+          <description><![CDATA[<img src="https://news.example.test/embedded.jpg"/>]]></description>
+        """),
+        SOURCE,
+    )
+    assert entry.image_url == "https://news.example.test/thumbnail.jpg"
+
+
+@pytest.mark.parametrize("markup", [
+    '<media:content type="image/webp" url="https://news.example.test/preview"/>',
+    '<media:content url="https://news.example.test/preview.jpg"/>',
+    '<enclosure type="image/jpeg" url="https://news.example.test/preview"/>',
+    '<description>&lt;img src="https://news.example.test/preview"&gt;</description>',
+])
+def test_supported_rss_image_formats(markup: str) -> None:
+    (entry,) = parse_feed(_preview_feed(markup), SOURCE)
+    expected = "https://news.example.test/preview"
+    assert entry.image_url == (expected + ".jpg" if 'preview.jpg' in markup else expected)
+
+
+def test_atom_image_enclosure_does_not_change_article_link() -> None:
+    feed = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+      <title>Diesel rollback announced</title>
+      <link rel="enclosure" type="image/jpeg" href="https://news.example.test/preview.jpg"/>
+      <link rel="alternate" href="https://news.example.test/story"/>
+    </entry></feed>"""
+    (entry,) = parse_feed(feed, SOURCE)
+    assert entry.canonical_url == "https://news.example.test/story"
+    assert entry.image_url == "https://news.example.test/preview.jpg"
+
+
+@pytest.mark.parametrize("url", [
+    "http://images.example-cdn.test/preview.jpg",
+    "//images.example-cdn.test/preview.jpg",
+    "https://images.example-cdn.test.evil.test/preview.jpg",
+    "https://fakeimages.example-cdn.test/preview.jpg",
+    "https://sub.images.example-cdn.test/preview.jpg",
+    "https://other.example.test.invalid/preview.jpg",
+    "https://@images.example-cdn.test/preview.jpg",
+    "https://images.example-cdn.test:444/preview.jpg",
+    "https://images.example-cdn.test:bad/preview.jpg",
+    "https://images.example-cdn.test\\evil.test/preview.jpg",
+    "https://images.example-cdn.test/preview.jpg#fragment",
+    "https://images.example-cdn.test/pre\u200bview.jpg",
+    "https://images.example-cdn.test/preview.jpg?token=" + "a" * MAX_URL_CHARS,
+])
+def test_unsafe_preview_url_is_omitted_without_dropping_article(url: str) -> None:
+    source = CDN_SOURCE
+    (entry,) = parse_feed(
+        _preview_feed(
+            f"<media:thumbnail url={quoteattr(url)}/>",
+            article_url="https://news.example.test/story/123",
+        ),
+        source,
+    )
+    assert entry.image_url is None
+    assert "image_url" not in parse_article(source, entry).parse_result
+    assert "image_url" not in parse_article(source, replace(entry, image_url=url)).parse_result
+
+
+def test_non_image_media_and_html_beyond_scan_budget_are_ignored() -> None:
+    (entry,) = parse_feed(
+        _preview_feed(
+            '<other:thumbnail url="https://news.example.test/wrong-namespace.jpg"/>'
+            '<media:content medium="audio" url="https://news.example.test/not-image.jpg"/>'
+            '<media:content type="video/mp4" url="https://news.example.test/video.jpg"/>'
+            '<enclosure type="audio/mpeg" url="https://news.example.test/audio.jpg"/>'
+            f'<description>{"x" * MAX_PREVIEW_HTML_CHARS}</description>'
+            '<content:encoded><![CDATA[<img src="https://news.example.test/late.jpg"/>]]>'
+            '</content:encoded>'
+        ),
+        SOURCE,
+    )
+    assert entry.image_url is None
+
+
+def test_full_content_only_contributes_preview_not_text_hashes_or_facts() -> None:
+    description = "<description>Diesel price cut was announced.</description>"
+    expected = "https://news.example.test/preview.jpg?w=480&sig=x%2By&utm_source=y"
+    (plain,) = parse_feed(_preview_feed(description), SOURCE)
+    (illustrated,) = parse_feed(
+        _preview_feed(description + f"""
+          <content:encoded><![CDATA[<img src="https://other.test/ignored.jpg" />
+            <img src="{expected.replace("&", "&amp;")}"/>
+            Diesel will decrease by P5.00 per liter effective Tuesday.]]></content:encoded>
+        """),
+        SOURCE,
+    )
+    original = parse_article(SOURCE, plain, fetched_at=PUBLISHED)
+    with_preview = parse_article(SOURCE, illustrated, fetched_at=PUBLISHED)
+
+    assert illustrated == replace(plain, image_url=expected)
+    assert with_preview == replace(original, item=illustrated)
+    assert with_preview.adjustments == ()
+    assert with_preview.parse_result == {**original.parse_result, "image_url": expected}
 
 
 def test_generic_category_cannot_make_unrelated_story_a_candidate() -> None:
@@ -410,6 +582,26 @@ def test_atomic_rpc_is_one_call_and_failed_attempt_has_no_partial_state() -> Non
     assert isinstance(event_payload, dict)
     assert event_payload["summary"] is None
     assert client.committed == payload
+
+    # A thumbnail arriving later goes through the same article/event identities.
+    image_url = "https://news.example.test/diesel.jpg?width=320&sig=x%2By"
+    updated = parse_article(
+        SOURCE, replace(parsed.item, image_url=image_url), fetched_at=PUBLISHED
+    )
+    assert repository.write_article(updated) == ("article-1", "event-1")
+    original_article = payload["article_payload"]
+    assert isinstance(original_article, dict)
+    assert "image_url" not in original_article["parse_result"]
+    assert client.calls[2] == (
+        "import_fuel_news_article",
+        {
+            **payload,
+            "article_payload": {
+                **original_article,
+                "parse_result": {**original_article["parse_result"], "image_url": image_url},
+            },
+        },
+    )
 
 
 def test_fetch_rejects_redirect_without_following_target() -> None:

@@ -22,11 +22,13 @@ const basePrice = { price: 65.5, stationName: 'Petron', source: 'doe', regionCod
 const vehicle = { id: 'car', nickname: 'Daily drive', brand: 'Toyota', model: 'Vios',
   fuel_type_id: 'gas', fuel_efficiency_km_per_liter: 14, last_refill_price: 65.5, last_refill_at: '2026-11-05T10:00:00Z' };
 function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], trips = [], desktop = false,
-  platform = 'ios', fetchNews = async () => [], storage = new Map(), initialUser = user } = {}) {
+  platform = 'ios', fetchNews = async () => [], fetchPrice = async () => price,
+  storage = new Map(), initialUser = user } = {}) {
   const pushed = [], navigated = [], opened = [];
   const router = { push: value => pushed.push(value), navigate: value => navigated.push(value) };
   let currentUser = initialUser;
   const listeners = new Set();
+  const newsTimers = new Set();
   const appState = { currentState: 'active', addEventListener(event, listener) {
     assert.equal(event, 'change'); listeners.add(listener);
     return { remove: () => listeners.delete(listener) };
@@ -38,6 +40,7 @@ function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], t
     '@/app/(tabs)/_layout': { floatingNavContentInset: value => 100 + value },
     '@/context/AuthProvider': { useAuth: () => ({ user: currentUser, loading: false }) },
     '@/components/ExternalLink': { ExternalLink: 'ExternalLink' },
+    '@/components/FuelNewsThumbnail': 'FuelNewsThumbnail',
     '@/lib/services/fuelNews': { fetchFuelNewsPreview: fetchNews },
     '@react-native-async-storage/async-storage': { __esModule: true, default: {
       getItem: async key => storage.get(key) ?? null,
@@ -52,18 +55,21 @@ function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], t
     '@/lib/services/fuelPrices': { getBulletinFreshness: () => ({ status: 'stale', label: 'Older bulletin' }) },
     '@/lib/services/dashboard': { DASHBOARD_REGION: 'NCR', DASHBOARD_FUEL_TYPE: 'RON_91', DASHBOARD_RECO_FILL_LITERS: 40,
       fetchDashboardBudgetSummary: async () => budget, fetchDashboardPendingSummary: async () => ({ count: 1, total: 250 }),
-      fetchDashboardPriceSummary: async () => price, fetchRecentUserReports: async () => [], resolveVehicleFuelCode: async () => 'RON_91' },
+      fetchDashboardPriceSummary: fetchPrice, fetchRecentUserReports: async () => [], resolveVehicleFuelCode: async () => 'RON_91' },
     '@/lib/services/location': { resolveCurrentPlace: async () => null },
     '@/lib/services/trips': { fetchRecentTrips: async () => trips },
     '@/lib/services/vehicles': { fetchVehicles: async () => vehicles },
-  }, platform, {}, { '@/hooks/useHomeFuelNews': path.join(__dirname, '../hooks/useHomeFuelNews.ts') });
-  return { h, pushed, navigated, opened, storage, listeners,
+  }, platform, {
+    setInterval(fn) { newsTimers.add(fn); return fn; },
+    clearInterval(fn) { newsTimers.delete(fn); },
+  }, { '@/hooks/useHomeFuelNews': path.join(__dirname, '../hooks/useHomeFuelNews.ts') });
+  return { h, pushed, navigated, opened, storage, listeners, newsTimers,
     changeAppState(state) { appState.currentState = state; listeners.forEach(listener => listener(state)); },
     setUser(next) { currentUser = next; },
     async ready() { await h.flush({}); await h.flush(); },
   };
 }
-const text = node => Array.isArray(node) ? node.map(text).join(' ') : typeof node === 'string' ? node : node && typeof node === 'object' ? text(node.props?.children) : '';
+const text = node => Array.isArray(node) ? node.map(text).join(' ') : typeof node === 'string' ? node : typeof node === 'function' ? text(node({ pressed: false })) : node && typeof node === 'object' ? text(node.props?.children) : '';
 const byLabel = (h, label) => find(h.tree, node => node.props?.accessibilityLabel === label);
 
 test('phone Home uses the full viewport with one gutter and puts fuel prices and two primary actions before spending', async () => {
@@ -114,24 +120,118 @@ test('recent activity still expands and collapses after the layout change', asyn
 });
 
 const story = (id, hoursAgo = 0) => ({
-  id, headline: `Fuel price update ${id}`, publisher: 'Publisher News',
-  canonicalUrl: `https://news.example/${id}`, publishedAt: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
+  id, headline: `Fuel price update ${id}`, publisher: 'The Philippine Star',
+  canonicalUrl: `https://www.philstar.com/business/${id}`, publishedAt: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
+  imageUrl: null, isRollback: false,
 });
 const modal = env => find(env.h.tree, node => node.type === 'Modal');
 const newsSection = env => find(env.h.tree, node => node.props?.testID === 'home-fuel-news');
 const pressModal = (env, label) => find(modal(env), node => node.type === 'Pressable' && text(node).trim() === label).props.onPress();
 
-test('web Home restores publisher headlines below the quick actions without a popup', async t => {
-  const item = story('one');
-  const env = setup({ platform: 'web', desktop: true, fetchNews: async () => [item, story('two')] });
+test('web Home shows only the latest story in Fuel news and retains the Price Watch rollback highlight', async t => {
+  const item = { ...story('one', 2.5), imageUrl: 'https://news.example/preview.jpg' };
+  const next = story('two', 3);
+  const third = story('three', 4);
+  const rollback = { ...story('rollback', 5), isRollback: true };
+  const env = setup({ platform: 'web', desktop: true, fetchNews: async () => [item, next, third, rollback] });
   t.after(() => env.h.unmount());
   await env.ready();
-  assert.match(text(newsSection(env)), /Fuel price update one +Publisher News/);
-  assert.ok(text(env.h.tree).indexOf('Log refill') < text(env.h.tree).indexOf('Fuel news'));
-  assert.ok(find(newsSection(env), node => node.props?.href === item.canonicalUrl));
+  const list = newsSection(env).props.children[1];
+  assert(list.props.style.padding > 0);
+  assert.match(text(newsSection(env)), /Fuel price update one +The Philippine Star . 2h ago/);
+  assert.match(text(env.h.tree), /Alex .*Fuel news.*FUEL PRICE WATCH/);
+  {
+    const article = item;
+    const link = find(newsSection(env), node => node.props?.href === article.canonicalUrl);
+    assert.equal(link.props.asChild, true);
+    assert.equal(link.props.style.width, '100%');
+    const pressable = link.props.children;
+    assert.equal(pressable.props.accessibilityRole, 'link');
+    assert.equal(pressable.props.style, undefined);
+    const card = pressable.props.children({ pressed: false });
+    const layout = Object.assign({}, ...card.props.style);
+    assert.equal(layout.overflow, 'hidden');
+    assert.equal(layout.justifyContent, 'flex-end');
+    assert.ok(layout.borderRadius > 0);
+    assert.equal(card.props.children[0].type, 'FuelNewsThumbnail');
+    assert.ok(card.props.children[1].props.style.paddingHorizontal > 0);
+    const headline = find(card, node => node.props?.children === article.headline);
+    assert.equal(headline.props.numberOfLines, undefined);
+    assert.equal(headline.props.style.fontWeight, '700');
+    assert.equal(find(card, node => node.props?.name === 'open-outline'), null);
+    assert.equal(text(card).includes('Price news'), article.isRollback);
+  }
+  const banner = find(env.h.tree, node => node.props?.testID === 'home-fuel-feature');
+  assert.match(text(banner), /Fuel rollback reported · Read story/);
+  assert.ok(find(banner, node => node.props?.href === rollback.canonicalUrl));
+  for (const article of [next, third, rollback]) {
+    assert.equal(find(newsSection(env), node => node.props?.href === article.canonicalUrl), null);
+  }
+  assert.equal(byLabel(env.h, 'View all fuel news'), null);
   assert.equal(modal(env), null);
   assert.equal(env.listeners.size, 0);
   assert.equal(env.storage.size, 0);
+});
+
+test('a stale rollback keeps its tag but does not show a Price Watch banner', async t => {
+  const env = setup({ platform: 'web', fetchNews: async () => [{ ...story('old-rollback', 200), isRollback: true }] });
+  t.after(() => env.h.unmount());
+  await env.ready();
+  assert.match(text(newsSection(env)), /Price news/);
+  assert.doesNotMatch(text(env.h.tree), /Fuel rollback reported/);
+  assert.equal(byLabel(env.h, 'View all fuel news'), null);
+});
+
+test('news artwork displays a decorative Philstar watermark over a blue gradient', async t => {
+  const file = path.join(__dirname, '../components/FuelNewsThumbnail.tsx');
+  const logo = 'philstar-logo.png';
+  const thumb = harness(file, {
+    'expo-linear-gradient': { LinearGradient: 'LinearGradient' },
+    '../assets/images/philstar-logo.png': logo,
+  });
+  t.after(() => thumb.unmount());
+  await thumb.flush();
+  assert.equal(thumb.tree.props.pointerEvents, 'none');
+  assert.equal(thumb.tree.props['aria-hidden'], true);
+  assert.ok(find(thumb.tree, node => node.type === 'LinearGradient'));
+  const image = find(thumb.tree, node => node.type === 'Image');
+  assert.equal(image.props.source, logo);
+  assert.equal(image.props.resizeMode, 'stretch');
+  const watermark = thumb.tree.props.children[1];
+  assert.equal(watermark.props.style.overflow, 'hidden');
+
+});
+
+test('news time shows compact ages without inventing a missing or future published date', () => {
+  const now = Date.parse('2026-11-29T08:00:00Z');
+  assert.equal(format.formatNewsAge('2026-11-29T07:59:59Z', now), 'Just now');
+  assert.equal(format.formatNewsAge('2026-11-29T07:50:00Z', now), '10m ago');
+  assert.equal(format.formatNewsAge('2026-11-29T05:30:00Z', now), '2h ago');
+  assert.equal(format.formatNewsAge('2026-11-26T08:00:00Z', now), '3d ago');
+  for (const date of [null, 'bad date', '2026-11-29T08:00:01Z']) assert.equal(format.formatNewsAge(date, now), null);
+});
+
+test('mobile Home shows news and its popup while the dashboard is still loading', async t => {
+  const item = story('entry');
+  let finishPrice;
+  const priceResult = new Promise(resolve => { finishPrice = resolve; });
+  let finishNews;
+  const newsResult = new Promise(resolve => { finishNews = resolve; });
+  const env = setup({ fetchNews: () => newsResult, fetchPrice: () => priceResult });
+  t.after(() => env.h.unmount());
+  await env.ready();
+  assert.match(text(newsSection(env)), /Loading fuel news/);
+  finishNews([item]);
+  await env.ready();
+  assert.match(text(newsSection(env)), /Fuel price update entry +The Philippine Star/);
+  assert.match(text(modal(env)), /Fuel price update entry/);
+  assert.equal(byLabel(env.h, 'Log refill'), null);
+  pressModal(env, 'Dismiss');
+  finishPrice(basePrice);
+  await env.ready();
+  assert.match(text(env.h.tree), /Fuel news.*FUEL PRICE WATCH/);
+  assert.ok(byLabel(env.h, 'Log refill'));
+  assert.equal(modal(env), null);
 });
 
 test('mobile popup opens the newest article, remembers it across launches, and shows a newer event on resume', async t => {
@@ -141,7 +241,7 @@ test('mobile popup opens the newest article, remembers it across launches, and s
   let items = [first, latest];
   const env = setup({ platform: 'android', storage, fetchNews: async () => items });
   await env.ready();
-  assert.match(text(modal(env)), /Fuel price update latest +Publisher News/);
+  assert.match(text(modal(env)), /Fuel price update latest +The Philippine Star/);
   pressModal(env, 'Read article'); await env.ready();
   assert.deepEqual(env.opened, [latest.canonicalUrl]);
   assert.equal(modal(env), null);
@@ -197,4 +297,18 @@ test('ignores a late fetch after blur and scopes dismissal to the signed-in acco
   assert.equal(modal(env), null);
   env.setUser({ ...user, id: 'second' }); await env.ready();
   assert.match(text(modal(env)), /Fuel price update shared/);
+});
+
+test('Home refreshes the lead news story while focused and clears its timer on blur', async () => {
+  let latest = story('initial', 2);
+  const env = setup({ platform: 'web', fetchNews: async () => [latest] });
+  await env.ready();
+  assert.match(text(newsSection(env)), /Fuel price update initial/);
+  latest = story('newest', 1);
+  assert.equal(env.newsTimers.size, 1);
+  env.newsTimers.forEach(refresh => refresh());
+  await env.ready();
+  assert.match(text(newsSection(env)), /Fuel price update newest/);
+  env.h.unmount();
+  assert.equal(env.newsTimers.size, 0);
 });

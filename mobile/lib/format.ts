@@ -94,6 +94,17 @@ export function formatShortDate(date: string, now = new Date()): string {
   });
 }
 
+export function formatNewsAge(publishedAt: string | null, now = Date.now()): string | null {
+  if (!publishedAt) return null;
+  const age = now - Date.parse(publishedAt);
+  if (!Number.isFinite(age) || age < 0) return null;
+  const minutes = Math.floor(age / 60_000);
+  if (minutes === 0) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  return `${Math.floor(minutes / 1440)}d ago`;
+}
+
 export function formatRelativeReportAge(date: string, now = new Date()): string {
   const reported = new Date(date);
   const ageDays = Math.max(

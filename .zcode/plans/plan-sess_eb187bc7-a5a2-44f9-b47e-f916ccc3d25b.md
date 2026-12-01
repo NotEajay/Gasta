@@ -1,0 +1,8 @@
+Use each Philippine Star story’s own preview photo in the existing Fuel news cards.
+
+I checked the Business RSS feed and the original rollback article. The feed did not include an image for that story, but the article published an `og:image` preview on `media.philstar.com`. The card already knows how to display an image URL, so this is an importer change, not a redesign.
+
+1. In `etl/src/fuel_news.py`, keep any valid image already provided by the RSS feed. Otherwise, reuse a valid image saved for that same article. Only if neither is available, read the original Philstar article’s `<head>` for its `og:image` tag.
+2. Restrict lookups to eligible Philstar fuel stories and the verified article and image hosts. Use short timeouts, a response-size limit, and a small per-run request cap. Don’t follow redirects, download image files, or store article HTML. If the publisher blocks the lookup or no usable image is available, import the headline normally and keep the fuel-icon fallback. Check the publisher’s terms before enabling automatic lookup; keep the fallback if their terms disallow it.
+3. Save only the image URL in the existing `parse_result.image_url` field. Leave story links, the mobile popup, and fuel-price parsing unchanged. No database migration or archive backfill is needed. Eligible stories still in RSS can gain a photo the next time the feed returns fresh content.
+4. Test image selection, URL validation, bounded requests, and preservation of previously saved images. Verify in a local card preview that a story with a photo and a story without one both render correctly. Do not write to production Supabase or deploy as part of verification.

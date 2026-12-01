@@ -68,7 +68,7 @@ python run.py discover-region --region visayas   # latest week only
 |----------|---------|--------------|
 | `doe-etl-weekly.yml` | **Tuesday 07:00 PH** (Monday 23:00 UTC, and manual) | `sync-all` |
 | `doe-etl-pending-retry.yml` | **Daily** 06:00 PH (and manual) | `retry-pending` — only PDFs weekly sync could not download; **idle/green** when empty; **fails/red** while a queued PDF is still 403 |
-| `fuel-news-hourly.yml` | **Hourly** at minute 17 UTC (and manual) | Polls the approved GMA Money, Inquirer Business, and Philstar Business RSS feeds; imports only attributed fuel-news metadata and extracted facts |
+| `fuel-news-hourly.yml` | **Hourly** at minute 17 UTC (and manual) | Polls The Philippine Star’s Business RSS feed for fuel-price reports |
 
 ### Fuel news import
 
@@ -80,11 +80,28 @@ secrets listed below. Run a read-only live check from `etl/` with:
 python -m src.fuel_news --dry-run
 ```
 
-The importer reads publisher RSS metadata only: it does not request article
-pages, copy images, or store full article bodies. A feed item without a safe,
-explicit per-liter amount remains an attributed unstructured news item rather
-than receiving an inferred adjustment. Manual trigger: **Actions → Fuel News
-Import → Run workflow**.
+The importer reads publisher RSS metadata only: it does not fetch article pages
+(including `og:image`), request preview URLs, or store full article bodies. It
+stores one optional `fuel_news_articles.parse_result.image_url` when an item
+supplies an allowed preview. When no image is available, the app shows a
+text-only PHILSTAR watermark on the card. No new migration is needed.
+
+Preview priority is Media RSS thumbnail, Media RSS image content, RSS/Atom image
+enclosure, then embedded HTML `<img src>` in eligible feed fields. The HTML scan
+has a combined budget of 16,384 characters per item across the description,
+summary, and supported content fields. Content fields are scanned for images
+only; the excerpt and fuel-fact parsing are unchanged. The Philippine Star’s
+Business RSS feed may omit story images, in which case the app shows the fallback.
+Image URLs must be absolute HTTPS on `philstar.com` or a subdomain. Query
+strings are retained unchanged. Eligible articles still in the feed are
+upserted under the same identity on the next successful HTTP 200 poll; an HTTP
+304 does not reprocess articles, and older items outside the feed are not
+backfilled. Home only shows stories linked to The Philippine Star; previously
+imported records from other outlets are not deleted.
+
+A feed item without a safe, explicit per-liter amount remains an attributed
+unstructured news item rather than receiving an inferred adjustment. Manual
+trigger: **Actions → Fuel News Import → Run workflow**.
 
 DOE bulletin weeks start Tuesday. The weekly workflow runs at 07:00 PH that morning; if DOE publishes later, the daily pending-retry workflow can recover queued PDFs, or you can use **Run workflow** manually.
 

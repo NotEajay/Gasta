@@ -14,6 +14,7 @@ import BrandWordmark from '@/components/ui/BrandWordmark';
 import LoadingState from '@/components/ui/LoadingState';
 import { ExternalLink } from '@/components/ExternalLink';
 import FuelInsightsPanel from '@/components/insights/FuelInsightsPanel';
+import FuelNewsThumbnail from '@/components/FuelNewsThumbnail';
 import { GasTaColors, palette, radii, spacing } from '@/constants/Theme';
 import { useAuth } from '@/context/AuthProvider';
 import { useTabBarScrollHandler } from '@/context/TabBarVisibility';
@@ -24,6 +25,7 @@ import {
   formatBulletinRange,
   formatCurrency,
   formatDate,
+  formatNewsAge,
   formatPeso,
   transportModeLabel,
 } from '@/lib/format';
@@ -50,6 +52,8 @@ import type { DoeRegionCode } from '@/constants/regions';
 import { DOE_REGIONS } from '@/constants/regions';
 import type { TripRecord } from '@/types/mcda';
 import type { Vehicle } from '@/types';
+
+const ROLLBACK_BANNER_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 /** Legible supporting text on the dark fuel feature. */
 const ON_FOREST = {
@@ -374,7 +378,7 @@ export default function HomeScreen() {
     );
   }
 
-  if (authLoading || loading) return <LoadingState message="Loading your dashboard…" />;
+  if (authLoading) return <LoadingState message="Loading your dashboard…" />;
 
   if (!user) {
     return (
@@ -483,25 +487,40 @@ export default function HomeScreen() {
     </View>
   );
 
+  const newsItems = news?.items ?? [];
+  const newsNow = Date.now();
+  const featuredRollback = newsItems.find((item) => {
+    const published = item.publishedAt ? Date.parse(item.publishedAt) : NaN;
+    return item.isRollback && published <= newsNow && published >= newsNow - ROLLBACK_BANNER_MAX_AGE;
+  });
+
   const fuelNews = (
-    <View testID="home-fuel-news" style={styles.section}>
-      <View style={styles.sectionHead}>
+    <View testID="home-fuel-news" style={styles.newsSection}>
+      <View style={styles.newsHeader}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>Fuel news</Text>
       </View>
-      <View style={styles.recentList}>
-        {news?.items.length ? news.items.map((item, index) => (
-          <ExternalLink key={item.id} href={item.canonicalUrl} asChild>
-            <Pressable accessibilityRole="link" accessibilityLabel={`${item.headline} — ${item.publisher}`}
-              style={({ pressed }) => [styles.newsRow, index > 0 && styles.newsDivider, pressed && styles.pressed]}>
-              <View style={styles.fill}>
-                <Text numberOfLines={3} style={styles.recentTitle}>{item.headline}</Text>
-                <Text style={styles.meta}>{item.publisher}</Text>
-              </View>
-              <Ionicons name="open-outline" size={16} color={GasTaColors.forest} />
-            </Pressable>
-          </ExternalLink>
-        )) : (
-          <Text style={styles.emptyLine}>{!news ? 'Loading fuel news…' : news.unavailable ? 'Fuel news unavailable' : 'No fuel news yet'}</Text>
+      <View style={styles.newsList}>
+        {newsItems.length ? newsItems.slice(0, 1).map((item) => {
+          const age = formatNewsAge(item.publishedAt, newsNow);
+          const subtitle = age ? `${item.publisher} · ${age}` : item.publisher;
+          return (
+            <ExternalLink key={item.id} href={item.canonicalUrl} asChild style={styles.newsLink}>
+              <Pressable accessibilityRole="link" accessibilityLabel={`${item.headline} — ${subtitle}`}>
+                {({ pressed }) => (
+                  <View style={[styles.newsCard, pressed && styles.pressed]}>
+                    <FuelNewsThumbnail />
+                    <View style={styles.newsCopy}>
+                      {item.isRollback ? <Text style={styles.newsTag}>Price news</Text> : null}
+                      <Text style={styles.newsHeadline}>{item.headline}</Text>
+                      <Text style={styles.newsMeta}>{subtitle}</Text>
+                    </View>
+                  </View>
+                )}
+              </Pressable>
+            </ExternalLink>
+          );
+        }) : (
+          <Text style={[styles.cardSurface, styles.emptyLine]}>{!news ? 'Loading fuel news…' : news.unavailable ? 'Fuel news unavailable' : 'No fuel news yet'}</Text>
         )}
       </View>
     </View>
@@ -530,6 +549,18 @@ export default function HomeScreen() {
           <Text style={styles.fuelSource}>{price.source === 'doe' ? 'DOE bulletin estimate' : 'Verified community price'}</Text>
         </View> : null}
       </View>
+      {featuredRollback ? (
+        <ExternalLink href={featuredRollback.canonicalUrl} asChild style={styles.newsLink}>
+          <Pressable accessibilityRole="link" accessibilityLabel={`Read the fuel rollback story: ${featuredRollback.headline}`}>
+            {({ pressed }) => (
+              <View style={[styles.rollbackBanner, pressed && styles.pressed]}>
+                <Ionicons name="trending-down" size={17} color={GasTaColors.accent} />
+                <Text style={[styles.fill, styles.rollbackCopy]}>Fuel rollback reported · Read story</Text>
+              </View>
+            )}
+          </Pressable>
+        </ExternalLink>
+      ) : null}
       {price ? <>
         <Text style={styles.fuelScope}>{fuelDisplayName(price.fuelCode)} · {price.isRegionFallback ? `${recoRegionLabel} reference` : recoRegionLabel}</Text>
         <View style={styles.fuelPriceRow}>
@@ -588,7 +619,7 @@ export default function HomeScreen() {
           <Text style={styles.sectionLinkText}>{showAllRecent ? 'Show less' : 'View more'}</Text>
         </Pressable> : null}
       </View>
-      <View style={styles.recentList}>
+      <View style={[styles.cardSurface, styles.recentList]}>
         {visibleActivities.length === 0 ? <Text style={styles.emptyLine}>Your trips and price reports will appear here.</Text> : visibleActivities.map((activity) => (
           <View key={activity.id} style={styles.recentRow}>
             <View style={styles.recentIcon}><Ionicons name={activity.icon} size={18} color={GasTaColors.forest} /></View>
@@ -620,12 +651,14 @@ export default function HomeScreen() {
       </View>
       <View style={[styles.dashboardGrid, isDesktop && styles.dashboardGridDesktop]}>
         <View style={[styles.mainColumn, isDesktop && styles.mainColumnDesktop]}>
-          {pricePreview}
-          {quickActions}
           {fuelNews}
-          {isDesktop ? recentActivity : null}
+          {loading ? <LoadingState message="Loading your dashboard…" /> : <>
+            {pricePreview}
+            {quickActions}
+            {isDesktop ? recentActivity : null}
+          </>}
         </View>
-        <View style={[styles.sideColumn, isDesktop && styles.sideColumnDesktop]}>
+        {!loading ? <View style={[styles.sideColumn, isDesktop && styles.sideColumnDesktop]}>
           {budgetCard}
           <View style={styles.insightsSection}>{insightPreview}</View>
           {vehiclePreview}
@@ -639,7 +672,7 @@ export default function HomeScreen() {
             <Ionicons name="chevron-forward" size={14} color={GasTaColors.textMuted} />
           </Pressable> : null}
           {!isDesktop ? recentActivity : null}
-        </View>
+        </View> : null}
       </View>
       {newsAlert ? (
         <Modal transparent animationType="fade" onRequestClose={dismissNewsAlert}>
@@ -734,8 +767,18 @@ const styles = StyleSheet.create({
   pendingCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, borderRadius: 16, backgroundColor: '#FFF7E9', marginTop: 16 },
   pendingTitle: { color: GasTaColors.textPrimary, fontSize: 13, fontWeight: '600' },
   pendingValue: { color: GasTaColors.textPrimary, fontSize: 14, fontWeight: '700' },
-  newsRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  newsDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GasTaColors.glassBorderSubtle },
+  newsSection: { marginBottom: 20 },
+  newsHeader: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 2 },
+  newsList: { padding: 2 },
+  newsLink: { width: '100%' },
+  cardSurface: { borderRadius: 18, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
+  newsCard: { minHeight: 132, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 16, backgroundColor: '#142B4D' },
+  newsCopy: { paddingTop: 24, paddingHorizontal: 16, paddingBottom: 15 },
+  newsHeadline: { color: GasTaColors.white, fontSize: 16, lineHeight: 21, fontWeight: '700' },
+  newsMeta: { color: '#E0E8FF', fontSize: 11, lineHeight: 16, marginTop: 3 },
+  newsTag: { alignSelf: 'flex-start', marginBottom: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radii.pill, backgroundColor: GasTaColors.forestGlow, color: GasTaColors.forestDark, fontSize: 10, fontWeight: '700' },
+  rollbackBanner: { minHeight: 44, marginTop: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.10)', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rollbackCopy: { color: GasTaColors.white, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   newsBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.48)' },
   newsDialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 20, backgroundColor: GasTaColors.white },
   newsDialogContent: { padding: 20 },
@@ -743,7 +786,7 @@ const styles = StyleSheet.create({
   newsActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
   newsAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12 },
   newsPrimary: { backgroundColor: GasTaColors.accent },
-  recentList: { borderRadius: 18, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, overflow: 'hidden' },
+  recentList: { overflow: 'hidden' },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: GasTaColors.glassBorderSubtle },
   recentIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: GasTaColors.forestGlow },
   recentTitle: { color: GasTaColors.textPrimary, fontSize: 13, lineHeight: 18, fontWeight: '600' },

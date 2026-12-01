@@ -8,16 +8,19 @@ export interface FuelNewsPreviewItem {
   publisher: string;
   canonicalUrl: string;
   publishedAt: string | null;
+  imageUrl: string | null;
+  isRollback: boolean;
 }
 
 type ArticleRow = {
   id: string;
-  publisher: string;
+  source_key: string;
   canonical_url: string;
   headline: string;
   published_at: string | null;
   fetched_at: string;
   is_feed_visible: boolean;
+  image_url: string | null;
 };
 
 type EventArticleRow = {
@@ -26,6 +29,7 @@ type EventArticleRow = {
 
 type EventRow = {
   id: string;
+  direction: string;
   fuel_news_event_articles: EventArticleRow[] | null;
 };
 
@@ -42,6 +46,7 @@ interface FuelNewsPreviewDatabase {
       fuel_news_events: {
         Row: {
           id: string;
+          direction: string;
           published_at: string | null;
           last_seen_at: string;
         };
@@ -72,26 +77,29 @@ interface FuelNewsPreviewDatabase {
 }
 
 const db = supabase as unknown as SupabaseClient<FuelNewsPreviewDatabase>;
-const HOME_PREVIEW_LIMIT = 3;
-const HOME_PREVIEW_CANDIDATE_LIMIT = 12;
+const HOME_NEWS_LIMIT = 12;
+const HOME_NEWS_SOURCE_KEY = 'philstar_business';
+const HOME_NEWS_PUBLISHER = 'The Philippine Star';
 
-const HOME_PREVIEW_SELECT = `
+const HOME_NEWS_SELECT = `
   id,
-  fuel_news_event_articles (
+  direction,
+  fuel_news_event_articles!inner (
     article:fuel_news_articles!inner (
       id,
-      publisher,
+      source_key,
       canonical_url,
       headline,
       published_at,
       fetched_at,
-      is_feed_visible
+      is_feed_visible,
+      image_url:parse_result->>image_url
     )
   )
 `;
 
 /** Accept only browser-safe publisher URLs; credentials must never reach Home. */
-export function safeHttpsUrl(value: string): string | null {
+export function safeHttpsUrl(value: string | null): string | null {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value);
@@ -122,9 +130,9 @@ export function selectNewestVisibleArticle(
     for (const article of articles) {
       if (
         !article
+        || article.source_key !== HOME_NEWS_SOURCE_KEY
         || !article.is_feed_visible
         || !article.headline.trim()
-        || !article.publisher.trim()
         || !safeHttpsUrl(article.canonical_url)
       ) {
         continue;
@@ -153,26 +161,35 @@ function mapPreview(row: EventRow): FuelNewsPreviewItem | null {
   return {
     id: row.id,
     headline: article.headline.trim(),
-    publisher: article.publisher.trim(),
+    publisher: HOME_NEWS_PUBLISHER,
     canonicalUrl,
     publishedAt: article.published_at,
+    imageUrl: safeHttpsUrl(article.image_url),
+    isRollback: row.direction === 'rollback',
   };
 }
 
-/** Fetch the newest Home headlines. This is intentionally not a paginated feed API. */
+function publishedTime(item: FuelNewsPreviewItem): number {
+  const timestamp = item.publishedAt ? Date.parse(item.publishedAt) : NaN;
+  return Number.isFinite(timestamp) ? timestamp : -Infinity;
+}
+
+/** Fetch recent events and rank them by the publisher article Home will show. */
 export async function fetchFuelNewsPreview(): Promise<FuelNewsPreviewItem[]> {
   const { data, error } = await db
     .from('fuel_news_events')
-    .select(HOME_PREVIEW_SELECT)
+    .select(HOME_NEWS_SELECT)
+    .eq('fuel_news_event_articles.article.source_key', HOME_NEWS_SOURCE_KEY)
+    .eq('fuel_news_event_articles.article.is_feed_visible', true)
     .order('published_at', { ascending: false, nullsFirst: false })
     .order('last_seen_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(HOME_PREVIEW_CANDIDATE_LIMIT);
+    .limit(HOME_NEWS_LIMIT);
 
   if (error) throw error;
 
   return ((data ?? []) as unknown as EventRow[])
     .map(mapPreview)
     .filter((item): item is FuelNewsPreviewItem => item !== null)
-    .slice(0, HOME_PREVIEW_LIMIT);
+    .sort((left, right) => publishedTime(right) - publishedTime(left));
 }
