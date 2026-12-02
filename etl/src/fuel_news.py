@@ -640,6 +640,7 @@ _SPECIFIC_FUEL_RE = re.compile(r"\b(?:gasoline|petrol|diesel|kerosene)\b", re.I)
 _DIRECT_FUEL_PRICE_RE = re.compile(
     r"\b(?:fuel|pump|gasoline|diesel|kerosene|petrol)\s+prices?\b", re.I
 )
+_FUEL_ADJUSTMENT_RE = re.compile(r"\b(?:rollback|roll\s+back|hike|price\s+cut)\b", re.I)
 _OIL_PRICE_RE = re.compile(r"\boil\s+prices?\b", re.I)
 _PRICE_CONTEXT_RE = re.compile(
     r"(?:\bprices?\b|\bper\s+lit(?:er|re)\b|/\s*l(?:it(?:er|re))?\b|"
@@ -656,14 +657,13 @@ _LOCAL_ADJUSTMENT_RE = re.compile(
 
 def is_fuel_news_candidate(item: FeedItem) -> bool:
     """Conservatively retain local retail-fuel price items, not generic oil news."""
-    # Headline/excerpt drive retention. Categories can carry generic tags such as
-    # "oil prices" on an unrelated opinion column and therefore are not sufficient.
-    text = " ".join((item.headline, item.excerpt))
+    # A passing mention in the excerpt does not make fuel prices the story topic.
+    text = item.headline
     has_price_context = bool(_PRICE_CONTEXT_RE.search(text))
     if _DIRECT_FUEL_PRICE_RE.search(text):
         return has_price_context
     if _SPECIFIC_FUEL_RE.search(text):
-        return has_price_context
+        return has_price_context or bool(_FUEL_ADJUSTMENT_RE.search(text))
     if _OIL_PRICE_RE.search(text):
         return bool(_LOCAL_ADJUSTMENT_RE.search(text))
     return False

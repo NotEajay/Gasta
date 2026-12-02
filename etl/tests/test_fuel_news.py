@@ -297,6 +297,7 @@ def test_generic_category_cannot_make_unrelated_story_a_candidate() -> None:
         ("World crude oil prices rise", "Brent futures gained 2%", False),
         ("Oil company reports record profit", "", False),
         ("Diesel engine sales improve", "Truck demand rose", False),
+        ("BSP seen tempering rate hike in December", "The outlook also cited lower fuel prices.", False),
     ],
 )
 def test_candidate_filter_is_deterministic(
