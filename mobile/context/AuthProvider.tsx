@@ -13,7 +13,7 @@ import {
   type AuthResult,
   createSessionFromUrl,
   getSession,
-  isEmailVerified,
+  canAccessApp,
   resendVerificationEmail,
   resetPasswordForEmail,
   signInWithGoogle as authSignInWithGoogle,
@@ -31,7 +31,7 @@ type AuthContextValue = {
   user: User | null;
   isLoading: boolean;
   loading: boolean;
-  isEmailVerified: boolean;
+  canAccessApp: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (
     email: string,
@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       isLoading,
       loading: isLoading,
-      isEmailVerified: isEmailVerified(session?.user ?? null),
+      canAccessApp: canAccessApp(session?.user ?? null),
       signIn,
       signUp,
       signInWithGoogle,

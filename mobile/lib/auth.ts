@@ -355,8 +355,12 @@ function looksLikeExistingAccount(user: User | null): boolean {
   return Array.isArray(user.identities) && user.identities.length === 0;
 }
 
+function isTesterAccount(user: User | null) {
+  return user?.app_metadata?.gasta_tester === true;
+}
+
 export function isEmailVerified(user: User | null) {
-  if (!user) {
+  if (!user || isTesterAccount(user)) {
     return false;
   }
 
@@ -371,6 +375,10 @@ export function isEmailVerified(user: User | null) {
   }
 
   return (user.identities ?? []).some((identity) => identity.provider === 'google');
+}
+
+export function canAccessApp(user: User | null) {
+  return isTesterAccount(user) || isEmailVerified(user);
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -412,7 +420,7 @@ export async function signInWithPassword(email: string, password: string): Promi
     return { error: mapAuthError(error) };
   }
 
-  if (data.user && !isEmailVerified(data.user)) {
+  if (data.user && !canAccessApp(data.user)) {
     await supabase.auth.signOut();
     return { error: 'Please verify your email before signing in.' };
   }

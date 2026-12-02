@@ -15,7 +15,7 @@ function render({
   segments = ['index'],
   session = null,
   isLoading = false,
-  isEmailVerified = false,
+  canAccessApp = false,
 } = {}) {
   const exports = {};
   const jsx = {
@@ -52,7 +52,7 @@ function render({
       if (name === '@/context/AuthProvider') {
         return {
           AuthProvider: 'AuthProvider',
-          useAuth: () => ({ session, isLoading, isEmailVerified }),
+          useAuth: () => ({ session, isLoading, canAccessApp }),
         };
       }
       if (name === '@/constants/Theme') {
@@ -124,7 +124,7 @@ for (const segments of [['index'], ['(auth)', 'login']]) {
   test(`verified session on ${segments.join('/')} redirects Home`, () => {
     const session = { user: { email: 'verified@example.test' } };
     assert.equal(
-      redirectHref(render({ segments, session, isEmailVerified: true })),
+      redirectHref(render({ segments, session, canAccessApp: true })),
       '/(tabs)/home',
     );
   });
@@ -133,7 +133,26 @@ for (const segments of [['index'], ['(auth)', 'login']]) {
 test('verified callback remains mounted to finish OAuth handling', () => {
   const session = { user: { email: 'verified@example.test' } };
   assert.equal(
-    render({ segments: ['auth', 'callback'], session, isEmailVerified: true }),
+    render({ segments: ['auth', 'callback'], session, canAccessApp: true }),
     'child',
   );
+});
+
+test('admin-issued tester access does not count as email verification', () => {
+  const authFile = path.join(__dirname, '../lib/auth.ts');
+  const exports = {};
+  const output = ts.transpileModule(fs.readFileSync(authFile, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  vm.runInNewContext(output, {
+    exports,
+    process: { env: {} },
+    require: (name) => name === 'expo-web-browser' ? { maybeCompleteAuthSession() {} } : {},
+  });
+
+  const tester = { app_metadata: { gasta_tester: true }, email_confirmed_at: '2026-12-02' };
+  assert.equal(exports.isEmailVerified(tester), false);
+  assert.equal(exports.canAccessApp(tester), true);
+  assert.equal(exports.canAccessApp({ user_metadata: { gasta_tester: true } }), false);
+  assert.equal(exports.canAccessApp({ email_confirmed_at: '2026-12-02' }), true);
 });

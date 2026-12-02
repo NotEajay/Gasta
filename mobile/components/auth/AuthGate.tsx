@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from '@/context/AuthProvider';
 import { GasTaColors } from '@/constants/Theme';
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  const { session, isLoading, isEmailVerified } = useAuth();
+  const { session, isLoading, canAccessApp } = useAuth();
   const segments = useSegments();
   const root = segments[0] as string | undefined;
   const inTabs = root === '(tabs)';
@@ -20,7 +20,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // unmounts the navigator while Redirect's focus effect is still pending, which
   // spins React Navigation's state sync ("maximum update depth exceeded").
   const isAppSurface = inTabs || onSharedVehicle || inAdmin || inOAuthCallback;
-  const isAuthenticated = Boolean(session && isEmailVerified);
+  const isAuthenticated = Boolean(session && canAccessApp);
 
   // Static web export must be able to render the public landing document while
   // the initial session resolves. Native index and every non-root route retain
@@ -49,7 +49,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       return children;
     }
 
-    if (session && !isEmailVerified) {
+    if (session && !canAccessApp) {
       if (!(inAuthGroup && segments[1] === 'verify-email')) {
         return (
           <Redirect
