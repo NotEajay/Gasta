@@ -321,6 +321,18 @@ export default function EtlStatusScreen() {
       />
 
       <RunHistory
+        title="Fuel News Import"
+        description="Scheduled every 30 minutes at :17 and :47 PH time. Imports fuel-price headlines from Philstar."
+        icon="newspaper-outline"
+        workflow="fuel-news"
+        runs={fuelNewsRuns}
+        error={fuelNewsError}
+        pending={null}
+        expanded={expandedWorkflow === 'fuel-news'}
+        onToggle={() => toggleWorkflow('fuel-news')}
+      />
+
+      <RunHistory
         title="DOE Pending PDF Retry"
         description="Runs daily at 06:00 PH (22:00 UTC). Retries PDFs unavailable during the weekly run."
         icon="refresh-outline"
@@ -330,18 +342,6 @@ export default function EtlStatusScreen() {
         pending={pendingAvailable ? pending : null}
         expanded={expandedWorkflow === 'pending-retry'}
         onToggle={() => toggleWorkflow('pending-retry')}
-      />
-
-      <RunHistory
-        title="Fuel News Import"
-        description="Runs hourly. Imports fuel-price headlines from approved publisher RSS feeds."
-        icon="newspaper-outline"
-        workflow="fuel-news"
-        runs={fuelNewsRuns}
-        error={fuelNewsError}
-        pending={null}
-        expanded={expandedWorkflow === 'fuel-news'}
-        onToggle={() => toggleWorkflow('fuel-news')}
       />
     </ScrollView>
   );
