@@ -1,12 +1,12 @@
-# Hourly RSS-first fuel-news import. Publisher article pages are not requested.
+# Twice-hourly RSS-first fuel-news import. Publisher article pages are not requested.
 # Manual run: GitHub -> Actions -> Fuel News Import -> Run workflow
 
 name: Fuel News Import
 
 on:
   schedule:
-    # Hourly at minute 17 UTC to avoid the busiest top-of-hour scheduler window.
-    - cron: "17 * * * *"
+    # Every 30 minutes, offset from the busiest top-of-hour scheduler window.
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 
 permissions:
