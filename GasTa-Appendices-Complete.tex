@@ -1,0 +1,328 @@
+% In sp.tex before \begin{document}, load \usepackage{longtable}.
+\appendix
+\chapter*{Appendix A\\GasTa! Web Application Interfaces}
+\addcontentsline{toc}{chapter}{Appendix A -- GasTa! Web Application Interfaces}
+
+\makeatletter
+\newcommand{\gastascreen}[2]{%
+  \par\noindent\begin{minipage}{\linewidth}
+  \centering
+  \includegraphics[width=\linewidth,height=.31\textheight,keepaspectratio]{figures/#1.png}\par
+  \def\@captype{figure}\caption{#2}\label{fig:web-#1}
+  \end{minipage}\par
+}
+\makeatother
+\gastascreen{landing-page}{GasTa! Public Landing Page}
+\vfill
+\gastascreen{signup}{User Registration}
+\clearpage
+
+\gastascreen{signin}{User Sign-In}
+\vfill
+\gastascreen{home-dashboard}{Home Dashboard with Fuel News and Fuel Price Watch}
+\clearpage
+
+\gastascreen{doe-price-comparison}{Fuel Price Monitoring -- Official DOE Price Comparison}
+\vfill
+\gastascreen{community-reports-and-trends}{Fuel Price Monitoring -- Community Station Reports and Price Trends}
+\clearpage
+
+\gastascreen{trip-route-selection}{Trip Cost Optimizer -- Route Selection}
+\vfill
+\gastascreen{trip-summary}{Trip Cost Optimizer -- Trip Summary and Transportation Mode Comparison}
+\clearpage
+
+\gastascreen{saved-trips}{Trip Cost Optimizer -- Saved Trips}
+\vfill
+\gastascreen{trip-history}{Trip Cost Optimizer -- Trip History}
+\clearpage
+
+\gastascreen{vehicle-management}{Vehicle Management -- Saved and Shared Vehicles}
+\vfill
+\gastascreen{add-vehicle}{Vehicle Management -- Add Vehicle Form}
+\clearpage
+
+\gastascreen{fuel-budget-overview}{Personal Fuel Budget Planner -- Monthly Budget Overview}
+\vfill
+\gastascreen{fuel-spending-history}{Personal Fuel Budget Planner -- Fuel Spending History}
+\clearpage
+
+\gastascreen{account-profile}{Account Profile with Administrator Options}
+\vfill
+\gastascreen{admin-workflows}{Administrator Interface -- ETL Status and Workflows}
+\clearpage
+
+\gastascreen{admin-user-management}{Administrator Interface -- User Management}
+\clearpage
+
+\chapter*{Appendix B}
+\addcontentsline{toc}{chapter}{Appendix B -- Data Dictionary}
+\noindent\textbf{Data Dictionary}\par
+\begingroup
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Foreign Key $\rightarrow$ auth.users(id), Not Null & Unique profile identifier corresponding to the authenticated Supabase user. \\ \hline
+full\_\allowbreak{}name & text & Nullable & Full name of the user. \\ \hline
+email & text & Nullable, case-insensitive partial unique index & Email address associated with the user's profile. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the profile was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the profile was last updated. \\ \hline
+\caption{\texttt{profiles}}\label{tab:dict-profiles}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique identifier for the region. \\ \hline
+code & text & Not Null, Unique & Short code used to identify the region. \\ \hline
+name & text & Not Null & Name of the region. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the record was created. \\ \hline
+\caption{\texttt{regions}}\label{tab:dict-regions}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique identifier for the fuel type. \\ \hline
+code & text & Not Null, Unique & Fuel type code used by the system. \\ \hline
+name & text & Not Null & Descriptive fuel type name. \\ \hline
+sort\_\allowbreak{}order & smallint & Not Null, Default 0 & Display ordering value for the fuel type. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the record was created. \\ \hline
+\caption{\texttt{fuel\_types}}\label{tab:dict-fuel-types}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique identifier for the oil company. \\ \hline
+name & text & Not Null, Unique & Name of the oil company. \\ \hline
+slug & text & Not Null, Unique & Normalized identifier used by the system. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the record was created. \\ \hline
+\caption{\texttt{oil\_companies}}\label{tab:dict-oil-companies}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique identifier for a catalog vehicle record. \\ \hline
+brand & text & Not Null & Vehicle manufacturer or brand. \\ \hline
+model & text & Not Null & Vehicle model. \\ \hline
+year & smallint & Not Null, Check 1980--2100 & Model year of the vehicle. \\ \hline
+fuel\_\allowbreak{}type\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}types(id), Not Null & Fuel type used by the vehicle model. \\ \hline
+fuel\_\allowbreak{}efficiency\_\allowbreak{}km\_\allowbreak{}per\_\allowbreak{}liter & numeric(6,2) & Not Null, Check $>$ 0 & Standard fuel efficiency in kilometers per liter. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the catalog record was created. \\ \hline
+\caption{\texttt{vehicle\_catalog}}\label{tab:dict-vehicle-catalog}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique identifier for the user's vehicle. \\ \hline
+user\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & Owner of the vehicle. \\ \hline
+catalog\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ vehicle\_\allowbreak{}catalog(id), Nullable & Optional reference to the predefined vehicle catalog. \\ \hline
+brand & text & Not Null & Vehicle brand. \\ \hline
+model & text & Not Null & Vehicle model. \\ \hline
+year & smallint & Not Null, Check 1980--2100 & Vehicle model year. \\ \hline
+fuel\_\allowbreak{}type\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}types(id), Not Null & Fuel type used by the vehicle. \\ \hline
+fuel\_\allowbreak{}efficiency\_\allowbreak{}km\_\allowbreak{}per\_\allowbreak{}liter & numeric(6,2) & Not Null, Check $>$ 0 & Fuel efficiency used for applicable trip calculations. \\ \hline
+nickname & text & Nullable & Optional user-defined vehicle nickname. \\ \hline
+last\_\allowbreak{}refill\_\allowbreak{}price & numeric(8,2) & Nullable, Check $>$ 0 when present & Cached price from the most recent valid refill. \\ \hline
+last\_\allowbreak{}refill\_\allowbreak{}at & timestamptz & Nullable & Date and time of the most recent valid refill. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the vehicle was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the vehicle was last updated. \\ \hline
+\caption{\texttt{vehicles}}\label{tab:dict-vehicles}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+ShareID & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique vehicle-sharing record. \\ \hline
+vehicleID & uuid & Foreign Key $\rightarrow$ vehicles(id), Not Null & Vehicle being shared. \\ \hline
+shared\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who shared the vehicle. \\ \hline
+shared\_\allowbreak{}with & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User receiving shared vehicle access. \\ \hline
+role & varchar(20) & Not Null & Assigned role: Member, Driver, Operator, or Viewer. \\ \hline
+created\_\allowbreak{}at & timestamp & Not Null, Default current\_\allowbreak{}timestamp & Date the sharing record was created. \\ \hline
+revoked & boolean & Not Null, Default false & Indicates whether the sharing relationship has been revoked. \\ \hline
+\caption{\texttt{vehicle\_shares}}\label{tab:dict-vehicle-shares}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique refill record. \\ \hline
+vehicle\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ vehicles(id), Not Null & Vehicle associated with the refill. \\ \hline
+total\_\allowbreak{}amount & numeric(12,2) & Not Null, Check $>$ 0 & Total monetary cost of the refill. \\ \hline
+price\_\allowbreak{}per\_\allowbreak{}liter & numeric(8,2) & Not Null, Check $>$ 0 & Price per liter paid for the fuel. \\ \hline
+liters & numeric(10,2) & Nullable, Check $>$ 0 when present & Quantity of fuel purchased. \\ \hline
+fuel\_\allowbreak{}type\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}types(id), Nullable & Fuel type used in the refill. \\ \hline
+logged\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who recorded the refill. \\ \hline
+paid\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who physically paid for the refill. \\ \hline
+occurred\_\allowbreak{}at & timestamptz & Not Null & Date and time the refill occurred. \\ \hline
+notes & text & Nullable & Optional refill notes. \\ \hline
+receipt\_\allowbreak{}ref & text & Nullable & Optional reference to a receipt. \\ \hline
+voided\_\allowbreak{}at & timestamptz & Nullable & Date and time the refill was voided; null means active. \\ \hline
+voided\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Nullable & User who voided the refill. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the refill record was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the refill record was last updated. \\ \hline
+\caption{\texttt{vehicle\_refills}}\label{tab:dict-vehicle-refills}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique refill allocation record. \\ \hline
+refill\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ vehicle\_\allowbreak{}refills(id), Not Null & Refill whose cost is being allocated. \\ \hline
+user\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User assigned responsibility for the amount. \\ \hline
+amount & numeric(12,2) & Not Null, Check $>$ 0 & Monetary amount assigned to the user. \\ \hline
+status & text & Not Null, Default 'pending' & Allocation status: pending, accepted, rejected, or cancelled. \\ \hline
+created\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who created the allocation. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the allocation was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the allocation was last updated. \\ \hline
+responded\_\allowbreak{}at & timestamptz & Nullable & Date the assigned user responded. \\ \hline
+response\_\allowbreak{}note & text & Nullable & Optional response note. \\ \hline
+\caption{\texttt{refill\_allocations}}\label{tab:dict-refill-allocations}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique monthly fuel budget record. \\ \hline
+user\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User associated with the budget. \\ \hline
+year & smallint & Not Null, Check 2020--2100 & Budget year. \\ \hline
+month & smallint & Not Null, Check 1--12 & Budget month. \\ \hline
+limit\_\allowbreak{}amount & numeric(12,2) & Not Null, Check $>$ 0 & User-defined monthly fuel budget. \\ \hline
+alert\_\allowbreak{}threshold\_\allowbreak{}percent & smallint & Not Null, Default 80, Check 1--100 & Percentage used for the in-app warning threshold. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the budget record was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the budget record was last updated. \\ \hline
+\caption{\texttt{fuel\_budgets}}\label{tab:dict-fuel-budgets}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique saved-trip record. \\ \hline
+user\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who owns the saved trip. \\ \hline
+name & text & Not Null & User-defined name of the saved trip. \\ \hline
+origin\_\allowbreak{}label & text & Nullable & Starting-location label. \\ \hline
+destination\_\allowbreak{}label & text & Nullable & Destination label. \\ \hline
+vehicle\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ vehicles(id), Nullable & Vehicle associated with the saved trip when applicable. \\ \hline
+distance\_\allowbreak{}km & numeric(8,2) & Not Null, Check $>$ 0 & Saved trip distance in kilometers. \\ \hline
+mcda\_\allowbreak{}weights & jsonb & Not Null & Stored user weighting configuration for the Trip Cost Optimizer. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the saved trip was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the saved trip was last updated. \\ \hline
+\caption{\texttt{saved\_trips}}\label{tab:dict-saved-trips}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique Trip History record. \\ \hline
+user\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who logged the trip. \\ \hline
+vehicle\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ vehicles(id), Nullable & Vehicle used when applicable. \\ \hline
+distance\_\allowbreak{}km & numeric(8,2) & Not Null, Check $>$ 0 & Route distance in kilometers. \\ \hline
+origin\_\allowbreak{}label & text & Nullable & Starting-location label. \\ \hline
+destination\_\allowbreak{}label & text & Nullable & Destination label. \\ \hline
+mcda\_\allowbreak{}weights & jsonb & Not Null & User-selected SAW weighting values. \\ \hline
+mode\_\allowbreak{}evaluations & jsonb & Not Null & Calculated evaluation information for the transportation alternatives. \\ \hline
+recommended\_\allowbreak{}mode\_\allowbreak{}code & text & Not Null & Code of the transportation mode recommended by the optimizer. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the trip was recorded. \\ \hline
+\caption{\texttt{trip\_records}}\label{tab:dict-trip-records}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique DOE bulletin record. \\ \hline
+bulletin\_\allowbreak{}date & date & Not Null, Unique & Starting date identifying the weekly DOE bulletin. \\ \hline
+source\_\allowbreak{}pdf\_\allowbreak{}url & text & Nullable & Legacy single-source DOE PDF URL. \\ \hline
+notes & text & Nullable & Optional bulletin-related notes. \\ \hline
+data\_\allowbreak{}freshness\_\allowbreak{}days & integer & Nullable & Stored freshness metadata. \\ \hline
+last\_\allowbreak{}loaded\_\allowbreak{}at & timestamptz & Nullable & Date and time the bulletin was last loaded by the ETL process. \\ \hline
+source\_\allowbreak{}urls & jsonb & Not Null, Default '\{\}'::jsonb & Regional source URL metadata for the bulletin. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the bulletin record was created. \\ \hline
+\caption{\texttt{fuel\_price\_bulletins}}\label{tab:dict-fuel-price-bulletins}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique official DOE fuel price record. \\ \hline
+bulletin\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}price\_\allowbreak{}bulletins(id), Not Null & DOE bulletin containing the price. \\ \hline
+region\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ regions(id), Not Null & Region associated with the DOE price. \\ \hline
+oil\_\allowbreak{}company\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ oil\_\allowbreak{}companies(id), Not Null & Oil company associated with the price. \\ \hline
+fuel\_\allowbreak{}type\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}types(id), Not Null & Fuel type associated with the price. \\ \hline
+area\_\allowbreak{}name & text & Not Null, Default '' & Area or city represented by the DOE record; empty value represents region-wide data. \\ \hline
+price\_\allowbreak{}per\_\allowbreak{}liter & numeric(8,2) & Not Null, Check $>$ 0 & DOE-reported price per liter. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the processed record was stored. \\ \hline
+\caption{\texttt{fuel\_prices}}\label{tab:dict-fuel-prices}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique fuel station identifier. \\ \hline
+name & text & Not Null & Name of the fuel station. \\ \hline
+oil\_\allowbreak{}company\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ oil\_\allowbreak{}companies(id), Not Null & Oil company associated with the station. \\ \hline
+region\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ regions(id), Not Null & Region where the station is located. \\ \hline
+latitude & numeric(9,6) & Not Null & Latitude coordinate of the station. \\ \hline
+longitude & numeric(9,6) & Not Null & Longitude coordinate of the station. \\ \hline
+address & text & Nullable & Station address. \\ \hline
+google\_\allowbreak{}place\_\allowbreak{}id & text & Nullable, Unique & Google Places identifier when available. \\ \hline
+created\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Nullable & User who created the station record when applicable. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the station record was created. \\ \hline
+updated\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date the station record was last updated. \\ \hline
+brand\_\allowbreak{}label & text & Nullable & Additional station-brand label when applicable. \\ \hline
+\caption{\texttt{fuel\_stations}}\label{tab:dict-fuel-stations}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique community fuel price report. \\ \hline
+station\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}stations(id), Not Null & Fuel station where the price was observed. \\ \hline
+fuel\_\allowbreak{}type\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ fuel\_\allowbreak{}types(id), Not Null & Fuel type being reported. \\ \hline
+reported\_\allowbreak{}price & numeric(8,2) & Not Null, Check $>$ 0 & Community-observed station price. \\ \hline
+reported\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User who submitted the report. \\ \hline
+status & text & Not Null, Default 'pending' & Report status: pending, verified, rejected, or needs\_\allowbreak{}review. \\ \hline
+notes & text & Nullable & Optional notes submitted with the report. \\ \hline
+confirmation\_\allowbreak{}count & smallint & Not Null, Default 0, Check $\geq$ 0 & Number of valid independent confirmations. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the report was submitted. \\ \hline
+verified\_\allowbreak{}at & timestamptz & Nullable & Date the report became verified. \\ \hline
+verified\_\allowbreak{}by & uuid & Foreign Key $\rightarrow$ auth.users(id), Nullable & User associated with verification when applicable. \\ \hline
+rejected\_\allowbreak{}at & timestamptz & Nullable & Date the report was rejected. \\ \hline
+rejection\_\allowbreak{}reason & text & Nullable & Reason for report rejection. \\ \hline
+\caption{\texttt{community\_fuel\_reports}}\label{tab:dict-community-fuel-reports}\\
+\end{longtable}
+
+\begin{longtable}{|p{\dimexpr.23\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.17\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.27\linewidth-2\tabcolsep-\arrayrulewidth\relax}|p{\dimexpr.33\linewidth-2\tabcolsep-2\arrayrulewidth\relax}|}
+\hline
+\textbf{Column} & \textbf{Data Type} & \textbf{Constraints} & \textbf{Description} \\ \hline
+\endhead
+id & uuid & Primary Key, Default gen\_\allowbreak{}random\_\allowbreak{}uuid() & Unique confirmation record. \\ \hline
+report\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ community\_\allowbreak{}fuel\_\allowbreak{}reports(id), Not Null & Community report being confirmed. \\ \hline
+user\_\allowbreak{}id & uuid & Foreign Key $\rightarrow$ auth.users(id), Not Null & User submitting the confirmation. \\ \hline
+observed\_\allowbreak{}price & numeric(8,2) & Not Null, Check $>$ 0 & Fuel price independently observed by the confirming user. \\ \hline
+created\_\allowbreak{}at & timestamptz & Not Null, Default now() & Date and time the confirmation was submitted. \\ \hline
+\caption{\texttt{community\_fuel\_report\_confirmations}}\label{tab:dict-community-fuel-report-confirmations}\\
+\end{longtable}
+\endgroup

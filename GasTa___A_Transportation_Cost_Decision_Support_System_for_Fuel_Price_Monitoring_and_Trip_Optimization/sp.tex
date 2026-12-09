@@ -1,0 +1,21 @@
+% Compile with XeLaTeX.
+\documentclass[letterpaper]{report}
+\usepackage[margin=0pt]{geometry}
+\usepackage{fontspec,graphicx,eso-pic}
+\setmainfont{Latin Modern Roman}
+\pagestyle{empty}
+\setlength{\unitlength}{1bp}
+% Coordinates follow the manuscript. Text in the chapter files is editable.
+\newcommand{\manuscriptpage}[1]{\AddToShipoutPictureFG*{\AtPageUpperLeft{#1}}\null\newpage}
+\newcommand{\lineat}[6]{\put(#1,-#2){\makebox(0,0)[lt]{\fontsize{#4bp}{#4bp}\selectfont#5\resizebox{#3bp}{!}{\strut #6}}}}
+\newcommand{\imageat}[5]{\put(#1,-#2){\makebox(0,0)[lt]{\includegraphics[width=#3bp,height=#4bp,keepaspectratio]{figures/#5}}}}
+\newcommand{\ruleat}[4]{\put(#1,-#2){\rule{#3bp}{#4bp}}}
+\AddToShipoutPictureBG{\AtPageLowerLeft{\includegraphics[page=\value{page},width=\paperwidth,height=\paperheight]{misc/rules.pdf}}}
+\begin{document}
+\input{misc/frontmatter}
+\input{chapters/introduction}
+\input{chapters/review}
+\input{chapters/techbackground}
+\input{chapters/methodology}
+\input{misc/references}
+\end{document}

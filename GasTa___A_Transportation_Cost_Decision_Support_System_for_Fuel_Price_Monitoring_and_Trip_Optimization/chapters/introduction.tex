@@ -1,0 +1,318 @@
+
+% PDF page 14
+\manuscriptpage{%
+\lineat{108}{196}{102}{21}{\bfseries}{Chapter 1}%
+\lineat{108}{258}{153}{25}{\bfseries}{Introduction}%
+\lineat{108}{332}{21}{14}{\bfseries}{1.1}%
+\lineat{145}{332}{114}{14}{\bfseries}{Project Context}%
+\lineat{108}{363}{432}{10}{}{In Quezon City, jeepney driver Romeo Esmenda pauses beside his vehicle, the sharp rise in diesel costs}%
+\lineat{108}{381}{432}{10}{}{having reduced his daily earnings to the point that he now considers giving up driving altogether}%
+\lineat{108}{399}{432}{10}{}{[1]. His situation reflects a national crisis that unfolded in early 2026, when escalating tensions}%
+\lineat{108}{417}{432}{10}{}{between the United States and Iran disrupted global oil supply routes through the Strait of Hormuz,}%
+\lineat{108}{435}{432}{10}{}{prompting President Ferdinand Marcos Jr. to declare a state of national emergency on March 25,}%
+\lineat{108}{453}{432}{10}{}{2026 over the impact of surging fuel prices on the Philippine economy [1]. The crisis drove national}%
+\lineat{108}{471}{432}{10}{}{inflation to a three-year high of 7.2 percent in April 2026, with diesel inflation reaching a triple-digit}%
+\lineat{108}{488}{432}{10}{}{rate of 122.7 percent, the largest single monthly inflation jump recorded in the country since 1994 [2].}%
+\lineat{108}{506}{432}{10}{}{This was not an isolated event but the latest in a recurring pattern of fuel price volatility driven by}%
+\lineat{108}{524}{432}{10}{}{global geopolitical instability, echoing a similar disruption during the Russia-Ukraine conflict in 2022,}%
+\lineat{108}{542}{432}{10}{}{when Philippine pump prices rose twelve times within the first three months of the year alone [3]. The}%
+\lineat{108}{560}{432}{10}{}{recurrence of such shocks has been formally analyzed by the Philippine Institute for Development}%
+\lineat{108}{578}{432}{10}{}{Studies, which projects that under a high oil price scenario of USD 105 per barrel, national poverty}%
+\lineat{108}{596}{432}{10}{}{would rise from 13.2 to 14.4 percent, pushing an additional 1.34 million Filipinos into poverty. The}%
+\lineat{108}{614}{432}{10}{}{burden was found to be highly regressive, with poor households losing 16.2 percent of their real}%
+\lineat{108}{632}{432}{10}{}{purchasing power compared to only 3.4 percent among the wealthiest households [4]. Despite the}%
+\lineat{108}{650}{432}{10}{}{recurring vulnerability, private vehicle owners, drivers, and small transport operators continue to lack}%
+\lineat{322}{694}{5}{10}{}{1}%
+}
+
+% PDF page 15
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{2}%
+\lineat{108}{116}{432}{10}{}{accessible tools to monitor, compare, and respond to fuel price changes. Since 2017, the Department}%
+\lineat{108}{134}{432}{10}{}{of Energy has published weekly pump price bulletins covering major oil companies and regions across}%
+\lineat{108}{152}{432}{10}{}{the Philippines, including the National Capital Region, North Luzon, South Luzon, Visayas, and}%
+\lineat{108}{170}{432}{10}{}{Mindanao, in an effort to promote transparency in the downstream oil industry, and it continued}%
+\lineat{108}{188}{432}{10}{}{to issue these reports even amid the 2026 crisis [5]. Yet despite years of continuously published}%
+\lineat{108}{206}{432}{10}{}{data, this information remains contained in static PDF documents that are not easily searchable,}%
+\lineat{108}{224}{432}{10}{}{comparable, or interpretable for everyday users, leaving a gap in converting raw government fuel price}%
+\lineat{108}{242}{432}{10}{}{data into clear and practical transportation cost information for households, drivers, private vehicle}%
+\lineat{108}{260}{432}{10}{}{owners, and transport workers affected by price volatility. Furthermore, existing platforms do not}%
+\lineat{108}{278}{432}{10}{}{fully integrate official fuel price information with personalized transportation cost decision support.}%
+\lineat{108}{296}{432}{10}{}{Users still need to determine how changing fuel prices affect trip costs, compare transportation}%
+\lineat{108}{314}{432}{10}{}{alternatives, monitor fuel-related expenses, and interpret available station-level community price}%
+\lineat{108}{332}{432}{10}{}{reports between official DOE releases. The gap between the availability of official government fuel}%
+\lineat{108}{350}{432}{10}{}{price data and its practical use by private vehicle owners, drivers, and small transport operators}%
+\lineat{108}{368}{246}{10}{}{forms the central problem that GasTa! seeks to address.}%
+\lineat{108}{406}{21}{14}{\bfseries}{1.2}%
+\lineat{145}{406}{175}{14}{\bfseries}{Purpose and Description}%
+\lineat{108}{437}{432}{10}{}{GasTa! is a mobile transportation cost decision support application with a browser-accessible web}%
+\lineat{108}{455}{432}{10}{}{version built from the same Expo and React Native codebase. The system converts publicly avail-}%
+\lineat{108}{473}{432}{10}{}{able Department of Energy (DOE) fuel price data into structured and accessible transportation cost}%
+\lineat{108}{491}{432}{10}{}{information for Filipino private vehicle owners, drivers, and small transport operators. The system}%
+\lineat{108}{509}{432}{10}{}{automatically retrieves and processes the DOE’s weekly fuel price bulletins into a structured histor-}%
+\lineat{108}{527}{432}{10}{}{ical database that users can access through the mobile application and its web build deployed on}%
+\lineat{108}{545}{29}{10}{}{Vercel.}%
+\lineat{123}{563}{417}{10}{}{The system is organized around two primary modules: Fuel Price Monitoring and Trip Cost}%
+\lineat{108}{581}{432}{10}{}{Optimizer. The Fuel Price Monitoring module provides historical fuel price trends, multi-company}%
+\lineat{108}{599}{432}{10}{}{and multi-region price comparisons, area-based fuel price information, community-reported fuel}%
+\lineat{108}{617}{432}{10}{}{prices, nearby verified community price information when available, and fuel price recommendations.}%
+\lineat{108}{634}{432}{10}{}{Community-reported fuel prices supplement official DOE fuel price information by providing station-}%
+\lineat{108}{652}{432}{10}{}{level observations that are not available in the weekly DOE bulletins. Verified community prices may}%
+}
+
+% PDF page 16
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{3}%
+\lineat{108}{116}{432}{10}{}{be used when available, while official DOE prices remain the primary reference for regional and area-}%
+\lineat{108}{134}{432}{10}{}{level fuel price information. The system clearly distinguishes verified, unverified, and DOE-sourced}%
+\lineat{108}{152}{236}{10}{}{prices when presenting fuel price information to users.}%
+\lineat{123}{170}{417}{10}{}{The Trip Cost Optimizer estimates transportation costs and applies the Simple Additive Weight-}%
+\lineat{108}{188}{432}{10}{}{ing (SAW) method to recommend the most appropriate transportation option based on fuel cost}%
+\lineat{108}{206}{432}{10}{}{and travel time according to user-defined priorities. Route distance and estimated travel time are}%
+\lineat{108}{224}{432}{10}{}{obtained through Google Maps services, while fuel cost is calculated using the selected vehicle’s fuel}%
+\lineat{108}{242}{432}{10}{}{efficiency and the best available fuel price. The system follows a fuel-price hierarchy consisting of a}%
+\lineat{108}{260}{432}{10}{}{manually entered trip price, fresh verified community price, DOE area-level price, and DOE regional}%
+\lineat{108}{278}{432}{10}{}{price. If no valid price is available, the system indicates that the fuel price is unavailable rather}%
+\lineat{108}{296}{432}{10}{}{than substituting a previous refill price. For users with recurring travel patterns, the module also}%
+\lineat{108}{314}{432}{10}{}{provides a Saved Trips feature that stores frequently used trip information for future recalculation.}%
+\lineat{123}{332}{417}{10}{}{Supporting these primary modules are Vehicle Profile Management, which allows users to register}%
+\lineat{108}{350}{432}{10}{}{and manage multiple vehicle profiles; Vehicle Sharing and Collaboration, which allows vehicle owners}%
+\lineat{108}{368}{432}{10}{}{to share vehicle access with other users under Member, Driver, Operator, and Viewer roles; Refill}%
+\lineat{108}{385}{432}{10}{}{Responsibility Allocation, which supports the distribution of fuel refill expenses among participating}%
+\lineat{108}{403}{432}{10}{}{users; Personal Fuel Budget Planner, which assists users in monitoring monthly fuel expenses; Trip}%
+\lineat{108}{421}{432}{10}{}{History, which stores trips intentionally logged by users; and User Authentication, which secures}%
+\lineat{108}{439}{174}{10}{}{user accounts and personal information.}%
+\lineat{123}{457}{417}{10}{}{Together, these modules provide an integrated transportation cost decision support platform that}%
+\lineat{108}{475}{432}{10}{}{transforms official DOE fuel price information and supplementary community-reported prices into}%
+\lineat{108}{493}{432}{10}{}{practical fuel monitoring, trip planning, vehicle management, refueling, and budgeting information}%
+\lineat{108}{511}{323}{10}{}{for Filipino private vehicle owners, drivers, and small transport operators.}%
+\lineat{108}{550}{21}{14}{\bfseries}{1.3}%
+\lineat{145}{550}{74}{14}{\bfseries}{Objectives}%
+\lineat{108}{581}{432}{10}{}{The system aims to design and develop a transportation cost decision support system for fuel price}%
+\lineat{108}{599}{432}{10}{}{monitoring in the Philippine context that assists Filipino private vehicle owners, drivers, and small}%
+\lineat{108}{617}{432}{10}{}{transport operators in monitoring fuel prices, estimating transportation costs, and making informed}%
+\lineat{108}{634}{200}{10}{}{travel, refueling, and fuel-budgeting decisions.}%
+\lineat{123}{652}{139}{10}{}{Specifically, the system aims to:}%
+}
+
+% PDF page 17
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{4}%
+\lineat{123}{116}{5}{10}{}{•}%
+\lineat{133}{116}{407}{10}{}{Review and analyze related literature and existing fuel price monitoring systems, transporta-}%
+\lineat{133}{134}{407}{10}{}{tion cost estimation approaches, and Multi-Criteria Decision Analysis (MCDA) applications}%
+\lineat{133}{152}{190}{10}{}{relevant to transportation decision support.}%
+\lineat{123}{178}{5}{10}{}{•}%
+\lineat{133}{178}{407}{10}{}{Identify and evaluate appropriate technologies, data sources, and software architecture for}%
+\lineat{133}{196}{407}{10}{}{automated fuel price acquisition, processing, and presentation within a React Native mobile}%
+\lineat{133}{214}{407}{10}{}{application with a browser-accessible web version built from the same Expo and React Native}%
+\lineat{133}{232}{41}{10}{}{codebase.}%
+\lineat{123}{257}{5}{10}{}{•}%
+\lineat{133}{258}{407}{10}{}{Develop the Fuel Price Monitoring module that automatically retrieves, processes, normalizes,}%
+\lineat{133}{276}{407}{10}{}{and stores weekly fuel price bulletins published by the Department of Energy (DOE) into a}%
+\lineat{133}{294}{133}{10}{}{structured historical database.}%
+\lineat{123}{319}{5}{10}{}{•}%
+\lineat{133}{320}{407}{10}{}{Implement Community Fuel Price Reporting and Community Fuel Price Verification to sup-}%
+\lineat{133}{338}{407}{10}{}{plement official DOE fuel price information with community-submitted station-level fuel prices}%
+\lineat{133}{356}{153}{10}{}{and verified community price data.}%
+\lineat{123}{381}{5}{10}{}{•}%
+\lineat{133}{381}{407}{10}{}{Develop a fuel price recommendation feature that presents practical fuel options using official}%
+\lineat{133}{399}{407}{10}{}{DOE regional and area-level prices together with fresh verified community-reported station}%
+\lineat{133}{417}{407}{10}{}{prices when available, while clearly identifying the source and verification status of the dis-}%
+\lineat{133}{435}{85}{10}{}{played information.}%
+\lineat{123}{461}{5}{10}{}{•}%
+\lineat{133}{461}{407}{10}{}{Implement the Trip Cost Optimizer module that estimates transportation costs and applies}%
+\lineat{133}{479}{407}{10}{}{the Simple Additive Weighting (SAW) method using fuel cost and travel time to recommend}%
+\lineat{133}{497}{331}{10}{}{the most appropriate transportation option based on user-defined priorities.}%
+\lineat{123}{522}{5}{10}{}{•}%
+\lineat{133}{523}{407}{10}{}{Develop supporting modules including User Authentication, Vehicle Profile Management, Ve-}%
+\lineat{133}{541}{407}{10}{}{hicle Sharing and Collaboration, Refill Responsibility Allocation, Saved Trips, Trip History,}%
+\lineat{133}{559}{170}{10}{}{and the Personal Fuel Budget Planner.}%
+\lineat{123}{584}{5}{10}{}{•}%
+\lineat{133}{585}{407}{10}{}{Implement a centralized database for storing historical DOE fuel prices, community fuel price}%
+\lineat{133}{603}{407}{10}{}{reports and verification records, vehicle profiles, vehicle-sharing information, refill records and}%
+\lineat{133}{621}{266}{10}{}{allocations, saved trips, trip history, and fuel budget records.}%
+\lineat{123}{646}{5}{10}{}{•}%
+\lineat{133}{646}{407}{10}{}{Conduct system testing and user evaluation to assess the functionality, usability, reliability,}%
+\lineat{133}{664}{204}{10}{}{and acceptability of the developed application.}%
+}
+
+% PDF page 18
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{5}%
+\lineat{123}{116}{5}{10}{}{•}%
+\lineat{133}{116}{407}{10}{}{Establish an administrative management capability that enables the authorized administrator}%
+\lineat{133}{134}{407}{10}{}{to manage registered users, keep the vehicle database, and ensure the gathering of fuel prices}%
+\lineat{133}{152}{62}{10}{}{is functioning.}%
+\lineat{133}{195}{21}{14}{\bfseries}{1.4}%
+\lineat{170}{195}{158}{14}{\bfseries}{Scope and Limitations}%
+\lineat{133}{230}{407}{10}{}{The capstone project covers the design and development of GasTa!, a transportation cost}%
+\lineat{133}{248}{407}{10}{}{decision support system for fuel price monitoring, trip cost estimation, vehicle management,}%
+\lineat{133}{266}{407}{10}{}{and fuel-related expense monitoring in the Philippine context. The system is developed using}%
+\lineat{133}{284}{407}{10}{}{React Native with Expo and is accessible through both native mobile platforms and a browser-}%
+\lineat{133}{302}{407}{10}{}{accessible web version built from the same Expo and React Native codebase. The web version}%
+\lineat{133}{320}{407}{10}{}{is statically exported and deployed through Vercel. The system also utilizes a Python-based}%
+\lineat{133}{338}{407}{10}{}{Extract, Transform, and Load (ETL) pipeline to automatically retrieve and process weekly}%
+\lineat{133}{356}{407}{10}{}{fuel price bulletins published by the Department of Energy (DOE), with processed data stored}%
+\lineat{133}{373}{155}{10}{}{in a centralized Supabase database.}%
+\lineat{133}{395}{407}{10}{}{The system is intended for Filipino private vehicle owners, drivers, and small transport op-}%
+\lineat{133}{413}{407}{10}{}{erators, including jeepney operators, tricycle operators, taxi drivers, Transportation Network}%
+\lineat{133}{431}{407}{10}{}{Vehicle Service (TNVS) drivers, and independent delivery drivers. The system consists of two}%
+\lineat{133}{449}{407}{10}{}{primary modules: Fuel Price Monitoring and Trip Cost Optimizer. These are supported by Ve-}%
+\lineat{133}{467}{407}{10}{}{hicle Profile Management, Vehicle Sharing and Collaboration, Refill Responsibility Allocation,}%
+\lineat{133}{485}{407}{10}{}{Saved Trips, Trip History, Personal Fuel Budget Planner, Community Fuel Price Reporting,}%
+\lineat{133}{503}{111}{10}{}{and User Authentication.}%
+\lineat{133}{525}{407}{10}{}{The Fuel Price Monitoring module provides current and historical fuel price information, com-}%
+\lineat{133}{543}{407}{10}{}{pany and regional price comparisons, available area-level fuel prices, community-reported fuel}%
+\lineat{133}{561}{407}{10}{}{prices, and fuel price recommendations. Official DOE weekly pump price bulletins serve as}%
+\lineat{133}{579}{407}{10}{}{the primary source of regional and area-level fuel price information. Community-reported}%
+\lineat{133}{597}{407}{10}{}{prices supplement official DOE data by providing station-level observations and are identi-}%
+\lineat{133}{615}{407}{10}{}{fied according to their verification status. Verified community prices may be used as trusted}%
+\lineat{133}{632}{407}{10}{}{station-level information, while pending reports may be displayed as unverified but are not}%
+\lineat{133}{650}{109}{10}{}{treated as trusted prices.}%
+}
+
+% PDF page 19
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{6}%
+\lineat{133}{116}{407}{10}{}{Nearby fuel information is limited by the availability of station coordinates and verified com-}%
+\lineat{133}{134}{407}{10}{}{munity reports. The system can identify verified community prices within a defined nearby}%
+\lineat{133}{152}{407}{10}{}{radius when sufficient location data is available. However, official DOE prices represent re-}%
+\lineat{133}{170}{407}{10}{}{gional or area-level company prices and are not treated as station-specific or physically nearby}%
+\lineat{133}{188}{407}{10}{}{prices. The current system does not automatically determine the nearest branch of a DOE}%
+\lineat{133}{206}{407}{10}{}{oil company, calculate the travel cost to a recommended fuel station, or use Google Places to}%
+\lineat{133}{224}{136}{10}{}{build the fuel station directory.}%
+\lineat{133}{246}{407}{10}{}{Official DOE-derived fuel prices are limited to the companies and information represented in}%
+\lineat{133}{264}{407}{10}{}{the DOE weekly pump price bulletins. The system also maintains a fuel station directory that}%
+\lineat{133}{282}{407}{10}{}{may contain seeded and user-added station records for community reporting purposes. These}%
+\lineat{133}{300}{407}{10}{}{station records are maintained separately from official DOE price information and therefore}%
+\lineat{133}{318}{407}{10}{}{should not be interpreted as individually monitored DOE station prices. Station-directory}%
+\lineat{133}{336}{267}{10}{}{coverage is not complete nationwide and may vary by region.}%
+\lineat{133}{358}{407}{10}{}{Since the DOE publishes pump price information on a weekly basis, official fuel prices do not}%
+\lineat{133}{375}{407}{10}{}{represent continuous or real-time changes occurring between bulletin releases. Community fuel}%
+\lineat{133}{393}{407}{10}{}{price reports may provide more recent station-level observations; however, their availability}%
+\lineat{133}{411}{407}{10}{}{depends on user participation and successful verification. The system cannot guarantee that}%
+\lineat{133}{429}{321}{10}{}{verified community prices will be available for every location or fuel type.}%
+\lineat{133}{451}{407}{10}{}{The Trip Cost Optimizer calculates estimated transportation costs using route information,}%
+\lineat{133}{469}{407}{10}{}{the selected vehicle’s fuel efficiency, and the best available fuel price. Route distance and}%
+\lineat{133}{487}{407}{10}{}{estimated travel time are obtained through Google Maps services. Fuel-price selection follows}%
+\lineat{133}{505}{407}{10}{}{the hierarchy of a manually entered trip price, fresh verified community price, DOE area-level}%
+\lineat{133}{523}{407}{10}{}{price, and DOE regional price. If no valid price is available from these sources, the system}%
+\lineat{133}{541}{407}{10}{}{indicates that fuel price information is unavailable. The vehicle’s previous refill price is not}%
+\lineat{133}{559}{304}{10}{}{automatically used as a fallback for Trip Cost Optimizer calculations.}%
+\lineat{133}{581}{407}{10}{}{Transportation recommendations are generated using the Simple Additive Weighting (SAW)}%
+\lineat{133}{599}{407}{10}{}{method based on two criteria: fuel cost and travel time. User-defined priorities determine the}%
+\lineat{133}{617}{407}{10}{}{relative weights assigned to these criteria. SAW is applied to the ranking of transportation}%
+\lineat{133}{635}{407}{10}{}{alternatives within the Trip Cost Optimizer and is not used to rank or recommend fuel stations.}%
+\lineat{133}{656}{407}{10}{}{The system includes a Saved Trips feature that allows users to store frequently used trip details}%
+}
+
+% PDF page 20
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{7}%
+\lineat{133}{116}{407}{10}{}{for future recalculation. Trip History is maintained separately and contains trips intentionally}%
+\lineat{133}{134}{407}{10}{}{logged by users. Consequently, Trip History does not represent a complete record of every real-}%
+\lineat{133}{152}{407}{10}{}{world trip undertaken by a user. Vehicle fuel efficiency is obtained from the user’s selected}%
+\lineat{133}{170}{407}{10}{}{vehicle information or manually provided values; therefore, calculated transportation costs}%
+\lineat{133}{188}{407}{10}{}{remain estimates and may differ from actual fuel consumption because of traffic conditions,}%
+\lineat{133}{206}{354}{10}{}{driving behavior, road conditions, vehicle condition, and other real-world factors.}%
+\lineat{133}{228}{407}{10}{}{The Vehicle Sharing and Collaboration feature allows vehicle owners to share vehicle access}%
+\lineat{133}{246}{407}{10}{}{with other registered users under the roles Member, Driver, Operator, and Viewer. Shared}%
+\lineat{133}{264}{407}{10}{}{vehicle workflows may include vehicle access, refill contributions, refill history, and fuel-expense}%
+\lineat{133}{282}{407}{10}{}{responsibility depending on the assigned role and system permissions. Refill expenses may}%
+\lineat{133}{300}{407}{10}{}{be distributed through refill allocations that can be accepted, rejected, cancelled, or voided}%
+\lineat{133}{318}{235}{10}{}{according to the applicable workflow and permissions.}%
+\lineat{133}{340}{407}{10}{}{The Personal Fuel Budget Planner allows users to establish and monitor monthly fuel budgets.}%
+\lineat{133}{358}{407}{10}{}{Actual fuel spending is based on accepted refill allocations associated with non-voided refill}%
+\lineat{133}{375}{407}{10}{}{records for the selected month. Estimated fuel spending derived from logged trips is presented}%
+\lineat{133}{393}{407}{10}{}{separately and is not combined with confirmed refill expenses. The Budget module provides}%
+\lineat{133}{411}{407}{10}{}{in-application status indicators when spending approaches or exceeds the configured budget}%
+\lineat{133}{429}{407}{10}{}{threshold; however, push notifications, email alerts, and system-level notification services are}%
+\lineat{133}{447}{192}{10}{}{not included in the current implementation.}%
+\lineat{133}{469}{407}{10}{}{GasTa! does not implement continuous GPS tracking or automatic monitoring of a user’s}%
+\lineat{133}{487}{407}{10}{}{movements. Location services are used only when required for functions such as selecting an}%
+\lineat{133}{505}{407}{10}{}{origin or destination, map interaction, obtaining route information, and location-based fuel}%
+\lineat{133}{523}{407}{10}{}{price features. The system also does not integrate directly with fuel station point-of-sale sys-}%
+\lineat{133}{541}{407}{10}{}{tems or automatically collect real-time pump prices from individual fuel stations. The system}%
+\lineat{133}{559}{407}{10}{}{currently requires network connectivity for features that depend on Supabase, DOE fuel price}%
+\lineat{133}{577}{407}{10}{}{records, community reports, Google Maps services, and other online resources. A dedicated}%
+\lineat{133}{595}{407}{10}{}{offline fuel-price cache, offline Trip Cost Optimizer, queued offline trip synchronization, and}%
+\lineat{133}{613}{390}{10}{}{automatic synchronization after reconnection are not implemented in the current version.}%
+\lineat{133}{635}{407}{10}{}{The level of geographic detail available from official DOE fuel price records depends on the}%
+\lineat{133}{652}{407}{10}{}{structure and successful extraction of each regional bulletin. Although regional fuel price}%
+}
+
+% PDF page 21
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{8}%
+\lineat{133}{116}{407}{10}{}{information is available across the five regional groupings used by the system, area- and city-}%
+\lineat{133}{134}{407}{10}{}{level coverage may vary because DOE bulletin formats differ by region and publication period.}%
+\lineat{133}{152}{401}{10}{}{The system therefore does not claim complete area-level geographic coverage for all regions.}%
+\lineat{133}{174}{407}{10}{}{Administrative tasks are restricted to system administration and moderation within the scope}%
+\lineat{133}{192}{407}{10}{}{of GasTa! defined. Administrators don’t change official Department of Energy (DOE) fuel}%
+\lineat{133}{210}{407}{10}{}{price records directly – they’re under the control of the automated ETL pipeline and the}%
+\lineat{133}{228}{407}{10}{}{official DOE source. Only authorized accounts can have administrative access and normal}%
+\lineat{133}{246}{195}{10}{}{users cannot access administrative functions.}%
+\lineat{133}{268}{407}{10}{}{Finally, the project is limited to the design, development, and evaluation of the implemented}%
+\lineat{133}{286}{410}{10}{}{transportation cost decision support functions within the project’s development period. Broader}%
+\lineat{133}{304}{407}{10}{}{government fuel pricing policies, taxation, fuel subsidy programs, macroeconomic forecasting,}%
+\lineat{133}{322}{403}{10}{}{and other national-level economic and energy policy factors are beyond the scope of GasTa!.}%
+\lineat{133}{365}{21}{14}{\bfseries}{1.5}%
+\lineat{170}{365}{82}{14}{\bfseries}{Significance}%
+\lineat{133}{399}{265}{10}{}{The system is expected to benefit the following stakeholders:}%
+\lineat{133}{421}{407}{10}{}{Private Vehicle Owners. GasTa! provides private vehicle owners with convenient access to}%
+\lineat{133}{439}{407}{10}{}{historical fuel price information, transportation cost estimates, fuel expense monitoring, and}%
+\lineat{133}{457}{407}{10}{}{practical fuel price recommendations. The system enables users to compare fuel prices, review}%
+\lineat{133}{475}{407}{10}{}{available DOE and community-reported price information, estimate trip costs, manage vehicle-}%
+\lineat{133}{493}{337}{10}{}{related fuel expenses, and make more informed travel and refueling decisions.}%
+\lineat{133}{515}{407}{10}{}{Drivers and Small Transport Operators. Jeepney operators, tricycle operators, taxi drivers,}%
+\lineat{133}{533}{407}{10}{}{Transportation Network Vehicle Service (TNVS) drivers, and independent delivery drivers}%
+\lineat{133}{551}{407}{10}{}{may use the system to estimate transportation costs, compare fuel price information, monitor}%
+\lineat{133}{569}{407}{10}{}{fuel expenses, and manage recurring trips through the Saved Trips feature. Vehicle Sharing}%
+\lineat{133}{587}{407}{10}{}{and Collaboration may also support drivers and operators who share responsibility for the}%
+\lineat{133}{605}{407}{10}{}{same vehicle by allowing role-based access and refill responsibility allocation. These capabili-}%
+\lineat{133}{623}{407}{10}{}{ties support more informed operational, travel, and budgeting decisions despite changing fuel}%
+\lineat{133}{640}{28}{10}{}{prices.}%
+\lineat{133}{662}{407}{10}{}{Department of Energy (DOE). Although the DOE already publishes weekly pump price bul-}%
+}
+
+% PDF page 22
+\manuscriptpage{%
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+\lineat{308}{93}{101}{9}{\itshape}{Chapter 1. Introduction}%
+\lineat{535}{92}{5}{10}{}{9}%
+\lineat{133}{116}{407}{10}{}{letins, the information is primarily distributed through static PDF documents. GasTa! com-}%
+\lineat{133}{134}{407}{10}{}{plements these efforts by transforming publicly available DOE fuel price data into structured,}%
+\lineat{133}{152}{407}{10}{}{searchable, and interactive information while maintaining the DOE as the system’s primary}%
+\lineat{133}{170}{407}{10}{}{and authoritative source of official fuel price data. Community-reported prices are maintained}%
+\lineat{133}{188}{387}{10}{}{separately and are intended to supplement rather than replace official DOE information.}%
+\lineat{133}{210}{407}{10}{}{System Maintainers and Administrators. The system may also benefit designated system main-}%
+\lineat{133}{228}{407}{10}{}{tainers responsible for sustaining the platform’s operation. Current administrative responsi-}%
+\lineat{133}{246}{407}{10}{}{bilities include monitoring the automated DOE data acquisition process, maintaining refer-}%
+\lineat{133}{264}{407}{10}{}{ence data, reviewing community reports that require manual moderation, managing database}%
+\lineat{133}{282}{407}{10}{}{policies and migrations, and overseeing scheduled ETL workflows. These responsibilities are}%
+\lineat{133}{300}{407}{10}{}{currently performed through backend tools such as Supabase and GitHub Actions rather than}%
+\lineat{133}{318}{251}{10}{}{through a dedicated in-application administrator module.}%
+\lineat{133}{340}{407}{10}{}{Future Researchers and Developers. GasTa! may serve as a reference for future capstone}%
+\lineat{133}{358}{407}{10}{}{projects and system development involving fuel price monitoring, transportation cost esti-}%
+\lineat{133}{375}{407}{10}{}{mation, decision support systems, community-based data collection and verification, vehicle}%
+\lineat{133}{393}{407}{10}{}{collaboration, automated document extraction, and Multi-Criteria Decision Analysis (MCDA).}%
+\lineat{133}{411}{407}{10}{}{The system’s architecture and implementation may also provide a foundation for future en-}%
+\lineat{133}{429}{407}{10}{}{hancements involving expanded geographical coverage, improved fuel station coverage, addi-}%
+\lineat{133}{447}{407}{10}{}{tional transportation factors, enhanced administrative functions, and further development of}%
+\lineat{133}{465}{158}{10}{}{community verification mechanisms.}%
+}

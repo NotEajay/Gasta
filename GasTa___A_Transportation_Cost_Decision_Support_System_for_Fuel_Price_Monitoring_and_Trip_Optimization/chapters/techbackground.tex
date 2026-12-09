@@ -1,0 +1,890 @@
+
+
+% PDF page 36
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{23}%
+
+\lineat{108}{196}{102}{21}{\bfseries}{Chapter 3}%
+
+\lineat{108}{258}{269}{25}{\bfseries}{Technical Background}%
+
+\lineat{108}{332}{21}{14}{\bfseries}{3.1}%
+
+\lineat{145}{332}{178}{14}{\bfseries}{Architectural Framework}%
+
+
+
+}
+
+
+
+% PDF page 37
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{24}%
+
+\lineat{108}{116}{432}{10}{}{GasTa! adopts a three-tier architecture consisting of the Presentation Layer, Application Logic}%
+
+\lineat{108}{134}{432}{10}{}{Layer, and Data Layer, complemented by an independent ETL Data Acquisition Layer responsible}%
+
+\lineat{108}{152}{432}{10}{}{for acquiring and processing official fuel price information from the Department of Energy (DOE).}%
+
+\lineat{108}{170}{432}{10}{}{This architectural structure separates user interaction, application processing, persistent data stor-}%
+
+\lineat{108}{188}{432}{10}{}{age, external service integration, and automated fuel price acquisition into distinct responsibilities,}%
+
+\lineat{108}{206}{297}{10}{}{supporting the system’s modularity, maintainability, and scalability.}%
+
+\lineat{123}{224}{417}{10}{}{The Presentation and Application Logic Layers are implemented primarily within the same Expo}%
+
+\lineat{108}{242}{432}{10}{}{and React Native codebase. The application is available through native mobile builds and a browser-}%
+
+\lineat{108}{260}{432}{10}{}{accessible web version rendered through React Native Web and deployed as a static web build on}%
+
+\lineat{108}{278}{432}{10}{}{Vercel. The Data Layer is provided by Supabase, while selected Google Maps services are accessed}%
+
+\lineat{108}{296}{432}{10}{}{through Supabase Edge Functions. The ETL Data Acquisition Layer operates independently as a}%
+
+\lineat{108}{314}{432}{10}{}{scheduled background process that retrieves and processes DOE weekly pump price bulletins before}%
+
+\lineat{108}{332}{176}{10}{}{loading validated records into Supabase.}%
+
+\lineat{123}{350}{364}{10}{}{Each layer performs a distinct responsibility within the overall system architecture.}%
+
+\lineat{120}{375}{8}{10}{}{1.}%
+
+\lineat{133}{375}{153}{10}{\bfseries}{Presentation Layer (Frontend)}%
+
+\lineat{133}{397}{407}{10}{}{The Presentation Layer provides the direct interface through which users interact with GasTa!.}%
+
+\lineat{133}{415}{407}{10}{}{It is developed using React Native, Expo Router, and TypeScript, with the same application}%
+
+\lineat{133}{433}{407}{10}{}{codebase supporting native mobile platforms and a browser-accessible React Native Web ver-}%
+
+\lineat{133}{451}{20}{10}{}{sion.}%
+
+\lineat{133}{472}{407}{10}{}{The Presentation Layer allows users to view and interact with the system’s major functional-}%
+
+\lineat{133}{490}{66}{10}{}{ities, including:}%
+
+\lineat{145}{516}{5}{10}{}{•}%
+
+\lineat{155}{517}{111}{10}{\bfseries}{Fuel Price Monitoring}%
+
+\lineat{145}{537}{5}{10}{}{•}%
+
+\lineat{155}{538}{244}{10}{\bfseries}{Company, Regional, and Area Price Comparison}%
+
+\lineat{145}{558}{5}{10}{}{•}%
+
+\lineat{155}{559}{252}{10}{\bfseries}{Community Fuel Price Reporting and Verification}%
+
+\lineat{145}{580}{5}{10}{}{•}%
+
+\lineat{155}{580}{146}{10}{\bfseries}{Fuel Price Recommendations}%
+
+\lineat{145}{601}{5}{10}{}{•}%
+
+\lineat{155}{601}{102}{10}{\bfseries}{Trip Cost Optimizer}%
+
+\lineat{145}{622}{5}{10}{}{•}%
+
+\lineat{155}{622}{59}{10}{\bfseries}{Saved Trips}%
+
+\lineat{145}{643}{5}{10}{}{•}%
+
+\lineat{155}{643}{63}{10}{\bfseries}{Trip History}%
+
+\lineat{145}{664}{5}{10}{}{•}%
+
+\lineat{155}{664}{141}{10}{\bfseries}{Vehicle Profile Management}%
+
+}
+
+
+
+% PDF page 38
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{25}%
+
+\lineat{145}{116}{5}{10}{}{•}%
+
+\lineat{155}{116}{172}{10}{\bfseries}{Vehicle Sharing and Collaboration}%
+
+\lineat{145}{138}{5}{10}{}{•}%
+
+\lineat{155}{138}{157}{10}{\bfseries}{Refill Responsibility Allocation}%
+
+\lineat{145}{160}{5}{10}{}{•}%
+
+\lineat{155}{160}{151}{10}{\bfseries}{Personal Fuel Budget Planner}%
+
+\lineat{145}{182}{5}{10}{}{•}%
+
+\lineat{155}{182}{129}{10}{\bfseries}{User Profile Management}%
+
+\lineat{145}{204}{5}{10}{}{•}%
+
+\lineat{155}{204}{102}{10}{\bfseries}{User Authentication}%
+
+\lineat{133}{232}{407}{10}{}{The interface presents fuel price information, transportation recommendations, budget in-}%
+
+\lineat{133}{250}{407}{10}{}{formation, vehicle records, and community-generated data using interactive mobile and web}%
+
+\lineat{133}{268}{407}{10}{}{components. Location and mapping functions are also presented through this layer when}%
+
+\lineat{133}{286}{319}{10}{}{required by the Fuel Price Monitoring and Trip Cost Optimizer modules.}%
+
+\lineat{133}{308}{407}{10}{}{The current version of GasTa! requires network connectivity for functions that depend on}%
+
+\lineat{133}{326}{407}{10}{}{Supabase, Google Maps services, DOE-derived fuel price records, and community data. A}%
+
+\lineat{133}{344}{407}{10}{}{dedicated offline fuel price cache, offline Trip Cost Optimizer, and queued offline synchroniza-}%
+
+\lineat{133}{362}{164}{10}{}{tion mechanism are not implemented.}%
+
+\lineat{120}{387}{8}{10}{}{2.}%
+
+\lineat{133}{387}{206}{10}{\bfseries}{Application Logic Layer (Business Logic)}%
+
+\lineat{133}{409}{407}{10}{}{The Application Logic Layer contains the core processing and decision-support functions of}%
+
+\lineat{133}{427}{407}{10}{}{GasTa! and is primarily implemented using TypeScript. This layer manages the system’s}%
+
+\lineat{133}{445}{407}{10}{}{business rules, validates user input, coordinates data retrieval, communicates with external}%
+
+\lineat{133}{463}{287}{10}{}{services, and processes information before it is presented to users.}%
+
+\lineat{133}{485}{154}{10}{}{Its primary responsibilities include:}%
+
+\lineat{145}{510}{5}{10}{}{•}%
+
+\lineat{155}{511}{214}{10}{\bfseries}{User Authentication and Session Handling}%
+
+\lineat{145}{532}{5}{10}{}{•}%
+
+\lineat{155}{533}{108}{10}{\bfseries}{Fuel Price Processing}%
+
+\lineat{145}{554}{5}{10}{}{•}%
+
+\lineat{155}{555}{169}{10}{\bfseries}{Community Fuel Price Validation}%
+
+\lineat{145}{576}{5}{10}{}{•}%
+
+\lineat{155}{577}{137}{10}{\bfseries}{Fuel Price Source Selection}%
+
+\lineat{145}{598}{5}{10}{}{•}%
+
+\lineat{155}{599}{109}{10}{\bfseries}{Trip Cost Calculation}%
+
+\lineat{145}{620}{5}{10}{}{•}%
+
+\lineat{155}{621}{303}{10}{\bfseries}{Simple Additive Weighting (SAW) Recommendation Engine}%
+
+\lineat{145}{642}{5}{10}{}{•}%
+
+\lineat{155}{642}{211}{10}{\bfseries}{Saved Trip and Trip History Management}%
+
+\lineat{145}{664}{5}{10}{}{•}%
+
+\lineat{155}{664}{203}{10}{\bfseries}{Vehicle Sharing and Collaboration Logic}%
+
+}
+
+
+
+% PDF page 39
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{26}%
+
+\lineat{145}{116}{5}{10}{}{•}%
+
+\lineat{155}{116}{236}{10}{\bfseries}{Refill Responsibility and Allocation Processing}%
+
+\lineat{145}{138}{5}{10}{}{•}%
+
+\lineat{155}{138}{121}{10}{\bfseries}{Fuel Budget Monitoring}%
+
+\lineat{145}{160}{5}{10}{}{•}%
+
+\lineat{155}{160}{157}{10}{\bfseries}{Location and Route Processing}%
+
+\lineat{145}{182}{5}{10}{}{•}%
+
+\lineat{155}{182}{165}{10}{\bfseries}{Google Maps Service Integration}%
+
+\lineat{145}{204}{5}{10}{}{•}%
+
+\lineat{155}{204}{80}{10}{\bfseries}{Data Validation}%
+
+\lineat{145}{225}{5}{10}{}{•}%
+
+\lineat{155}{226}{340}{10}{\bfseries}{Communication with Supabase services, RPCs, and Edge Functions}%
+
+\lineat{133}{252}{407}{10}{}{The Simple Additive Weighting (SAW) algorithm evaluates transportation alternatives using}%
+
+\lineat{133}{270}{90}{10}{}{two decision criteria:}%
+
+\lineat{145}{295}{5}{10}{}{•}%
+
+\lineat{155}{296}{48}{10}{\bfseries}{Fuel Cost}%
+
+\lineat{145}{317}{5}{10}{}{•}%
+
+\lineat{155}{318}{61}{10}{\bfseries}{Travel Time}%
+
+\lineat{133}{344}{407}{10}{}{The Trip Cost Optimizer uses the Simple Additive Weighting (SAW) method to evaluate}%
+
+\lineat{133}{362}{407}{10}{}{transportation alternatives using two decision criteria: fuel cost and travel time. The criteria}%
+
+\lineat{133}{379}{407}{10}{}{are normalized and weighted according to priorities selected by the user. The resulting scores}%
+
+\lineat{133}{397}{407}{10}{}{are used to rank the available transportation alternatives. SAW is limited to the Trip Cost}%
+
+\lineat{133}{415}{208}{10}{}{Optimizer and is not used to rank fuel stations.}%
+
+\lineat{133}{437}{407}{10}{}{For Trip Cost Optimizer calculations, the system determines the most appropriate available}%
+
+\lineat{133}{455}{407}{10}{}{fuel price using the following hierarchy: manually entered trip price, fresh verified community}%
+
+\lineat{133}{473}{407}{10}{}{price, DOE area-level price, and DOE regional price. Route distance and estimated travel}%
+
+\lineat{133}{491}{407}{10}{}{time are obtained through the Google Directions integration, while vehicle fuel efficiency is}%
+
+\lineat{133}{509}{310}{10}{}{obtained from the selected vehicle profile or a manually supplied value.}%
+
+\lineat{133}{531}{407}{10}{}{Fuel price recommendations are handled separately from the SAW transportation recommen-}%
+
+\lineat{133}{549}{407}{10}{}{dation. Official DOE prices provide regional and area-level company price information, while}%
+
+\lineat{133}{567}{407}{10}{}{fresh verified community reports may provide station-level observations. When verified com-}%
+
+\lineat{133}{585}{407}{10}{}{munity station information includes usable coordinates, the Home module may identify nearby}%
+
+\lineat{133}{603}{407}{10}{}{verified community prices within the system’s configured radius. However, GasTa! does not}%
+
+\lineat{133}{621}{407}{10}{}{automatically determine the nearest branch of a DOE company or calculate travel distance}%
+
+\lineat{133}{638}{203}{10}{}{and travel cost to a recommended fuel station.}%
+
+\lineat{120}{664}{8}{10}{}{3.}%
+
+\lineat{133}{664}{111}{10}{\bfseries}{Data Layer (Backend)}%
+
+}
+
+
+
+% PDF page 40
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{27}%
+
+\lineat{133}{116}{407}{10}{}{The Data Layer uses Supabase as the centralized backend responsible for persistent data}%
+
+\lineat{133}{134}{407}{10}{}{storage, authentication, authorization, Row-Level Security (RLS), database functions, and}%
+
+\lineat{133}{152}{134}{10}{}{selected server-side operations.}%
+
+\lineat{133}{174}{345}{10}{}{The database stores both system-wide and user-specific information, including:}%
+
+\lineat{145}{201}{5}{10}{}{•}%
+
+\lineat{155}{202}{252}{10}{\bfseries}{User Profiles and Authentication-Related Records}%
+
+\lineat{145}{223}{5}{10}{}{•}%
+
+\lineat{155}{223}{120}{10}{\bfseries}{Regions and Fuel Types}%
+
+\lineat{145}{244}{5}{10}{}{•}%
+
+\lineat{155}{245}{165}{10}{\bfseries}{Oil Companies and Fuel Stations}%
+
+\lineat{145}{266}{5}{10}{}{•}%
+
+\lineat{155}{266}{262}{10}{\bfseries}{Historical DOE Fuel Price Bulletins and Fuel Prices}%
+
+\lineat{145}{287}{5}{10}{}{•}%
+
+\lineat{155}{288}{157}{10}{\bfseries}{Community Fuel Price Reports}%
+
+\lineat{145}{309}{5}{10}{}{•}%
+
+\lineat{155}{310}{164}{10}{\bfseries}{Community Verification Records}%
+
+\lineat{145}{331}{5}{10}{}{•}%
+
+\lineat{155}{331}{122}{10}{\bfseries}{Vehicle Catalog Records}%
+
+\lineat{145}{352}{5}{10}{}{•}%
+
+\lineat{155}{353}{77}{10}{\bfseries}{Vehicle Profiles}%
+
+\lineat{145}{374}{5}{10}{}{•}%
+
+\lineat{155}{374}{122}{10}{\bfseries}{Vehicle Sharing Records}%
+
+\lineat{145}{395}{5}{10}{}{•}%
+
+\lineat{155}{396}{71}{10}{\bfseries}{Vehicle Refills}%
+
+\lineat{145}{417}{5}{10}{}{•}%
+
+\lineat{155}{418}{161}{10}{\bfseries}{Refill Responsibility Allocations}%
+
+\lineat{145}{439}{5}{10}{}{•}%
+
+\lineat{155}{439}{59}{10}{\bfseries}{Saved Trips}%
+
+\lineat{145}{460}{5}{10}{}{•}%
+
+\lineat{155}{461}{63}{10}{\bfseries}{Trip History}%
+
+\lineat{145}{482}{5}{10}{}{•}%
+
+\lineat{155}{482}{105}{10}{\bfseries}{Fuel Budget Records}%
+
+\lineat{145}{503}{5}{10}{}{•}%
+
+\lineat{155}{504}{245}{10}{\bfseries}{DOE ETL State and Pending Download Records}%
+
+\lineat{145}{525}{5}{10}{}{•}%
+
+\lineat{155}{526}{189}{10}{\bfseries}{Transportation Mode Reference Data}%
+
+\lineat{133}{553}{413}{10}{}{Supabase Authentication manages user accounts, while Row-Level Security policies and database}%
+
+\lineat{133}{571}{407}{10}{}{functions control access to private and shared records. Personal records such as user profiles,}%
+
+\lineat{133}{589}{407}{10}{}{vehicles, trip information, refills, allocations, and budget data are protected according to own-}%
+
+\lineat{133}{607}{240}{10}{}{ership, sharing relationships, and assigned permissions.}%
+
+\lineat{133}{629}{407}{10}{}{The backend also uses database Remote Procedure Calls (RPCs) for operations such as com-}%
+
+\lineat{133}{647}{407}{10}{}{munity fuel price reporting and verification, vehicle sharing, refill management, allocation}%
+
+\lineat{133}{664}{407}{10}{}{processing, and budget analytics. Supabase Edge Functions are used as secured intermediaries}%
+
+}
+
+
+
+% PDF page 41
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{28}%
+
+\lineat{133}{116}{407}{10}{}{for Google Directions, Geocoding, and Places Autocomplete services so that the server-side}%
+
+\lineat{133}{134}{401}{10}{}{Google Maps API key does not need to be exposed directly through client application logic.}%
+
+\lineat{120}{160}{8}{10}{}{4.}%
+
+\lineat{133}{160}{257}{10}{\bfseries}{ETL Data Acquisition Layer (Automated Pipeline)}%
+
+\lineat{133}{182}{408}{10}{}{The ETL Data Acquisition Layer operates independently from the application’s normal request-}%
+
+\lineat{133}{200}{407}{10}{}{response cycle and is responsible for maintaining the system’s official DOE fuel price records.}%
+
+\lineat{133}{222}{407}{10}{}{A Python-based ETL pipeline automatically discovers and retrieves newly published weekly}%
+
+\lineat{133}{240}{407}{10}{}{pump price bulletins from the Department of Energy. The pipeline performs document down-}%
+
+\lineat{133}{258}{407}{10}{}{loading, text and table extraction, Optical Character Recognition (OCR) fallback when re-}%
+
+\lineat{133}{276}{407}{10}{}{quired, data parsing, area-name normalization, validation, carry-forward processing for missing}%
+
+\lineat{133}{294}{358}{10}{}{geographic records, and loading of processed fuel price information into Supabase.}%
+
+\lineat{133}{316}{407}{10}{}{When a DOE document cannot be accessed because of conditions such as HTTP 403 or}%
+
+\lineat{133}{334}{407}{10}{}{404 responses, the pipeline records the unavailable document in a pending-download queue}%
+
+\lineat{133}{352}{407}{10}{}{rather than causing the entire regional process to fail. A separate scheduled retry workflow}%
+
+\lineat{133}{369}{407}{10}{}{checks these pending documents and attempts to retrieve them again. The system also applies}%
+
+\lineat{133}{387}{407}{10}{}{freshness rules based on the estimated DOE publication date to identify outdated official fuel}%
+
+\lineat{133}{405}{78}{10}{}{price information.}%
+
+\lineat{133}{427}{407}{10}{}{The ETL process is automated through GitHub Actions, which executes the weekly DOE}%
+
+\lineat{133}{445}{407}{10}{}{synchronization workflow and a separate daily pending-download retry workflow. Processed}%
+
+\lineat{133}{463}{407}{10}{}{and validated records are loaded into Supabase using protected backend credentials. Regional}%
+
+\lineat{133}{481}{407}{10}{}{and area-level availability depends on the structure and successful parsing of the source DOE}%
+
+\lineat{133}{499}{407}{10}{}{bulletins; therefore, the system does not assume that all regions provide equally detailed area-}%
+
+\lineat{133}{517}{76}{10}{}{level information.}%
+
+\lineat{133}{539}{407}{10}{}{The DOE remains the primary and authoritative source of official fuel price information used}%
+
+\lineat{133}{557}{407}{10}{}{by GasTa!. Community-reported station prices are stored separately and supplement official}%
+
+\lineat{133}{575}{407}{10}{}{DOE records by providing more localized observations when available. Community-generated}%
+
+\lineat{133}{593}{306}{10}{}{data does not overwrite or replace official DOE fuel price information.}%
+
+\lineat{133}{615}{407}{10}{}{Some ETL and moderation activities may still require administrative review when external}%
+
+\lineat{133}{633}{407}{10}{}{source documents cannot be processed correctly or when community reports are flagged for}%
+
+\lineat{133}{650}{407}{10}{}{conflicting information. Operational maintenance is performed through backend tools such as}%
+
+}
+
+
+
+% PDF page 42
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{29}%
+
+\lineat{133}{116}{407}{10}{}{Supabase and GitHub Actions rather than through a dedicated in-application administrator}%
+
+\lineat{133}{134}{35}{10}{}{module.}%
+
+\lineat{108}{168}{28}{12}{\bfseries}{3.1.1}%
+
+\lineat{149}{168}{268}{12}{\bfseries}{ETL Pipeline Reliability and Data Validation}%
+
+\lineat{108}{194}{432}{10}{}{Because the Department of Energy (DOE) publishes weekly pump price bulletins across five regional}%
+
+\lineat{108}{212}{432}{10}{}{groupings, the structure, availability, and formatting of the source PDF documents may vary between}%
+
+\lineat{108}{229}{432}{10}{}{releases. To maintain data reliability, the GasTa! ETL pipeline uses a multi-stage process for}%
+
+\lineat{108}{247}{432}{10}{}{document discovery, retrieval, extraction, normalization, validation, freshness checking, and database}%
+
+\lineat{108}{265}{34}{10}{}{loading.}%
+
+\lineat{123}{283}{417}{10}{}{First, the pipeline discovers the latest available DOE bulletin links through the DOE website and}%
+
+\lineat{108}{301}{432}{10}{}{related media endpoints. Before processing, the system attempts to retrieve the corresponding PDF}%
+
+\lineat{108}{319}{432}{10}{}{documents. When a document cannot be accessed because of conditions such as HTTP 403 or 404}%
+
+\lineat{108}{337}{432}{10}{}{responses, the unavailable bulletin is recorded in a pending-download queue rather than causing the}%
+
+\lineat{108}{355}{432}{10}{}{entire regional ETL process to fail. A separate scheduled retry process attempts to retrieve pending}%
+
+\lineat{108}{373}{161}{10}{}{documents again on succeeding runs.}%
+
+\lineat{123}{391}{417}{10}{}{Second, the extraction stage processes the downloaded bulletin and obtains the available fuel price}%
+
+\lineat{108}{409}{432}{10}{}{information. When the source document does not contain directly extractable text, the pipeline can}%
+
+\lineat{108}{427}{432}{10}{}{use Optical Character Recognition (OCR) as a fallback before parsing the document. The parser}%
+
+\lineat{108}{445}{432}{10}{}{identifies fuel companies, fuel types, prices, bulletin dates, and available geographic labels from the}%
+
+\lineat{108}{463}{337}{10}{}{bulletin while accounting for differences in layout among regional documents.}%
+
+\lineat{123}{481}{417}{10}{}{Third, the transformation stage standardizes the extracted records into the database format used}%
+
+\lineat{108}{498}{432}{10}{}{by GasTa!. Area and city labels are normalized to reduce inconsistencies caused by regional naming}%
+
+\lineat{108}{516}{432}{10}{}{differences, formatting variations, and OCR-related errors. The pipeline also validates required}%
+
+\lineat{108}{534}{318}{10}{}{values and removes or rejects records that cannot be interpreted reliably.}%
+
+\lineat{123}{552}{417}{10}{}{Because DOE regional bulletins do not always provide the same level of geographic detail, the}%
+
+\lineat{108}{570}{432}{10}{}{pipeline includes a carry-forward mechanism for missing sub-regional records. When an area that}%
+
+\lineat{108}{588}{432}{10}{}{was available in a previous valid bulletin is absent from a newly parsed bulletin, the system may carry}%
+
+\lineat{108}{606}{432}{10}{}{forward the most recent stored records for that area rather than incorrectly treating the missing rows}%
+
+\lineat{108}{624}{432}{10}{}{as newly reported zero or unavailable prices. This process helps preserve continuity while maintaining}%
+
+\lineat{108}{642}{389}{10}{}{the distinction between newly extracted and previously available geographic information.}%
+
+\lineat{123}{660}{417}{10}{}{Fourth, the loading stage inserts or updates validated fuel price records in Supabase using}%
+
+}
+
+
+
+% PDF page 43
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{30}%
+
+\lineat{108}{116}{432}{10}{}{database upsert operations. This prevents unnecessary duplicate entries while allowing existing}%
+
+\lineat{108}{134}{432}{10}{}{records to be updated when the same bulletin, oil company, fuel type, and geographic information}%
+
+\lineat{108}{152}{87}{10}{}{are processed again.}%
+
+\lineat{123}{170}{417}{10}{}{The ETL pipeline also applies freshness validation to prevent outdated DOE information from}%
+
+\lineat{108}{188}{432}{10}{}{being presented as current. Fuel price age is measured using an estimated DOE publication date}%
+
+\lineat{108}{206}{432}{10}{}{derived from the bulletin week rather than the time at which the ETL process downloaded the file.}%
+
+\lineat{108}{224}{432}{10}{}{Records that exceed the system’s freshness threshold are treated as stale by the application, allowing}%
+
+\lineat{108}{242}{432}{10}{}{users to distinguish current official prices from older available records. The pipeline runs through}%
+
+\lineat{108}{260}{432}{10}{}{scheduled GitHub Actions workflows. A weekly synchronization workflow performs DOE bulletin}%
+
+\lineat{108}{278}{432}{10}{}{discovery and processing, while a separate daily workflow retries previously inaccessible pending}%
+
+\lineat{108}{296}{49}{10}{}{documents.}%
+
+\lineat{166}{296}{374}{10}{}{These automated processes reduce the need for manual data acquisition, although}%
+
+\lineat{108}{314}{365}{10}{}{unusual source-document issues may still require review by the system maintainers.}%
+
+\lineat{123}{332}{417}{10}{}{Geographic coverage remains dependent on the structure and extractability of each DOE regional}%
+
+\lineat{108}{350}{432}{10}{}{bulletin. Although GasTa! supports the five regional groupings used by the DOE data source, the}%
+
+\lineat{108}{368}{432}{10}{}{number and quality of available area- or city-level records may vary between regions and publication}%
+
+\lineat{108}{385}{432}{10}{}{periods. The system therefore does not assume that all five regions provide equally complete area-}%
+
+\lineat{108}{403}{76}{10}{}{level information.}%
+
+\lineat{123}{421}{417}{10}{}{Verified community-reported station prices are stored separately from official DOE fuel price}%
+
+\lineat{108}{439}{432}{10}{}{records. ETL processing does not overwrite or modify community-submitted station prices. Official}%
+
+\lineat{108}{457}{432}{10}{}{DOE data remain the system’s primary and authoritative source of fuel price information, while}%
+
+\lineat{108}{475}{432}{10}{}{verified community reports supplement official records by providing station-level observations when}%
+
+\lineat{108}{493}{40}{10}{}{available.}%
+
+\lineat{108}{527}{28}{12}{\bfseries}{3.1.2}%
+
+\lineat{149}{527}{393}{12}{\bfseries}{Multi-Criteria Decision Analysis Method – Simple Additive Weight-}%
+
+\lineat{149}{547}{63}{12}{\bfseries}{ing (SAW)}%
+
+\lineat{108}{573}{432}{10}{}{The Trip Cost Optimizer implements Simple Additive Weighting (SAW) as its Multi-Criteria Deci-}%
+
+\lineat{108}{591}{432}{10}{}{sion Analysis (MCDA) method. SAW was selected because it is computationally efficient, transpar-}%
+
+\lineat{108}{609}{432}{10}{}{ent, and suitable for transportation decision support compared with more complex methods such as}%
+
+\lineat{108}{627}{84}{10}{}{AHP and TOPSIS.}%
+
+\lineat{123}{645}{417}{10}{}{The method evaluates transportation alternatives using two criteria: fuel cost and travel time.}%
+
+\lineat{108}{663}{432}{10}{}{Fuel cost is estimated using the selected vehicle’s fuel efficiency, route distance, and the best available}%
+
+}
+
+
+
+% PDF page 44
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{31}%
+
+\lineat{108}{116}{432}{10}{}{fuel price, while travel time is obtained through Google Maps services. The system uses the available}%
+
+\lineat{108}{134}{432}{10}{}{fuel-price hierarchy of manual input, fresh verified community price, DOE area-level price, and DOE}%
+
+\lineat{108}{152}{61}{10}{}{regional price.}%
+
+\lineat{123}{170}{417}{10}{}{The criteria are normalized and weighted according to the user’s selected priorities. The system}%
+
+\lineat{108}{188}{432}{10}{}{then computes a score for each transportation alternative, and the alternative with the highest score}%
+
+\lineat{108}{206}{181}{10}{}{is ranked as the most appropriate option.}%
+
+\lineat{123}{224}{417}{10}{}{SAW is used only for the Trip Cost Optimizer and is not applied to fuel-station recommendations.}%
+
+\lineat{108}{263}{21}{14}{\bfseries}{3.2}%
+
+\lineat{145}{263}{243}{14}{\bfseries}{Modeling Tools for System Design}%
+
+\lineat{108}{295}{28}{12}{\bfseries}{3.2.1}%
+
+\lineat{149}{295}{46}{12}{\bfseries}{Draw.io}%
+
+\lineat{108}{321}{432}{10}{}{Draw.io was used as a browser-based diagramming tool for designing and updating the system’s}%
+
+\lineat{108}{339}{432}{10}{}{Entity-Relationship Diagram, Data Flow Diagrams, Use Case Diagram, activity diagrams, and ar-}%
+
+\lineat{108}{357}{432}{10}{}{chitectural diagrams. It was used to map relationships among system entities such as user pro-}%
+
+\lineat{108}{375}{432}{10}{}{files, vehicles, fuel price records, community fuel price reports, verification records, saved trips,}%
+
+\lineat{108}{393}{432}{10}{}{trip records, refills, allocations, and budget records. It was also used to visualize the flow of data}%
+
+\lineat{108}{411}{432}{10}{}{among the ETL pipeline, application components, Supabase backend, and external services. This}%
+
+\lineat{108}{429}{432}{10}{}{allowed the technical structure of GasTa! to be documented and communicated clearly throughout}%
+
+\lineat{108}{447}{57}{10}{}{development.}%
+
+\lineat{108}{486}{21}{14}{\bfseries}{3.3}%
+
+\lineat{145}{486}{201}{14}{\bfseries}{Software Development Tools}%
+
+\lineat{108}{518}{28}{12}{\bfseries}{3.3.1}%
+
+\lineat{149}{518}{208}{12}{\bfseries}{TypeScript (React Native + Expo)}%
+
+\lineat{108}{544}{432}{10}{}{TypeScript is a statically typed extension of JavaScript that improves code reliability and maintain-}%
+
+\lineat{108}{562}{432}{10}{}{ability. GasTa! uses TypeScript as the primary language for the application, which is developed}%
+
+\lineat{108}{580}{196}{10}{}{using React Native and managed with Expo.}%
+
+\lineat{123}{598}{417}{10}{}{React Native allows the same codebase to support native mobile platforms and a browser-}%
+
+\lineat{108}{615}{432}{10}{}{accessible web version through React Native Web. Expo provides the development environment,}%
+
+\lineat{108}{633}{432}{10}{}{routing, native integrations, and build tooling used throughout the system. Expo Router manages}%
+
+\lineat{108}{651}{166}{10}{}{the application’s navigation structure.}%
+
+}
+
+
+
+% PDF page 45
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{32}%
+
+\lineat{123}{116}{417}{10}{}{TypeScript is used for application screens, business logic, Supabase integration, fuel price process-}%
+
+\lineat{108}{134}{432}{10}{}{ing, trip calculations, vehicle management, refill allocation, budget logic, and the Simple Additive}%
+
+\lineat{108}{152}{432}{10}{}{Weighting (SAW) implementation used by the Trip Cost Optimizer. Strong typing helps reduce er-}%
+
+\lineat{108}{170}{432}{10}{}{rors when handling structured data such as fuel prices, vehicles, trips, refills, allocations, and budget}%
+
+\lineat{108}{188}{34}{10}{}{records.}%
+
+\lineat{108}{222}{28}{12}{\bfseries}{3.3.2}%
+
+\lineat{149}{222}{52}{12}{\bfseries}{Expo Go}%
+
+\lineat{108}{247}{432}{10}{}{Expo Go is used during development to preview and test the Expo-based React Native application}%
+
+\lineat{108}{265}{432}{10}{}{without requiring a full native build for every code change. It allows the development team to}%
+
+\lineat{108}{283}{432}{10}{}{run the application on compatible devices through the Expo development server and immediately}%
+
+\lineat{108}{301}{432}{10}{}{view updates during active development. Expo Go supports rapid testing of JavaScript and interface}%
+
+\lineat{108}{319}{432}{10}{}{changes; however, features that depend on custom native configuration, such as native splash screens}%
+
+\lineat{108}{337}{432}{10}{}{and development-client-specific behavior, require a native development or EAS build for complete}%
+
+\lineat{108}{355}{51}{10}{}{verification.}%
+
+\lineat{108}{388}{28}{12}{\bfseries}{3.3.3}%
+
+\lineat{149}{388}{172}{12}{\bfseries}{Google Maps JavaScript API}%
+
+\lineat{108}{414}{432}{10}{}{Google Maps Platform provides mapping, routing, geocoding, and place-search services used by}%
+
+\lineat{108}{432}{432}{10}{}{GasTa!. The Google Directions service is used to obtain route distance and estimated travel time}%
+
+\lineat{108}{450}{432}{10}{}{for the Trip Cost Optimizer. Geocoding is used to resolve readable location information, while}%
+
+\lineat{108}{468}{432}{10}{}{Places Autocomplete supports origin and destination search during trip planning. Map display is}%
+
+\lineat{108}{486}{373}{10}{}{handled through platform-specific map components for native and web environments.}%
+
+\lineat{123}{504}{417}{10}{}{Google Maps services therefore support route calculation, location selection, geocoding, and}%
+
+\lineat{108}{522}{432}{10}{}{map interaction within the system. The current implementation does not use Google Places to}%
+
+\lineat{108}{540}{423}{10}{}{automatically build the fuel station directory or determine the nearest branch of a fuel company.}%
+
+\lineat{108}{573}{28}{12}{\bfseries}{3.3.4}%
+
+\lineat{149}{573}{43}{12}{\bfseries}{Python}%
+
+\lineat{108}{599}{432}{10}{}{Python is used for GasTa!’s Extract, Transform, and Load (ETL) pipeline, which automates the}%
+
+\lineat{108}{617}{432}{10}{}{acquisition and processing of weekly Department of Energy pump price bulletins. The pipeline per-}%
+
+\lineat{108}{635}{432}{10}{}{forms document discovery, downloading, text and table extraction, Optical Character Recognition}%
+
+\lineat{108}{653}{432}{10}{}{fallback when necessary, parsing, geographic name normalization, validation, carry-forward process-}%
+
+}
+
+
+
+% PDF page 46
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{33}%
+
+\lineat{108}{116}{432}{10}{}{ing, and loading of processed fuel price records into Supabase. It also handles inaccessible documents}%
+
+\lineat{108}{134}{252}{10}{}{through a pending-download queue and retry mechanism.}%
+
+\lineat{123}{152}{417}{10}{}{Python was selected because of its extensive ecosystem for document processing, data trans-}%
+
+\lineat{108}{170}{432}{10}{}{formation, and automation, making it suitable for converting DOE PDF bulletins into structured,}%
+
+\lineat{108}{188}{122}{10}{}{queryable fuel price records.}%
+
+\lineat{108}{222}{28}{12}{\bfseries}{3.3.5}%
+
+\lineat{149}{222}{114}{12}{\bfseries}{Visual Studio Code}%
+
+\lineat{108}{247}{432}{10}{}{Visual Studio Code was used as the primary development environment for GasTa!. It supports the}%
+
+\lineat{108}{265}{432}{10}{}{TypeScript-based React Native and Expo application, the browser-accessible web build, and the}%
+
+\lineat{108}{283}{432}{10}{}{Python-based ETL pipeline. Its integrated Git support, debugging tools, code completion, terminal}%
+
+\lineat{108}{301}{432}{10}{}{access, and extension ecosystem assisted in managing front-end development, backend integration,}%
+
+\lineat{108}{319}{353}{10}{}{version control, and ETL-related tasks within a single development environment.}%
+
+\lineat{108}{358}{21}{14}{\bfseries}{3.4}%
+
+\lineat{145}{358}{65}{14}{\bfseries}{Database}%
+
+\lineat{108}{390}{28}{12}{\bfseries}{3.4.1}%
+
+\lineat{149}{390}{54}{12}{\bfseries}{Supabase}%
+
+\lineat{108}{416}{432}{10}{}{Visual Studio Code was used as the primary development environment for GasTa!. It supports the}%
+
+\lineat{108}{434}{432}{10}{}{TypeScript-based React Native and Expo application, the browser-accessible web build, and the}%
+
+\lineat{108}{452}{432}{10}{}{Python-based ETL pipeline. Its integrated Git support, debugging tools, code completion, terminal}%
+
+\lineat{108}{470}{432}{10}{}{access, and extension ecosystem assisted in managing front-end development, backend integration,}%
+
+\lineat{108}{488}{353}{10}{}{version control, and ETL-related tasks within a single development environment.}%
+
+\lineat{108}{527}{21}{14}{\bfseries}{3.5}%
+
+\lineat{145}{527}{85}{14}{\bfseries}{Deployment}%
+
+\lineat{108}{559}{28}{12}{\bfseries}{3.5.1}%
+
+\lineat{149}{559}{37}{12}{\bfseries}{Vercel}%
+
+\lineat{108}{585}{432}{10}{}{Vercel is used to deploy the browser-accessible version of GasTa!. The web version is not a separate}%
+
+\lineat{108}{603}{432}{10}{}{Next.js application; it is a static Expo Web build generated from the same React Native and Expo}%
+
+\lineat{108}{621}{179}{10}{}{codebase used by the mobile application.}%
+
+\lineat{123}{639}{417}{10}{}{The application is exported for the web using Expo and deployed through Vercel, allowing users}%
+
+\lineat{108}{657}{432}{10}{}{to access GasTa! through a web browser while connecting to the same Supabase backend used by}%
+
+}
+
+
+
+% PDF page 47
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{286}{93}{139}{9}{\itshape}{Chapter 3. Technical Background}%
+
+\lineat{530}{92}{10}{10}{}{34}%
+
+\lineat{108}{116}{432}{10}{}{the native application. This allows fuel price information, community reports, vehicle data, trips,}%
+
+\lineat{108}{134}{277}{10}{}{and other shared records to remain consistent across platforms.}%
+
+\lineat{123}{152}{417}{10}{}{Vercel also supports the application’s browser-based authentication flow, including the OAuth}%
+
+\lineat{108}{170}{168}{10}{}{return bridge used by the web version.}%
+
+\lineat{108}{204}{28}{12}{\bfseries}{3.5.2}%
+
+\lineat{149}{204}{63}{12}{\bfseries}{EAS Build}%
+
+\lineat{108}{229}{432}{10}{}{Expo Application Services (EAS) Build is used to generate installable native builds of GasTa! for}%
+
+\lineat{108}{247}{432}{10}{}{supported mobile platforms. Because the application is developed with React Native and Expo,}%
+
+\lineat{108}{265}{432}{10}{}{EAS Build allows the same codebase to be compiled into native Android and iOS application builds}%
+
+\lineat{108}{283}{286}{10}{}{without requiring separate application projects for each platform.}%
+
+\lineat{123}{301}{417}{10}{}{EAS Build supports development, preview, and production build profiles and is used for native}%
+
+\lineat{108}{319}{432}{10}{}{testing and preparation of distributable application builds. It is also necessary for verifying native-}%
+
+\lineat{108}{337}{371}{10}{}{specific features that cannot be fully tested through Expo Go or the browser version.}%
+
+}
+

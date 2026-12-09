@@ -1,0 +1,4966 @@
+
+
+% PDF page 48
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{196}{102}{21}{\bfseries}{Chapter 4}%
+
+\lineat{108}{258}{160}{25}{\bfseries}{Methodology}%
+
+\lineat{108}{332}{21}{14}{\bfseries}{4.1}%
+
+\lineat{145}{332}{122}{14}{\bfseries}{Proposed System}%
+
+
+
+\lineat{319}{694}{10}{10}{}{35}%
+
+}
+
+
+
+% PDF page 49
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{36}%
+
+\lineat{108}{116}{432}{10}{}{GasTa! follows the Agile development methodology to guide the planning, design, development,}%
+
+\lineat{108}{134}{432}{10}{}{testing, evaluation, and refinement of the system. Agile uses iterative development cycles, com-}%
+
+\lineat{108}{152}{432}{10}{}{monly referred to as sprints, in which system features are developed, tested, reviewed, and improved}%
+
+\lineat{108}{170}{386}{10}{}{incrementally rather than being completed through a single fixed development sequence.}%
+
+\lineat{123}{188}{417}{10}{}{The Agile methodology was selected because it aligns with the modular structure of GasTa!. The}%
+
+\lineat{108}{206}{432}{10}{}{system is centered on the Fuel Price Monitoring and Trip Cost Optimizer modules and is supported}%
+
+\lineat{108}{224}{432}{10}{}{by Vehicle Profile Management, Vehicle Sharing and Collaboration, Refill Responsibility Allocation,}%
+
+\lineat{108}{242}{432}{10}{}{Personal Fuel Budget Planner, Community Fuel Price Reporting and Verification, Saved Trips,}%
+
+\lineat{108}{260}{432}{10}{}{Trip History, and User Authentication. Through iterative development, the core decision-support}%
+
+\lineat{108}{278}{432}{10}{}{functions can be implemented and validated while supporting features are progressively integrated}%
+
+\lineat{108}{296}{51}{10}{}{and refined.}%
+
+\lineat{123}{314}{417}{10}{}{Each development cycle involves planning the required functionality, designing the corresponding}%
+
+\lineat{108}{332}{432}{10}{}{interface and data flow, implementing the feature, testing its behavior, reviewing the results, and}%
+
+\lineat{108}{350}{432}{10}{}{applying necessary improvements in the succeeding iteration. Feedback gathered from development}%
+
+\lineat{108}{368}{432}{10}{}{checks, system testing, panel recommendations, and user evaluation is incorporated into later it-}%
+
+\lineat{108}{385}{432}{10}{}{erations to ensure that the system remains aligned with its functional requirements and intended}%
+
+\lineat{108}{403}{24}{10}{}{users.}%
+
+\lineat{123}{421}{417}{10}{}{The Agile development activities are also reflected in the project Gantt chart, where development}%
+
+\lineat{108}{439}{432}{10}{}{tasks are organized into iterative phases involving planning, design, implementation, testing, review,}%
+
+\lineat{108}{457}{299}{10}{}{and refinement rather than a purely sequential development process.}%
+
+\lineat{108}{496}{21}{14}{\bfseries}{4.2}%
+
+\lineat{145}{496}{110}{14}{\bfseries}{Systems Design}%
+
+\lineat{108}{528}{28}{12}{\bfseries}{4.2.1}%
+
+\lineat{149}{528}{102}{12}{\bfseries}{Proposed System}%
+
+\lineat{108}{554}{432}{10}{}{GasTa! is a transportation cost decision support system that enables Filipino private vehicle owners,}%
+
+\lineat{108}{572}{432}{10}{}{drivers, and small transport operators to make informed fuel, travel, and budgeting decisions using}%
+
+\lineat{108}{590}{432}{10}{}{official Department of Energy (DOE) fuel price information and supplementary community-reported}%
+
+\lineat{108}{608}{28}{10}{}{prices.}%
+
+\lineat{123}{626}{417}{10}{}{The system is developed using a shared React Native and Expo codebase that supports native}%
+
+\lineat{108}{644}{432}{10}{}{mobile platforms and a browser-accessible web version through React Native Web. The web version}%
+
+\lineat{108}{662}{432}{10}{}{is statically exported and deployed through Vercel, while both native and web platforms connect to}%
+
+}
+
+
+
+% PDF page 50
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{37}%
+
+\lineat{108}{116}{174}{10}{}{the same centralized Supabase backend.}%
+
+\lineat{123}{134}{417}{10}{}{The system is centered on two primary modules: Fuel Price Monitoring and Trip Cost Optimizer.}%
+
+\lineat{108}{152}{432}{10}{}{The Fuel Price Monitoring module retrieves and processes DOE weekly pump price bulletins through}%
+
+\lineat{108}{170}{432}{10}{}{an automated Extract, Transform, and Load (ETL) pipeline. It provides current and historical fuel}%
+
+\lineat{108}{188}{432}{10}{}{price information, regional and area-based filtering, company comparisons, trend information, and}%
+
+\lineat{108}{206}{153}{10}{}{community-reported station prices.}%
+
+\lineat{123}{224}{417}{10}{}{Official DOE prices serve as the primary source of regional and area-level fuel price informa-}%
+
+\lineat{108}{242}{432}{10}{}{tion. Community reports supplement DOE data by providing station-level observations and are}%
+
+\lineat{108}{260}{432}{10}{}{identified according to their verification status. When verified community prices with valid loca-}%
+
+\lineat{108}{278}{432}{10}{}{tion information are available, the system may present nearby verified community price information.}%
+
+\lineat{108}{296}{432}{10}{}{However, the current implementation does not automatically determine the nearest branch of a DOE}%
+
+\lineat{108}{314}{294}{10}{}{oil company or calculate travel cost to a recommended fuel station.}%
+
+\lineat{123}{332}{417}{10}{}{The Trip Cost Optimizer applies the Simple Additive Weighting (SAW) method to compare}%
+
+\lineat{108}{350}{432}{10}{}{transportation alternatives using fuel cost and travel time as decision criteria. Route distance and}%
+
+\lineat{108}{368}{432}{10}{}{estimated travel time are obtained through Google Maps services, while fuel cost is calculated using}%
+
+\lineat{108}{385}{432}{10}{}{vehicle fuel efficiency and the best available fuel price. Fuel-price selection follows the hierarchy of}%
+
+\lineat{108}{403}{432}{10}{}{manually entered trip price, fresh verified community price, DOE area-level price, and DOE regional}%
+
+\lineat{108}{421}{432}{10}{}{price. SAW is used only for ranking transportation alternatives and is not applied to fuel-station}%
+
+\lineat{108}{439}{79}{10}{}{recommendations.}%
+
+\lineat{123}{457}{417}{10}{}{Supporting these primary modules are Vehicle Profile Management, Vehicle Sharing and Collab-}%
+
+\lineat{108}{475}{432}{10}{}{oration, Refill Responsibility Allocation, Saved Trips, Trip History, Personal Fuel Budget Planner,}%
+
+\lineat{108}{493}{432}{10}{}{Community Fuel Price Reporting and Verification, and User Authentication. Vehicle owners may}%
+
+\lineat{108}{511}{432}{10}{}{share vehicles with other registered users under the roles Member, Driver, Operator, and Viewer.}%
+
+\lineat{108}{529}{432}{10}{}{Shared vehicle workflows may include refill contributions, refill history, and allocation of fuel ex-}%
+
+\lineat{108}{547}{189}{10}{}{penses according to role-based permissions.}%
+
+\lineat{123}{565}{417}{10}{}{The Personal Fuel Budget Planner enables users to establish monthly fuel budgets and monitor}%
+
+\lineat{108}{583}{432}{10}{}{fuel-related expenses. Actual fuel spending is based on accepted refill allocations, while estimates}%
+
+\lineat{108}{601}{432}{10}{}{derived from logged trips are presented separately. The system also provides in-application budget}%
+
+\lineat{108}{619}{351}{10}{}{status indicators when spending approaches or exceeds the configured threshold.}%
+
+\lineat{123}{636}{417}{10}{}{User authentication, database access, authorization, and persistent data storage are managed}%
+
+\lineat{108}{654}{432}{10}{}{through Supabase. Row-Level Security policies protect personal and shared records, while database}%
+
+}
+
+
+
+% PDF page 51
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{38}%
+
+\lineat{108}{116}{432}{10}{}{functions and Remote Procedure Calls support operations such as community verification, vehicle}%
+
+\lineat{108}{134}{432}{10}{}{sharing, refill allocation, and budget analytics. Google Maps-related services for directions, geocod-}%
+
+\lineat{108}{152}{369}{10}{}{ing, and place autocomplete are accessed through secured Supabase Edge Functions.}%
+
+\lineat{123}{170}{417}{10}{}{The Python-based ETL pipeline operates independently from normal user interaction and period-}%
+
+\lineat{108}{188}{432}{10}{}{ically retrieves, processes, normalizes, validates, and loads DOE fuel price records into Supabase. The}%
+
+\lineat{108}{206}{432}{10}{}{pipeline also supports OCR fallback, area-name normalization, carry-forward processing, freshness}%
+
+\lineat{108}{224}{429}{10}{}{checking, inaccessible-document retry handling, and scheduled execution through GitHub Actions.}%
+
+\lineat{108}{258}{28}{12}{\bfseries}{4.2.2}%
+
+\lineat{149}{258}{109}{12}{\bfseries}{Use Case Diagram}%
+
+
+
+}
+
+
+
+% PDF page 52
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{39}%
+
+\lineat{108}{116}{432}{10}{}{The proposed Use Case Diagram illustrates the primary interactions between the users and the}%
+
+\lineat{108}{134}{432}{10}{}{GasTa! system. The primary actor is the User, representing Filipino private vehicle owners, drivers,}%
+
+\lineat{108}{152}{432}{10}{}{and small transport operators who access the system’s transportation cost decision-support func-}%
+
+\lineat{108}{170}{24}{10}{}{tions.}%
+
+\lineat{123}{188}{417}{10}{}{Users may register and authenticate their accounts before accessing personalized system features.}%
+
+\lineat{108}{206}{432}{10}{}{Once authenticated, users may view the Fuel Price Dashboard, compare fuel prices by company,}%
+
+\lineat{108}{224}{432}{10}{}{region, area, and fuel type, review historical fuel price trends, view fuel price recommendations,}%
+
+\lineat{108}{242}{432}{10}{}{and access Fuel Station Recommendations based on nearby station information, available fuel-price}%
+
+\lineat{108}{260}{101}{10}{}{sources, and proximity.}%
+
+\lineat{123}{278}{417}{10}{}{The Fuel Station Recommendation feature allows users to identify nearby fuel stations through}%
+
+\lineat{108}{296}{432}{10}{}{location-based services. When a fresh verified community fuel price is available for a specific sta-}%
+
+\lineat{108}{314}{432}{10}{}{tion, the system may present it as a station-specific verified price. When an exact station price is}%
+
+\lineat{108}{332}{432}{10}{}{unavailable, the system may use clearly identified DOE area- and brand-level or regional estimates.}%
+
+\lineat{108}{350}{347}{10}{}{DOE-derived information is not presented as an exact branch-level pump price.}%
+
+\lineat{123}{368}{417}{10}{}{Users may also utilize the Trip Cost Optimizer to estimate transportation costs and compare}%
+
+\lineat{108}{385}{432}{10}{}{transportation alternatives based on fuel cost and travel time. The Trip Cost Optimizer applies the}%
+
+\lineat{108}{403}{432}{10}{}{Simple Additive Weighting (SAW) method according to the priorities specified by the user. Users}%
+
+\lineat{108}{421}{432}{10}{}{may save frequently used trip configurations through Saved Trips and may intentionally record}%
+
+\lineat{108}{439}{188}{10}{}{completed or relevant trips in Trip History.}%
+
+\lineat{123}{457}{417}{10}{}{The system also allows users to create and manage vehicle profiles. Vehicle owners may share}%
+
+\lineat{108}{475}{432}{10}{}{a vehicle with other registered users and manage collaborators according to assigned roles such as}%
+
+\lineat{108}{493}{432}{10}{}{Member, Driver, Operator, and Viewer. Authorized users may record vehicle refills, manage refill}%
+
+\lineat{108}{511}{432}{10}{}{responsibility allocations, and review refill history associated with shared or individually managed}%
+
+\lineat{108}{529}{36}{10}{}{vehicles.}%
+
+\lineat{123}{547}{417}{10}{}{Users may establish monthly fuel budgets and monitor confirmed fuel spending through the}%
+
+\lineat{108}{565}{432}{10}{}{Personal Fuel Budget Planner. Actual fuel spending is based on accepted refill allocations associated}%
+
+\lineat{108}{583}{365}{10}{}{with valid refill records, while estimated trip spending may be presented separately.}%
+
+\lineat{123}{601}{417}{10}{}{To supplement official DOE fuel price information, users may submit station-specific community}%
+
+\lineat{108}{619}{432}{10}{}{fuel price reports and participate in Community Fuel Price Verification. Verified community infor-}%
+
+\lineat{108}{636}{432}{10}{}{mation may subsequently be used as a station-specific price source for applicable system functions.}%
+
+\lineat{123}{654}{417}{10}{}{The Administrator performs administrative and operational maintenance activities, as repre-}%
+
+}
+
+
+
+% PDF page 53
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{40}%
+
+\lineat{108}{116}{432}{10}{}{sented by an actor in the Use Case Diagram, through the admin side of the application (which}%
+
+\lineat{108}{134}{432}{10}{}{is also an actor in the Use Case Diagram). By using this side, the Administrator, Developer can}%
+
+\lineat{108}{152}{432}{10}{}{check the status of the ETL workflows and manage existing users, editing user names, editing user}%
+
+\lineat{108}{170}{432}{10}{}{vehicles, and deleting user accounts. External services like Supabase and GitHub Actions are still}%
+
+\lineat{108}{188}{432}{10}{}{used for backend maintenance work like database policies and management of the backend reference}%
+
+\lineat{108}{206}{53}{10}{}{information.}%
+
+}
+
+
+
+% PDF page 54
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{41}%
+
+\lineat{120}{126}{32}{10}{\bfseries}{As a...}%
+
+\lineat{218}{126}{56}{10}{\bfseries}{I want to...}%
+
+\lineat{386}{126}{46}{10}{\bfseries}{So that...}%
+
+\lineat{120}{153}{20}{10}{}{User}%
+
+\lineat{218}{153}{148}{10}{}{Register and log in to my account}%
+
+\lineat{386}{153}{142}{10}{}{I can securely access the person-}%
+
+\lineat{386}{171}{111}{10}{}{alized features of GasTa!.}%
+
+\lineat{120}{198}{69}{10}{}{Registered User}%
+
+\lineat{218}{198}{156}{10}{}{View current and historical fuel}%
+
+\lineat{218}{216}{75}{10}{}{price information}%
+
+\lineat{386}{198}{142}{10}{}{I can understand available fuel}%
+
+\lineat{386}{216}{120}{10}{}{prices in my region or area.}%
+
+\lineat{120}{243}{69}{10}{}{Registered User}%
+
+\lineat{218}{243}{156}{10}{}{Compare available fuel prices and}%
+
+\lineat{218}{261}{156}{10}{}{view practical fuel price recommen-}%
+
+\lineat{218}{279}{32}{10}{}{dations}%
+
+\lineat{386}{243}{142}{10}{}{I can identify economical refuel-}%
+
+\lineat{386}{261}{51}{10}{}{ing options.}%
+
+\lineat{120}{307}{69}{10}{}{Registered User}%
+
+\lineat{218}{307}{155}{10}{}{Review historical fuel price changes}%
+
+\lineat{386}{307}{142}{10}{}{I can understand how fuel prices}%
+
+\lineat{386}{325}{105}{10}{}{have changed over time.}%
+
+\lineat{120}{352}{69}{10}{}{Registered User}%
+
+\lineat{218}{352}{156}{10}{}{Identify suitable nearby fuel stations}%
+
+\lineat{386}{352}{142}{10}{}{I can make a more informed refu-}%
+
+\lineat{386}{370}{142}{10}{}{eling decision based on available}%
+
+\lineat{386}{388}{142}{10}{}{price information and proximity.}%
+
+\lineat{120}{415}{69}{10}{}{Registered User}%
+
+\lineat{218}{415}{156}{10}{}{Estimate transportation costs and}%
+
+\lineat{218}{433}{156}{10}{}{compare transportation alternatives}%
+
+\lineat{386}{415}{142}{10}{}{I can choose an option according}%
+
+\lineat{386}{433}{142}{10}{}{to my preferred balance between}%
+
+\lineat{386}{451}{109}{10}{}{fuel cost and travel time.}%
+
+\lineat{120}{478}{69}{10}{}{Registered User}%
+
+\lineat{218}{478}{156}{10}{}{Save frequently used trips and main-}%
+
+\lineat{218}{496}{156}{10}{}{tain a history of trips I intentionally}%
+
+\lineat{218}{514}{27}{10}{}{record}%
+
+\lineat{386}{478}{142}{10}{}{I can review or reuse previous}%
+
+\lineat{386}{496}{73}{10}{}{trip information.}%
+
+\lineat{120}{541}{69}{10}{}{Registered User}%
+
+\lineat{218}{541}{118}{10}{}{Manage my vehicle profiles}%
+
+\lineat{386}{541}{31}{10}{}{GasTa!}%
+
+\lineat{433}{541}{94}{10}{}{can provide vehicle-}%
+
+\lineat{386}{559}{142}{10}{}{specific transportation cost cal-}%
+
+\lineat{386}{577}{42}{10}{}{culations.}%
+
+\lineat{120}{605}{63}{10}{}{Vehicle Owner}%
+
+\lineat{218}{605}{156}{10}{}{Share a vehicle with other registered}%
+
+\lineat{218}{622}{22}{10}{}{users}%
+
+\lineat{386}{605}{142}{10}{}{Multiple users can collaborate in}%
+
+\lineat{386}{622}{142}{10}{}{managing vehicle-related fuel ac-}%
+
+\lineat{386}{640}{32}{10}{}{tivities.}%
+
+\lineat{120}{668}{69}{10}{}{Registered User}%
+
+\lineat{218}{668}{156}{10}{}{Set and monitor a monthly fuel bud-}%
+
+\lineat{218}{686}{13}{10}{}{get}%
+
+\lineat{386}{668}{142}{10}{}{I can manage my fuel-related ex-}%
+
+\lineat{386}{686}{31}{10}{}{penses.}%
+
+\lineat{120}{713}{69}{10}{}{Registered User}%
+
+\lineat{218}{713}{156}{10}{}{Submit and verify fuel price reports}%
+
+\lineat{386}{713}{31}{10}{}{GasTa!}%
+
+\lineat{429}{713}{99}{10}{}{can supplement DOE}%
+
+\lineat{386}{731}{142}{10}{}{information with more localized}%
+
+\lineat{386}{749}{112}{10}{}{station-level observations.}%
+
+\lineat{278}{775}{92}{10}{}{Table 2: User Stories}%
+
+}
+
+
+
+% PDF page 55
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{42}%
+
+\lineat{123}{116}{126}{10}{\bfseries}{Functional Requirements}%
+
+\lineat{249}{116}{3}{10}{}{:}%
+
+\lineat{120}{142}{394}{10}{}{1. The system shall provide a profile page containing applicable user account information.}%
+
+\lineat{120}{167}{326}{10}{}{2. The system shall allow users to update supported personal information.}%
+
+\lineat{120}{192}{330}{10}{}{3. Account-related actions shall be protected through authenticated access.}%
+
+\lineat{120}{218}{202}{10}{}{4. The system shall provide a logout function.}%
+
+
+
+\lineat{123}{575}{417}{10}{}{The Entity-Relationship Diagram illustrates the data structure used by GasTa! based on the}%
+
+\lineat{108}{593}{432}{10}{}{system’s implemented Supabase database. The database separates authentication data, official De-}%
+
+\lineat{108}{611}{432}{10}{}{partment of Energy (DOE) fuel price information, community-reported station prices, vehicle-related}%
+
+\lineat{108}{629}{419}{10}{}{information, trip records, refill responsibilities, and fuel budget information into related entities.}%
+
+\lineat{123}{647}{331}{10}{}{User authentication is managed through Supabase Authentication using the}%
+
+\lineat{457}{647}{52}{10}{}{auth.users}%
+
+\lineat{513}{647}{27}{10}{}{entity.}%
+
+\lineat{108}{664}{150}{10}{}{GasTa! maintains a corresponding}%
+
+\lineat{261}{665}{42}{10}{}{profiles}%
+
+\lineat{306}{664}{234}{10}{}{entity containing application-specific user information}%
+
+}
+
+
+
+% PDF page 56
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{43}%
+
+\lineat{108}{116}{432}{10}{}{such as the user’s full name and email address. Passwords are managed by Supabase Authentication}%
+
+\lineat{108}{134}{264}{10}{}{and are not stored directly in the GasTa! application tables.}%
+
+\lineat{123}{152}{156}{10}{}{Vehicle information is stored in the}%
+
+\lineat{282}{153}{42}{10}{}{vehicles}%
+
+\lineat{328}{152}{212}{10}{}{entity. Each vehicle belongs to a registered user}%
+
+\lineat{108}{170}{243}{10}{}{and may optionally reference a predefined record in the}%
+
+\lineat{355}{171}{77}{10}{}{vehicle catalog}%
+
+\lineat{432}{170}{108}{10}{}{. Vehicle records contain}%
+
+\lineat{108}{188}{432}{10}{}{information including the vehicle brand, model, year, fuel type, fuel efficiency, nickname, and cached}%
+
+\lineat{108}{206}{200}{10}{}{information about the most recent valid refill.}%
+
+\lineat{123}{224}{211}{10}{}{Vehicle collaboration is represented through the}%
+
+\lineat{337}{225}{72}{10}{}{vehicle shares}%
+
+\lineat{413}{224}{127}{10}{}{entity. This entity associates}%
+
+\lineat{108}{242}{432}{10}{}{a vehicle with another registered user and stores the assigned collaboration role. Supported roles}%
+
+\lineat{108}{260}{216}{10}{}{include Member, Driver, Operator, and Viewer.}%
+
+\lineat{333}{260}{207}{10}{}{Vehicle ownership remains represented by the}%
+
+\lineat{108}{279}{35}{10}{}{user id}%
+
+\lineat{146}{278}{260}{10}{}{of the vehicle and does not require a vehicle-sharing record.}%
+
+\lineat{123}{296}{211}{10}{}{Fuel refill information is maintained through the}%
+
+\lineat{337}{297}{77}{10}{}{vehicle refills}%
+
+\lineat{417}{296}{123}{10}{}{entity. Each refill belongs to}%
+
+\lineat{108}{314}{432}{10}{}{a vehicle and records the total amount, price per liter, quantity of fuel when available, fuel type,}%
+
+\lineat{108}{332}{432}{10}{}{users associated with recording and paying for the refill, and the date on which the refill occurred.}%
+
+\lineat{108}{350}{427}{10}{}{Refills are soft-voided when necessary rather than being permanently removed from the database.}%
+
+\lineat{123}{368}{235}{10}{}{Responsibility for refill expenses is stored through the}%
+
+\lineat{361}{368}{93}{10}{}{refill allocations}%
+
+\lineat{457}{368}{83}{10}{}{entity. A refill may}%
+
+\lineat{108}{385}{432}{10}{}{have multiple allocations assigned to different users. Each allocation records the monetary amount}%
+
+\lineat{108}{403}{432}{10}{}{assigned to a user and its current status, which may be pending, accepted, rejected, or cancelled.}%
+
+\lineat{108}{421}{432}{10}{}{Accepted allocations associated with non-voided refills are used when calculating the user’s confirmed}%
+
+\lineat{108}{439}{60}{10}{}{fuel spending.}%
+
+\lineat{123}{457}{169}{10}{}{Monthly fuel budgets are stored in the}%
+
+\lineat{295}{458}{61}{10}{}{fuel budgets}%
+
+\lineat{360}{457}{180}{10}{}{entity. Each record contains a user, year,}%
+
+\lineat{108}{475}{432}{10}{}{month, budget limit, and warning threshold. Accumulated spending is not stored directly in the}%
+
+\lineat{108}{493}{432}{10}{}{budget record. Instead, actual monthly fuel spending is calculated from accepted refill allocations}%
+
+\lineat{108}{511}{335}{10}{}{associated with valid, non-voided refills occurring within the selected month.}%
+
+\lineat{123}{529}{255}{10}{}{Official DOE fuel price information is organized through the}%
+
+\lineat{380}{530}{102}{10}{}{fuel price bulletins}%
+
+\lineat{484}{529}{16}{10}{}{and}%
+
+\lineat{502}{530}{56}{10}{}{fuel prices}%
+
+\lineat{108}{547}{432}{10}{}{entities. Each bulletin represents a DOE weekly fuel price period and contains source and loading}%
+
+\lineat{108}{565}{71}{10}{}{metadata. Each}%
+
+\lineat{182}{566}{56}{10}{}{fuel prices}%
+
+\lineat{242}{565}{298}{10}{}{record belongs to a bulletin, region, oil company, and fuel type and}%
+
+\lineat{108}{583}{432}{10}{}{may also contain an area name when the DOE source provides more specific geographic information.}%
+
+\lineat{123}{601}{17}{10}{}{The}%
+
+\lineat{143}{601}{56}{10}{}{fuel prices}%
+
+\lineat{203}{601}{337}{10}{}{entity does not contain a fuel station identifier or station name. Official DOE}%
+
+\lineat{108}{619}{432}{10}{}{fuel prices therefore represent regional or area-level company prices rather than the exact pump}%
+
+\lineat{108}{636}{163}{10}{}{price of a specific fuel station branch.}%
+
+\lineat{123}{654}{280}{10}{}{Individual fuel stations are represented separately through the}%
+
+\lineat{407}{655}{67}{10}{}{fuel stations}%
+
+\lineat{478}{654}{62}{10}{}{entity. A fuel}%
+
+}
+
+
+
+% PDF page 57
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{44}%
+
+\lineat{108}{116}{432}{10}{}{station is associated with an oil company and region and stores information including its name,}%
+
+\lineat{108}{134}{432}{10}{}{geographic coordinates, address, and optional external place identifier. These station records support}%
+
+\lineat{108}{152}{293}{10}{}{community fuel price reporting and Fuel Station Recommendation.}%
+
+\lineat{123}{170}{217}{10}{}{Community-submitted fuel prices are stored in the}%
+
+\lineat{343}{171}{112}{10}{}{community fuel reports}%
+
+\lineat{458}{170}{82}{10}{}{entity. Each report}%
+
+\lineat{108}{188}{432}{10}{}{is associated with a specific fuel station and fuel type and records the reported price, reporting user,}%
+
+\lineat{108}{206}{396}{10}{}{verification status, confirmation count, and applicable verification or rejection information.}%
+
+\lineat{123}{224}{205}{10}{}{Community verification is represented through}%
+
+\lineat{332}{225}{179}{10}{}{community fuel report confirmations}%
+
+\lineat{510}{224}{30}{10}{}{. Each}%
+
+\lineat{108}{242}{432}{10}{}{confirmation associates a community report with the user who confirmed it and the price that the}%
+
+\lineat{108}{260}{432}{10}{}{user observed. A user may confirm a particular report only once. When a pending report receives}%
+
+\lineat{108}{278}{432}{10}{}{three valid independent confirmations, the report is marked as verified. Verified community reports}%
+
+\lineat{108}{296}{398}{10}{}{may then provide trusted station-specific price information for applicable system functions.}%
+
+\lineat{123}{314}{186}{10}{}{Trip-related information is divided between}%
+
+\lineat{311}{315}{56}{10}{}{saved trips}%
+
+\lineat{369}{314}{16}{10}{}{and}%
+
+\lineat{388}{315}{61}{10}{}{trip records}%
+
+\lineat{449}{314}{91}{10}{}{. Saved Trips contain}%
+
+\lineat{108}{332}{432}{10}{}{reusable trip configurations, including origin and destination labels, vehicle information, distance,}%
+
+\lineat{108}{350}{221}{10}{}{and MCDA weights. Trip History is represented by}%
+
+\lineat{332}{350}{61}{10}{}{trip records}%
+
+\lineat{393}{350}{147}{10}{}{, which stores intentionally logged}%
+
+\lineat{108}{368}{432}{10}{}{trip evaluations, including distance, route labels, MCSA weights, mode evaluation results, and the}%
+
+\lineat{108}{385}{432}{10}{}{recommended transportation mode. The system does not use a single trips table for both purposes.}%
+
+\lineat{123}{403}{108}{10}{}{Reference entities such as}%
+
+\lineat{233}{404}{37}{10}{}{regions}%
+
+\lineat{270}{403}{3}{10}{}{,}%
+
+\lineat{275}{404}{51}{10}{}{fuel types}%
+
+\lineat{326}{403}{3}{10}{}{,}%
+
+\lineat{331}{404}{67}{10}{}{oil companies}%
+
+\lineat{398}{403}{3}{10}{}{,}%
+
+\lineat{403}{404}{77}{10}{}{vehicle catalog}%
+
+\lineat{480}{403}{21}{10}{}{, and}%
+
+\lineat{503}{404}{77}{10}{}{transport modes}%
+
+\lineat{108}{421}{432}{10}{}{provide standardized information shared by multiple system entities. This relational structure al-}%
+
+\lineat{108}{439}{432}{10}{}{lows GasTa! to maintain a clear distinction between official DOE fuel price information and station-}%
+
+\lineat{108}{457}{432}{10}{}{specific community information while supporting transportation cost calculation, vehicle collabora-}%
+
+\lineat{108}{475}{305}{10}{}{tion, refill responsibility, budgeting, and fuel station recommendation.}%
+
+}
+
+
+
+% PDF page 58
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{45}%
+
+\lineat{123}{116}{81}{10}{\bfseries}{Data Dictionary}%
+
+\lineat{114}{151}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{151}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{151}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{151}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{178}{31}{10}{}{UserID}%
+
+\lineat{198}{178}{26}{10}{}{UUID}%
+
+\lineat{281}{178}{99}{10}{}{Primary Key, Not Null}%
+
+\lineat{392}{178}{31}{10}{}{Unique}%
+
+\lineat{432}{178}{38}{10}{}{identifier}%
+
+\lineat{480}{178}{36}{10}{}{assigned}%
+
+\lineat{525}{178}{9}{10}{}{to}%
+
+\lineat{392}{196}{88}{10}{}{each registered user.}%
+
+\lineat{114}{223}{23}{10}{}{name}%
+
+\lineat{198}{223}{73}{10}{}{VARCHAR(100)}%
+
+\lineat{281}{223}{38}{10}{}{Not Null}%
+
+\lineat{392}{223}{96}{10}{}{Full name of the user.}%
+
+\lineat{114}{250}{23}{10}{}{email}%
+
+\lineat{198}{250}{73}{10}{}{VARCHAR(100)}%
+
+\lineat{281}{250}{75}{10}{}{Unique, Not Null}%
+
+\lineat{392}{250}{142}{10}{}{User’s email address used for au-}%
+
+\lineat{392}{268}{55}{10}{}{thentication.}%
+
+\lineat{114}{296}{40}{10}{}{password}%
+
+\lineat{198}{296}{73}{10}{}{VARCHAR(255)}%
+
+\lineat{281}{296}{38}{10}{}{Not Null}%
+
+\lineat{392}{296}{142}{10}{}{Encrypted password of the user}%
+
+\lineat{392}{314}{36}{10}{}{account.}%
+
+\lineat{293}{340}{61}{10}{}{Table 3: users}%
+
+\lineat{114}{384}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{384}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{384}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{384}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{411}{42}{10}{}{VehicleID}%
+
+\lineat{198}{411}{26}{10}{}{UUID}%
+
+\lineat{281}{411}{99}{10}{}{Primary Key, Not Null}%
+
+\lineat{392}{411}{142}{10}{}{Unique identifier for each vehicle.}%
+
+\lineat{114}{439}{29}{10}{}{userID}%
+
+\lineat{198}{439}{26}{10}{}{UUID}%
+
+\lineat{281}{439}{32}{10}{}{Foreign}%
+
+\lineat{333}{439}{17}{10}{}{Key}%
+
+\lineat{370}{438}{10}{10}{}{→}%
+
+\lineat{281}{457}{63}{10}{}{users(UserID),}%
+
+\lineat{364}{457}{16}{10}{}{Not}%
+
+\lineat{281}{474}{19}{10}{}{Null}%
+
+\lineat{392}{439}{142}{10}{}{Identifies the owner of the vehi-}%
+
+\lineat{392}{457}{14}{10}{}{cle.}%
+
+\lineat{114}{502}{56}{10}{}{vehicle name}%
+
+\lineat{198}{502}{73}{10}{}{VARCHAR(100)}%
+
+\lineat{281}{502}{38}{10}{}{Not Null}%
+
+\lineat{392}{502}{142}{10}{}{User-defined name of the vehicle.}%
+
+\lineat{114}{529}{25}{10}{}{brand}%
+
+\lineat{198}{529}{68}{10}{}{VARCHAR(50)}%
+
+\lineat{281}{529}{38}{10}{}{Not Null}%
+
+\lineat{392}{529}{123}{10}{}{Manufacturer of the vehicle.}%
+
+\lineat{114}{556}{26}{10}{}{model}%
+
+\lineat{198}{556}{68}{10}{}{VARCHAR(50)}%
+
+\lineat{281}{556}{38}{10}{}{Not Null}%
+
+\lineat{392}{556}{91}{10}{}{Model of the vehicle.}%
+
+\lineat{114}{584}{38}{10}{}{fuel type}%
+
+\lineat{198}{584}{68}{10}{}{VARCHAR(20)}%
+
+\lineat{281}{584}{38}{10}{}{Not Null}%
+
+\lineat{392}{584}{142}{10}{}{Type of fuel used by the vehicle.}%
+
+\lineat{114}{611}{59}{10}{}{fuel efficiency}%
+
+\lineat{198}{611}{68}{10}{}{DECIMAL(5,2)}%
+
+\lineat{281}{611}{38}{10}{}{Not Null}%
+
+\lineat{392}{611}{142}{10}{}{Vehicle fuel efficiency measured}%
+
+\lineat{392}{629}{133}{10}{}{in kilometers per liter (km/L).}%
+
+\lineat{288}{655}{73}{10}{}{Table 4: vehicles}%
+
+}
+
+
+
+% PDF page 59
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{46}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{30}{10}{}{TripID}%
+
+\lineat{198}{153}{26}{10}{}{UUID}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Not Null}%
+
+\lineat{392}{153}{31}{10}{}{Unique}%
+
+\lineat{437}{153}{38}{10}{}{identifier}%
+
+\lineat{489}{153}{12}{10}{}{for}%
+
+\lineat{515}{153}{19}{10}{}{each}%
+
+\lineat{392}{171}{59}{10}{}{recorded trip.}%
+
+\lineat{114}{198}{29}{10}{}{userID}%
+
+\lineat{198}{198}{26}{10}{}{UUID}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{63}{10}{}{users(UserID),}%
+
+\lineat{364}{216}{16}{10}{}{Not}%
+
+\lineat{281}{234}{19}{10}{}{Null}%
+
+\lineat{392}{198}{120}{10}{}{User who initiated the trip.}%
+
+\lineat{114}{261}{41}{10}{}{vehicleID}%
+
+\lineat{198}{261}{26}{10}{}{UUID}%
+
+\lineat{281}{261}{32}{10}{}{Foreign}%
+
+\lineat{322}{261}{17}{10}{}{Key}%
+
+\lineat{348}{261}{10}{10}{}{→}%
+
+\lineat{367}{261}{13}{10}{}{ve-}%
+
+\lineat{281}{279}{99}{10}{}{hicles(VehicleID), Not}%
+
+\lineat{281}{297}{19}{10}{}{Null}%
+
+\lineat{392}{261}{108}{10}{}{Vehicle used for the trip.}%
+
+\lineat{114}{325}{25}{10}{}{origin}%
+
+\lineat{198}{325}{29}{10}{}{TEXT}%
+
+\lineat{281}{325}{38}{10}{}{Not Null}%
+
+\lineat{392}{325}{142}{10}{}{Starting location entered by the}%
+
+\lineat{392}{343}{21}{10}{}{user.}%
+
+\lineat{114}{370}{48}{10}{}{destination}%
+
+\lineat{198}{370}{29}{10}{}{TEXT}%
+
+\lineat{281}{370}{38}{10}{}{Not Null}%
+
+\lineat{392}{370}{140}{10}{}{Destination entered by the user.}%
+
+\lineat{114}{397}{35}{10}{}{distance}%
+
+\lineat{198}{397}{68}{10}{}{DECIMAL(8,2)}%
+
+\lineat{281}{397}{38}{10}{}{Not Null}%
+
+\lineat{392}{397}{142}{10}{}{Total travel distance in kilome-}%
+
+\lineat{392}{415}{19}{10}{}{ters.}%
+
+\lineat{114}{442}{48}{10}{}{travel time}%
+
+\lineat{198}{442}{47}{10}{}{INTEGER}%
+
+\lineat{281}{442}{38}{10}{}{Not Null}%
+
+\lineat{392}{442}{142}{10}{}{Estimated travel time in minutes}%
+
+\lineat{392}{460}{105}{10}{}{from Google Maps API.}%
+
+\lineat{114}{488}{63}{10}{}{estimated cost}%
+
+\lineat{198}{488}{73}{10}{}{DECIMAL(10,2)}%
+
+\lineat{281}{488}{38}{10}{}{Not Null}%
+
+\lineat{392}{488}{142}{10}{}{Estimated transportation cost}%
+
+\lineat{392}{505}{111}{10}{}{calculated by the system.}%
+
+\lineat{114}{533}{74}{10}{}{depreciation cost}%
+
+\lineat{198}{533}{73}{10}{}{DECIMAL(10,2)}%
+
+\lineat{281}{533}{38}{10}{}{Not Null}%
+
+\lineat{392}{533}{142}{10}{}{Estimated vehicle depreciation}%
+
+\lineat{392}{551}{72}{10}{}{cost for the trip.}%
+
+\lineat{114}{578}{151}{10}{}{recommended modeVARCHAR(30)}%
+
+\lineat{281}{578}{38}{10}{}{Not Null}%
+
+\lineat{392}{578}{65}{10}{}{Transportation}%
+
+\lineat{470}{578}{24}{10}{}{mode}%
+
+\lineat{505}{578}{29}{10}{}{recom-}%
+
+\lineat{392}{596}{138}{10}{}{mended by the SAW algorithm.}%
+
+\lineat{114}{623}{38}{10}{}{trip date}%
+
+\lineat{198}{623}{62}{10}{}{TIMESTAMP}%
+
+\lineat{281}{623}{32}{10}{}{Default}%
+
+\lineat{355}{623}{25}{10}{}{CUR-}%
+
+\lineat{281}{641}{94}{10}{}{RENT TIMESTAMP}%
+
+\lineat{392}{623}{142}{10}{}{Date and time the trip was}%
+
+\lineat{392}{641}{40}{10}{}{recorded.}%
+
+\lineat{294}{668}{60}{10}{}{Table 5: trips}%
+
+}
+
+
+
+% PDF page 60
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{47}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{43}{10}{}{BudgetID}%
+
+\lineat{198}{153}{26}{10}{}{UUID}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Not Null}%
+
+\lineat{392}{153}{142}{10}{}{Unique identifier for each budget}%
+
+\lineat{392}{171}{22}{10}{}{plan.}%
+
+\lineat{114}{198}{29}{10}{}{userID}%
+
+\lineat{198}{198}{26}{10}{}{UUID}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{63}{10}{}{users(UserID),}%
+
+\lineat{364}{216}{16}{10}{}{Not}%
+
+\lineat{281}{234}{19}{10}{}{Null}%
+
+\lineat{392}{198}{142}{10}{}{User associated with the budget}%
+
+\lineat{392}{216}{22}{10}{}{plan.}%
+
+\lineat{114}{261}{60}{10}{}{monthly limit}%
+
+\lineat{198}{261}{73}{10}{}{DECIMAL(10,2)}%
+
+\lineat{281}{261}{38}{10}{}{Not Null}%
+
+\lineat{392}{261}{142}{10}{}{User-defined monthly fuel bud-}%
+
+\lineat{392}{279}{16}{10}{}{get.}%
+
+\lineat{114}{307}{97}{10}{}{accumulated spending}%
+
+\lineat{198}{307}{73}{10}{}{DECIMAL(10,2)}%
+
+\lineat{281}{307}{53}{10}{}{Default 0.00}%
+
+\lineat{392}{307}{142}{10}{}{Total fuel spending accumulated}%
+
+\lineat{392}{325}{98}{10}{}{for the current month.}%
+
+\lineat{114}{352}{38}{10}{}{fuel type}%
+
+\lineat{198}{352}{68}{10}{}{VARCHAR(20)}%
+
+\lineat{281}{352}{38}{10}{}{Not Null}%
+
+\lineat{392}{352}{142}{10}{}{Fuel type associated with the}%
+
+\lineat{392}{370}{55}{10}{}{budget plan.}%
+
+\lineat{276}{396}{96}{10}{}{Table 6: budget plans}%
+
+}
+
+
+
+% PDF page 61
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{48}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{30}{10}{}{FuelID}%
+
+\lineat{198}{153}{26}{10}{}{UUID}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Not Null}%
+
+\lineat{392}{153}{142}{10}{}{Unique identifier for each fuel}%
+
+\lineat{392}{171}{54}{10}{}{price record.}%
+
+\lineat{114}{198}{57}{10}{}{station name}%
+
+\lineat{198}{198}{73}{10}{}{VARCHAR(100)}%
+
+\lineat{281}{198}{38}{10}{}{Not Null}%
+
+\lineat{392}{198}{109}{10}{}{Name of the fuel station.}%
+
+\lineat{114}{226}{53}{10}{}{oil company}%
+
+\lineat{198}{226}{68}{10}{}{VARCHAR(50)}%
+
+\lineat{281}{226}{38}{10}{}{Not Null}%
+
+\lineat{392}{226}{139}{10}{}{Oil company providing the fuel.}%
+
+\lineat{114}{253}{27}{10}{}{region}%
+
+\lineat{198}{253}{68}{10}{}{VARCHAR(50)}%
+
+\lineat{281}{253}{38}{10}{}{Not Null}%
+
+\lineat{392}{253}{142}{10}{}{Geographic region where the fuel}%
+
+\lineat{392}{271}{57}{10}{}{price applies.}%
+
+\lineat{114}{298}{38}{10}{}{fuel type}%
+
+\lineat{198}{298}{68}{10}{}{VARCHAR(20)}%
+
+\lineat{281}{298}{38}{10}{}{Not Null}%
+
+\lineat{392}{298}{142}{10}{}{Type of fuel (e.g., Regular, Pre-}%
+
+\lineat{392}{316}{64}{10}{}{mium, Diesel).}%
+
+\lineat{114}{343}{21}{10}{}{price}%
+
+\lineat{198}{343}{68}{10}{}{DECIMAL(6,2)}%
+
+\lineat{281}{343}{38}{10}{}{Not Null}%
+
+\lineat{392}{343}{84}{10}{}{Fuel price per liter.}%
+
+\lineat{114}{371}{58}{10}{}{effective date}%
+
+\lineat{198}{371}{28}{10}{}{DATE}%
+
+\lineat{281}{371}{38}{10}{}{Not Null}%
+
+\lineat{392}{371}{142}{10}{}{Effective date of the DOE weekly}%
+
+\lineat{392}{389}{79}{10}{}{fuel price bulletin.}%
+
+\lineat{282}{415}{84}{10}{}{Table 7: fuel prices}%
+
+}
+
+
+
+% PDF page 62
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{49}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Foreign}%
+
+\lineat{281}{171}{17}{10}{}{Key}%
+
+\lineat{303}{170}{10}{10}{}{→}%
+
+\lineat{317}{171}{63}{10}{}{auth.users(id),}%
+
+\lineat{281}{189}{38}{10}{}{Not Null}%
+
+\lineat{392}{153}{142}{10}{}{Unique profile identifier corre-}%
+
+\lineat{392}{171}{142}{10}{}{sponding to the authenticated}%
+
+\lineat{392}{189}{64}{10}{}{Supabase user.}%
+
+\lineat{114}{216}{41}{10}{}{full name}%
+
+\lineat{198}{216}{17}{10}{}{text}%
+
+\lineat{281}{216}{36}{10}{}{Nullable}%
+
+\lineat{392}{216}{96}{10}{}{Full name of the user.}%
+
+\lineat{114}{243}{23}{10}{}{email}%
+
+\lineat{198}{243}{17}{10}{}{text}%
+
+\lineat{281}{243}{39}{10}{}{Nullable,}%
+
+\lineat{359}{243}{21}{10}{}{case-}%
+
+\lineat{281}{261}{45}{10}{}{insensitive}%
+
+\lineat{351}{261}{29}{10}{}{partial}%
+
+\lineat{281}{279}{56}{10}{}{unique index}%
+
+\lineat{392}{243}{142}{10}{}{Email address associated with}%
+
+\lineat{392}{261}{75}{10}{}{the user’s profile.}%
+
+\lineat{114}{307}{44}{10}{}{created at}%
+
+\lineat{198}{307}{54}{10}{}{timestamptz}%
+
+\lineat{281}{307}{16}{10}{}{Not}%
+
+\lineat{311}{307}{21}{10}{}{Null,}%
+
+\lineat{348}{307}{32}{10}{}{Default}%
+
+\lineat{281}{325}{25}{10}{}{now()}%
+
+\lineat{392}{307}{142}{10}{}{Date and time the profile was}%
+
+\lineat{392}{325}{34}{10}{}{created.}%
+
+\lineat{114}{352}{48}{10}{}{updated at}%
+
+\lineat{198}{352}{54}{10}{}{timestamptz}%
+
+\lineat{281}{352}{16}{10}{}{Not}%
+
+\lineat{311}{352}{21}{10}{}{Null,}%
+
+\lineat{348}{352}{32}{10}{}{Default}%
+
+\lineat{281}{370}{25}{10}{}{now()}%
+
+\lineat{392}{352}{142}{10}{}{Date and time the profile was}%
+
+\lineat{392}{370}{57}{10}{}{last updated.}%
+
+\lineat{289}{396}{71}{10}{}{Table 8: profiles}%
+
+\lineat{114}{442}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{442}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{442}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{442}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{470}{8}{10}{}{id}%
+
+\lineat{198}{470}{19}{10}{}{uuid}%
+
+\lineat{281}{470}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{487}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{470}{138}{10}{}{Unique identifier for the region.}%
+
+\lineat{114}{515}{20}{10}{}{code}%
+
+\lineat{198}{515}{17}{10}{}{text}%
+
+\lineat{281}{515}{75}{10}{}{Not Null, Unique}%
+
+\lineat{392}{515}{142}{10}{}{Short code used to identify the}%
+
+\lineat{392}{533}{29}{10}{}{region.}%
+
+\lineat{114}{560}{23}{10}{}{name}%
+
+\lineat{198}{560}{17}{10}{}{text}%
+
+\lineat{281}{560}{38}{10}{}{Not Null}%
+
+\lineat{392}{560}{86}{10}{}{Name of the region.}%
+
+\lineat{114}{587}{44}{10}{}{created at}%
+
+\lineat{198}{587}{54}{10}{}{timestamptz}%
+
+\lineat{281}{587}{16}{10}{}{Not}%
+
+\lineat{311}{587}{21}{10}{}{Null,}%
+
+\lineat{348}{587}{32}{10}{}{Default}%
+
+\lineat{281}{605}{25}{10}{}{now()}%
+
+\lineat{392}{587}{142}{10}{}{Date and time the record was}%
+
+\lineat{392}{605}{34}{10}{}{created.}%
+
+\lineat{289}{632}{70}{10}{}{Table 9: regions}%
+
+}
+
+
+
+% PDF page 63
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{50}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{142}{10}{}{Unique identifier for the fuel}%
+
+\lineat{392}{171}{22}{10}{}{type.}%
+
+\lineat{114}{198}{20}{10}{}{code}%
+
+\lineat{198}{198}{17}{10}{}{text}%
+
+\lineat{281}{198}{75}{10}{}{Not Null, Unique}%
+
+\lineat{392}{198}{142}{10}{}{Fuel type code used by the sys-}%
+
+\lineat{392}{216}{19}{10}{}{tem.}%
+
+\lineat{114}{243}{23}{10}{}{name}%
+
+\lineat{198}{243}{17}{10}{}{text}%
+
+\lineat{281}{243}{38}{10}{}{Not Null}%
+
+\lineat{392}{243}{119}{10}{}{Descriptive fuel type name.}%
+
+\lineat{114}{271}{43}{10}{}{sort order}%
+
+\lineat{198}{271}{35}{10}{}{smallint}%
+
+\lineat{281}{271}{85}{10}{}{Not Null, Default 0}%
+
+\lineat{392}{271}{142}{10}{}{Display ordering value for the}%
+
+\lineat{392}{289}{41}{10}{}{fuel type.}%
+
+\lineat{114}{316}{44}{10}{}{created at}%
+
+\lineat{198}{316}{54}{10}{}{timestamptz}%
+
+\lineat{281}{316}{16}{10}{}{Not}%
+
+\lineat{311}{316}{21}{10}{}{Null,}%
+
+\lineat{348}{316}{32}{10}{}{Default}%
+
+\lineat{281}{334}{25}{10}{}{now()}%
+
+\lineat{392}{316}{142}{10}{}{Date and time the record was}%
+
+\lineat{392}{334}{34}{10}{}{created.}%
+
+\lineat{281}{360}{87}{10}{}{Table 10: fuel types}%
+
+\lineat{114}{406}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{406}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{406}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{406}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{434}{8}{10}{}{id}%
+
+\lineat{198}{434}{19}{10}{}{uuid}%
+
+\lineat{281}{434}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{452}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{434}{142}{10}{}{Unique identifier for the oil com-}%
+
+\lineat{392}{452}{23}{10}{}{pany.}%
+
+\lineat{114}{479}{23}{10}{}{name}%
+
+\lineat{198}{479}{17}{10}{}{text}%
+
+\lineat{281}{479}{75}{10}{}{Not Null, Unique}%
+
+\lineat{392}{479}{112}{10}{}{Name of the oil company.}%
+
+\lineat{114}{506}{17}{10}{}{slug}%
+
+\lineat{198}{506}{17}{10}{}{text}%
+
+\lineat{281}{506}{75}{10}{}{Not Null, Unique}%
+
+\lineat{392}{506}{142}{10}{}{Normalized identifier used by the}%
+
+\lineat{392}{524}{32}{10}{}{system.}%
+
+\lineat{114}{551}{44}{10}{}{created at}%
+
+\lineat{198}{551}{54}{10}{}{timestamptz}%
+
+\lineat{281}{551}{16}{10}{}{Not}%
+
+\lineat{311}{551}{21}{10}{}{Null,}%
+
+\lineat{348}{551}{32}{10}{}{Default}%
+
+\lineat{281}{569}{25}{10}{}{now()}%
+
+\lineat{392}{551}{142}{10}{}{Date and time the record was}%
+
+\lineat{392}{569}{34}{10}{}{created.}%
+
+\lineat{272}{596}{104}{10}{}{Table 11: oil companies}%
+
+}
+
+
+
+% PDF page 64
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{51}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{142}{10}{}{Unique identifier for a catalog ve-}%
+
+\lineat{392}{171}{53}{10}{}{hicle record.}%
+
+\lineat{114}{198}{25}{10}{}{brand}%
+
+\lineat{198}{198}{17}{10}{}{text}%
+
+\lineat{281}{198}{38}{10}{}{Not Null}%
+
+\lineat{392}{198}{136}{10}{}{Vehicle manufacturer or brand.}%
+
+\lineat{114}{226}{26}{10}{}{model}%
+
+\lineat{198}{226}{17}{10}{}{text}%
+
+\lineat{281}{226}{38}{10}{}{Not Null}%
+
+\lineat{392}{226}{63}{10}{}{Vehicle model.}%
+
+\lineat{114}{253}{18}{10}{}{year}%
+
+\lineat{198}{253}{35}{10}{}{smallint}%
+
+\lineat{281}{253}{99}{10}{}{Not Null, Check 1980–}%
+
+\lineat{281}{271}{20}{10}{}{2100}%
+
+\lineat{392}{253}{113}{10}{}{Model year of the vehicle.}%
+
+\lineat{114}{298}{50}{10}{}{fuel type id}%
+
+\lineat{198}{298}{19}{10}{}{uuid}%
+
+\lineat{281}{298}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{298}{10}{10}{}{→}%
+
+\lineat{361}{298}{16}{10}{}{fuel}%
+
+\lineat{281}{316}{83}{10}{}{types(id), Not Null}%
+
+\lineat{392}{298}{142}{10}{}{Fuel type used by the vehicle}%
+
+\lineat{392}{316}{29}{10}{}{model.}%
+
+\lineat{114}{343}{59}{10}{}{fuel efficiency}%
+
+\lineat{114}{361}{53}{10}{}{km per liter}%
+
+\lineat{198}{343}{55}{10}{}{numeric(6,2)}%
+
+\lineat{281}{343}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{343}{8}{10}{\itshape}{>}%
+
+\lineat{366}{343}{5}{10}{}{0}%
+
+\lineat{392}{343}{142}{10}{}{Standard fuel efficiency in kilo-}%
+
+\lineat{392}{361}{70}{10}{}{meters per liter.}%
+
+\lineat{114}{389}{44}{10}{}{created at}%
+
+\lineat{198}{389}{54}{10}{}{timestamptz}%
+
+\lineat{281}{389}{16}{10}{}{Not}%
+
+\lineat{311}{389}{21}{10}{}{Null,}%
+
+\lineat{348}{389}{32}{10}{}{Default}%
+
+\lineat{281}{406}{25}{10}{}{now()}%
+
+\lineat{392}{389}{142}{10}{}{Date and time the catalog record}%
+
+\lineat{392}{406}{53}{10}{}{was created.}%
+
+\lineat{270}{433}{108}{10}{}{Table 12: vehicle catalog}%
+
+}
+
+
+
+% PDF page 65
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{52}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{142}{10}{}{Unique identifier for the user’s}%
+
+\lineat{392}{171}{32}{10}{}{vehicle.}%
+
+\lineat{114}{198}{30}{10}{}{user id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{216}{16}{10}{}{Not}%
+
+\lineat{281}{234}{19}{10}{}{Null}%
+
+\lineat{392}{198}{93}{10}{}{Owner of the vehicle.}%
+
+\lineat{114}{261}{43}{10}{}{catalog id}%
+
+\lineat{198}{261}{19}{10}{}{uuid}%
+
+\lineat{281}{261}{32}{10}{}{Foreign}%
+
+\lineat{322}{261}{17}{10}{}{Key}%
+
+\lineat{348}{261}{10}{10}{}{→}%
+
+\lineat{367}{261}{13}{10}{}{ve-}%
+
+\lineat{281}{279}{99}{10}{}{hicle catalog(id), Nul-}%
+
+\lineat{281}{297}{20}{10}{}{lable}%
+
+\lineat{392}{261}{142}{10}{}{Optional reference to the prede-}%
+
+\lineat{392}{279}{91}{10}{}{fined vehicle catalog.}%
+
+\lineat{114}{325}{25}{10}{}{brand}%
+
+\lineat{198}{325}{17}{10}{}{text}%
+
+\lineat{281}{325}{38}{10}{}{Not Null}%
+
+\lineat{392}{325}{63}{10}{}{Vehicle brand.}%
+
+\lineat{114}{352}{26}{10}{}{model}%
+
+\lineat{198}{352}{17}{10}{}{text}%
+
+\lineat{281}{352}{38}{10}{}{Not Null}%
+
+\lineat{392}{352}{63}{10}{}{Vehicle model.}%
+
+\lineat{114}{379}{18}{10}{}{year}%
+
+\lineat{198}{379}{35}{10}{}{smallint}%
+
+\lineat{281}{379}{99}{10}{}{Not Null, Check 1980–}%
+
+\lineat{281}{397}{20}{10}{}{2100}%
+
+\lineat{392}{379}{85}{10}{}{Vehicle model year.}%
+
+\lineat{114}{424}{50}{10}{}{fuel type id}%
+
+\lineat{198}{424}{19}{10}{}{uuid}%
+
+\lineat{281}{424}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{424}{10}{10}{}{→}%
+
+\lineat{361}{424}{16}{10}{}{fuel}%
+
+\lineat{281}{442}{83}{10}{}{types(id), Not Null}%
+
+\lineat{392}{424}{130}{10}{}{Fuel type used by the vehicle.}%
+
+\lineat{114}{470}{59}{10}{}{fuel efficiency}%
+
+\lineat{114}{488}{53}{10}{}{km per liter}%
+
+\lineat{198}{470}{55}{10}{}{numeric(6,2)}%
+
+\lineat{281}{470}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{470}{8}{10}{\itshape}{>}%
+
+\lineat{366}{470}{5}{10}{}{0}%
+
+\lineat{392}{470}{142}{10}{}{Fuel efficiency used for applica-}%
+
+\lineat{392}{488}{89}{10}{}{ble trip calculations.}%
+
+\lineat{114}{515}{41}{10}{}{nickname}%
+
+\lineat{198}{515}{17}{10}{}{text}%
+
+\lineat{281}{515}{36}{10}{}{Nullable}%
+
+\lineat{392}{515}{38}{10}{}{Optional}%
+
+\lineat{442}{515}{52}{10}{}{user-defined}%
+
+\lineat{505}{515}{29}{10}{}{vehicle}%
+
+\lineat{392}{533}{44}{10}{}{nickname.}%
+
+\lineat{114}{560}{63}{10}{}{last refill price}%
+
+\lineat{198}{560}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{560}{73}{10}{}{Nullable, Check}%
+
+\lineat{361}{560}{8}{10}{\itshape}{>}%
+
+\lineat{375}{560}{5}{10}{}{0}%
+
+\lineat{281}{578}{57}{10}{}{when present}%
+
+\lineat{392}{560}{142}{10}{}{Cached price from the most re-}%
+
+\lineat{392}{578}{68}{10}{}{cent valid refill.}%
+
+\lineat{114}{605}{51}{10}{}{last refill at}%
+
+\lineat{198}{605}{54}{10}{}{timestamptz}%
+
+\lineat{281}{605}{36}{10}{}{Nullable}%
+
+\lineat{392}{605}{142}{10}{}{Date and time of the most recent}%
+
+\lineat{392}{623}{46}{10}{}{valid refill.}%
+
+\lineat{114}{651}{44}{10}{}{created at}%
+
+\lineat{198}{651}{54}{10}{}{timestamptz}%
+
+\lineat{281}{651}{16}{10}{}{Not}%
+
+\lineat{311}{651}{21}{10}{}{Null,}%
+
+\lineat{348}{651}{32}{10}{}{Default}%
+
+\lineat{281}{668}{25}{10}{}{now()}%
+
+\lineat{392}{651}{128}{10}{}{Date the vehicle was created.}%
+
+\lineat{114}{696}{48}{10}{}{updated at}%
+
+\lineat{198}{696}{54}{10}{}{timestamptz}%
+
+\lineat{281}{696}{16}{10}{}{Not}%
+
+\lineat{311}{696}{21}{10}{}{Null,}%
+
+\lineat{348}{696}{32}{10}{}{Default}%
+
+\lineat{281}{714}{25}{10}{}{now()}%
+
+\lineat{392}{696}{142}{10}{}{Date the vehicle was last up-}%
+
+\lineat{392}{714}{27}{10}{}{dated.}%
+
+\lineat{285}{740}{78}{10}{}{Table 13: vehicles}%
+
+}
+
+
+
+% PDF page 66
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{53}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{36}{10}{}{ShareID}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{132}{10}{}{Unique vehicle-sharing record.}%
+
+\lineat{114}{198}{41}{10}{}{vehicleID}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{56}{10}{}{Foreign Key}%
+
+\lineat{343}{198}{10}{10}{}{→}%
+
+\lineat{359}{198}{21}{10}{}{vehi-}%
+
+\lineat{281}{216}{76}{10}{}{cles(id), Not Null}%
+
+\lineat{392}{198}{92}{10}{}{Vehicle being shared.}%
+
+\lineat{114}{243}{42}{10}{}{shared by}%
+
+\lineat{198}{243}{19}{10}{}{uuid}%
+
+\lineat{281}{243}{32}{10}{}{Foreign}%
+
+\lineat{333}{243}{17}{10}{}{Key}%
+
+\lineat{370}{243}{10}{10}{}{→}%
+
+\lineat{281}{261}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{261}{16}{10}{}{Not}%
+
+\lineat{281}{279}{19}{10}{}{Null}%
+
+\lineat{392}{243}{125}{10}{}{User who shared the vehicle.}%
+
+\lineat{114}{307}{51}{10}{}{shared with}%
+
+\lineat{198}{307}{19}{10}{}{uuid}%
+
+\lineat{281}{307}{32}{10}{}{Foreign}%
+
+\lineat{333}{307}{17}{10}{}{Key}%
+
+\lineat{370}{306}{10}{10}{}{→}%
+
+\lineat{281}{325}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{325}{16}{10}{}{Not}%
+
+\lineat{281}{343}{19}{10}{}{Null}%
+
+\lineat{392}{307}{142}{10}{}{User receiving shared vehicle ac-}%
+
+\lineat{392}{325}{19}{10}{}{cess.}%
+
+\lineat{114}{370}{16}{10}{}{role}%
+
+\lineat{198}{370}{50}{10}{}{varchar(20)}%
+
+\lineat{281}{370}{38}{10}{}{Not Null}%
+
+\lineat{392}{370}{142}{10}{}{Assigned role: Member, Driver,}%
+
+\lineat{392}{388}{91}{10}{}{Operator, or Viewer.}%
+
+\lineat{114}{415}{44}{10}{}{created at}%
+
+\lineat{198}{415}{46}{10}{}{timestamp}%
+
+\lineat{281}{415}{99}{10}{}{Not Null, Default cur-}%
+
+\lineat{281}{433}{67}{10}{}{rent timestamp}%
+
+\lineat{392}{415}{142}{10}{}{Date the sharing record was cre-}%
+
+\lineat{392}{433}{22}{10}{}{ated.}%
+
+\lineat{114}{460}{33}{10}{}{revoked}%
+
+\lineat{198}{460}{34}{10}{}{boolean}%
+
+\lineat{281}{460}{99}{10}{}{Not Null, Default false}%
+
+\lineat{392}{460}{142}{10}{}{Indicates whether the sharing re-}%
+
+\lineat{392}{478}{123}{10}{}{lationship has been revoked.}%
+
+\lineat{272}{505}{104}{10}{}{Table 14: vehicle shares}%
+
+}
+
+
+
+% PDF page 67
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{54}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{87}{10}{}{Unique refill record.}%
+
+\lineat{114}{198}{41}{10}{}{vehicle id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{56}{10}{}{Foreign Key}%
+
+\lineat{343}{198}{10}{10}{}{→}%
+
+\lineat{359}{198}{21}{10}{}{vehi-}%
+
+\lineat{281}{216}{76}{10}{}{cles(id), Not Null}%
+
+\lineat{392}{198}{142}{10}{}{Vehicle associated with the refill.}%
+
+\lineat{114}{243}{57}{10}{}{total amount}%
+
+\lineat{198}{243}{60}{10}{}{numeric(12,2)}%
+
+\lineat{281}{243}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{243}{8}{10}{\itshape}{>}%
+
+\lineat{366}{243}{5}{10}{}{0}%
+
+\lineat{392}{243}{142}{10}{}{Total monetary cost of the refill.}%
+
+\lineat{114}{271}{60}{10}{}{price per liter}%
+
+\lineat{198}{271}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{271}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{271}{8}{10}{\itshape}{>}%
+
+\lineat{366}{271}{5}{10}{}{0}%
+
+\lineat{392}{271}{137}{10}{}{Price per liter paid for the fuel.}%
+
+\lineat{114}{298}{22}{10}{}{liters}%
+
+\lineat{198}{298}{60}{10}{}{numeric(10,2)}%
+
+\lineat{281}{298}{73}{10}{}{Nullable, Check}%
+
+\lineat{361}{298}{8}{10}{\itshape}{>}%
+
+\lineat{375}{298}{5}{10}{}{0}%
+
+\lineat{281}{316}{57}{10}{}{when present}%
+
+\lineat{392}{298}{119}{10}{}{Quantity of fuel purchased.}%
+
+\lineat{114}{343}{50}{10}{}{fuel type id}%
+
+\lineat{198}{343}{19}{10}{}{uuid}%
+
+\lineat{281}{343}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{343}{10}{10}{}{→}%
+
+\lineat{361}{343}{16}{10}{}{fuel}%
+
+\lineat{281}{361}{81}{10}{}{types(id), Nullable}%
+
+\lineat{392}{343}{118}{10}{}{Fuel type used in the refill.}%
+
+\lineat{114}{389}{42}{10}{}{logged by}%
+
+\lineat{198}{389}{19}{10}{}{uuid}%
+
+\lineat{281}{389}{32}{10}{}{Foreign}%
+
+\lineat{333}{389}{17}{10}{}{Key}%
+
+\lineat{370}{388}{10}{10}{}{→}%
+
+\lineat{281}{406}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{406}{16}{10}{}{Not}%
+
+\lineat{281}{424}{19}{10}{}{Null}%
+
+\lineat{392}{389}{124}{10}{}{User who recorded the refill.}%
+
+\lineat{114}{452}{33}{10}{}{paid by}%
+
+\lineat{198}{452}{19}{10}{}{uuid}%
+
+\lineat{281}{452}{32}{10}{}{Foreign}%
+
+\lineat{333}{452}{17}{10}{}{Key}%
+
+\lineat{370}{451}{10}{10}{}{→}%
+
+\lineat{281}{470}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{470}{16}{10}{}{Not}%
+
+\lineat{281}{488}{19}{10}{}{Null}%
+
+\lineat{392}{452}{142}{10}{}{User who physically paid for the}%
+
+\lineat{392}{470}{22}{10}{}{refill.}%
+
+\lineat{114}{515}{50}{10}{}{occurred at}%
+
+\lineat{198}{515}{54}{10}{}{timestamptz}%
+
+\lineat{281}{515}{38}{10}{}{Not Null}%
+
+\lineat{392}{515}{142}{10}{}{Date and time the refill occurred.}%
+
+\lineat{114}{542}{23}{10}{}{notes}%
+
+\lineat{198}{542}{17}{10}{}{text}%
+
+\lineat{281}{542}{36}{10}{}{Nullable}%
+
+\lineat{392}{542}{90}{10}{}{Optional refill notes.}%
+
+\lineat{114}{569}{44}{10}{}{receipt ref}%
+
+\lineat{198}{569}{17}{10}{}{text}%
+
+\lineat{281}{569}{36}{10}{}{Nullable}%
+
+\lineat{392}{569}{136}{10}{}{Optional reference to a receipt.}%
+
+\lineat{114}{597}{41}{10}{}{voided at}%
+
+\lineat{198}{597}{54}{10}{}{timestamptz}%
+
+\lineat{281}{597}{36}{10}{}{Nullable}%
+
+\lineat{392}{597}{142}{10}{}{Date and time the refill was}%
+
+\lineat{392}{615}{113}{10}{}{voided; null means active.}%
+
+\lineat{114}{642}{42}{10}{}{voided by}%
+
+\lineat{198}{642}{19}{10}{}{uuid}%
+
+\lineat{281}{642}{32}{10}{}{Foreign}%
+
+\lineat{333}{642}{17}{10}{}{Key}%
+
+\lineat{370}{641}{10}{10}{}{→}%
+
+\lineat{281}{660}{63}{10}{}{auth.users(id),}%
+
+\lineat{361}{660}{19}{10}{}{Nul-}%
+
+\lineat{281}{678}{20}{10}{}{lable}%
+
+\lineat{392}{642}{115}{10}{}{User who voided the refill.}%
+
+\lineat{114}{705}{44}{10}{}{created at}%
+
+\lineat{198}{705}{54}{10}{}{timestamptz}%
+
+\lineat{281}{705}{16}{10}{}{Not}%
+
+\lineat{311}{705}{21}{10}{}{Null,}%
+
+\lineat{348}{705}{32}{10}{}{Default}%
+
+\lineat{281}{723}{25}{10}{}{now()}%
+
+\lineat{392}{705}{142}{10}{}{Date the refill record was cre-}%
+
+\lineat{392}{723}{22}{10}{}{ated.}%
+
+\lineat{114}{750}{48}{10}{}{updated at}%
+
+\lineat{198}{750}{54}{10}{}{timestamptz}%
+
+\lineat{281}{750}{16}{10}{}{Not}%
+
+\lineat{311}{750}{21}{10}{}{Null,}%
+
+\lineat{348}{750}{32}{10}{}{Default}%
+
+\lineat{281}{768}{25}{10}{}{now()}%
+
+\lineat{392}{750}{142}{10}{}{Date the refill record was last up-}%
+
+\lineat{392}{768}{27}{10}{}{dated.}%
+
+\lineat{274}{795}{101}{10}{}{Table 15: vehicle refills}%
+
+}
+
+
+
+% PDF page 68
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{55}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{133}{10}{}{Unique refill allocation record.}%
+
+\lineat{114}{198}{31}{10}{}{refill id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{56}{10}{}{Foreign Key}%
+
+\lineat{343}{198}{10}{10}{}{→}%
+
+\lineat{359}{198}{21}{10}{}{vehi-}%
+
+\lineat{281}{216}{99}{10}{}{cle refills(id), Not Null}%
+
+\lineat{392}{198}{142}{10}{}{Refill whose cost is being allo-}%
+
+\lineat{392}{216}{26}{10}{}{cated.}%
+
+\lineat{114}{243}{30}{10}{}{user id}%
+
+\lineat{198}{243}{19}{10}{}{uuid}%
+
+\lineat{281}{243}{32}{10}{}{Foreign}%
+
+\lineat{333}{243}{17}{10}{}{Key}%
+
+\lineat{370}{243}{10}{10}{}{→}%
+
+\lineat{281}{261}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{261}{16}{10}{}{Not}%
+
+\lineat{281}{279}{19}{10}{}{Null}%
+
+\lineat{392}{243}{142}{10}{}{User assigned responsibility for}%
+
+\lineat{392}{261}{53}{10}{}{the amount.}%
+
+\lineat{114}{307}{33}{10}{}{amount}%
+
+\lineat{198}{307}{60}{10}{}{numeric(12,2)}%
+
+\lineat{281}{307}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{307}{8}{10}{\itshape}{>}%
+
+\lineat{366}{307}{5}{10}{}{0}%
+
+\lineat{392}{307}{142}{10}{}{Monetary amount assigned to}%
+
+\lineat{392}{325}{38}{10}{}{the user.}%
+
+\lineat{114}{352}{26}{10}{}{status}%
+
+\lineat{198}{352}{17}{10}{}{text}%
+
+\lineat{281}{352}{16}{10}{}{Not}%
+
+\lineat{311}{352}{21}{10}{}{Null,}%
+
+\lineat{348}{352}{32}{10}{}{Default}%
+
+\lineat{281}{370}{40}{10}{}{’pending’}%
+
+\lineat{392}{352}{142}{10}{}{Allocation status: pending, ac-}%
+
+\lineat{392}{370}{129}{10}{}{cepted, rejected, or cancelled.}%
+
+\lineat{114}{397}{46}{10}{}{created by}%
+
+\lineat{198}{397}{19}{10}{}{uuid}%
+
+\lineat{281}{397}{32}{10}{}{Foreign}%
+
+\lineat{333}{397}{17}{10}{}{Key}%
+
+\lineat{370}{397}{10}{10}{}{→}%
+
+\lineat{281}{415}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{415}{16}{10}{}{Not}%
+
+\lineat{281}{433}{19}{10}{}{Null}%
+
+\lineat{392}{397}{141}{10}{}{User who created the allocation.}%
+
+\lineat{114}{460}{44}{10}{}{created at}%
+
+\lineat{198}{460}{54}{10}{}{timestamptz}%
+
+\lineat{281}{460}{16}{10}{}{Not}%
+
+\lineat{311}{460}{21}{10}{}{Null,}%
+
+\lineat{348}{460}{32}{10}{}{Default}%
+
+\lineat{281}{478}{25}{10}{}{now()}%
+
+\lineat{392}{460}{141}{10}{}{Date the allocation was created.}%
+
+\lineat{114}{505}{48}{10}{}{updated at}%
+
+\lineat{198}{505}{54}{10}{}{timestamptz}%
+
+\lineat{281}{505}{16}{10}{}{Not}%
+
+\lineat{311}{505}{21}{10}{}{Null,}%
+
+\lineat{348}{505}{32}{10}{}{Default}%
+
+\lineat{281}{523}{25}{10}{}{now()}%
+
+\lineat{392}{505}{142}{10}{}{Date the allocation was last up-}%
+
+\lineat{392}{523}{27}{10}{}{dated.}%
+
+\lineat{114}{551}{57}{10}{}{responded at}%
+
+\lineat{198}{551}{54}{10}{}{timestamptz}%
+
+\lineat{281}{551}{36}{10}{}{Nullable}%
+
+\lineat{392}{551}{21}{10}{}{Date}%
+
+\lineat{424}{551}{14}{10}{}{the}%
+
+\lineat{448}{551}{36}{10}{}{assigned}%
+
+\lineat{494}{551}{18}{10}{}{user}%
+
+\lineat{522}{551}{12}{10}{}{re-}%
+
+\lineat{392}{569}{39}{10}{}{sponded.}%
+
+\lineat{114}{596}{59}{10}{}{response note}%
+
+\lineat{198}{596}{17}{10}{}{text}%
+
+\lineat{281}{596}{36}{10}{}{Nullable}%
+
+\lineat{392}{596}{103}{10}{}{Optional response note.}%
+
+\lineat{267}{622}{114}{10}{}{Table 16: refill allocations}%
+
+}
+
+
+
+% PDF page 69
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{56}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{31}{10}{}{Unique}%
+
+\lineat{433}{153}{36}{10}{}{monthly}%
+
+\lineat{479}{153}{16}{10}{}{fuel}%
+
+\lineat{504}{153}{30}{10}{}{budget}%
+
+\lineat{392}{171}{30}{10}{}{record.}%
+
+\lineat{114}{198}{30}{10}{}{user id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{216}{16}{10}{}{Not}%
+
+\lineat{281}{234}{19}{10}{}{Null}%
+
+\lineat{392}{198}{142}{10}{}{User associated with the budget.}%
+
+\lineat{114}{261}{18}{10}{}{year}%
+
+\lineat{198}{261}{35}{10}{}{smallint}%
+
+\lineat{281}{261}{99}{10}{}{Not Null, Check 2020–}%
+
+\lineat{281}{279}{20}{10}{}{2100}%
+
+\lineat{392}{261}{56}{10}{}{Budget year.}%
+
+\lineat{114}{307}{28}{10}{}{month}%
+
+\lineat{198}{307}{35}{10}{}{smallint}%
+
+\lineat{281}{307}{94}{10}{}{Not Null, Check 1–12}%
+
+\lineat{392}{307}{65}{10}{}{Budget month.}%
+
+\lineat{114}{334}{57}{10}{}{limit amount}%
+
+\lineat{198}{334}{60}{10}{}{numeric(12,2)}%
+
+\lineat{281}{334}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{334}{8}{10}{\itshape}{>}%
+
+\lineat{366}{334}{5}{10}{}{0}%
+
+\lineat{392}{334}{142}{10}{}{User-defined monthly fuel bud-}%
+
+\lineat{392}{352}{16}{10}{}{get.}%
+
+\lineat{114}{379}{64}{10}{}{alert threshold}%
+
+\lineat{114}{397}{32}{10}{}{percent}%
+
+\lineat{198}{379}{35}{10}{}{smallint}%
+
+\lineat{281}{379}{99}{10}{}{Not Null, Default 80,}%
+
+\lineat{281}{397}{55}{10}{}{Check 1–100}%
+
+\lineat{392}{379}{142}{10}{}{Percentage used for the in-app}%
+
+\lineat{392}{397}{81}{10}{}{warning threshold.}%
+
+\lineat{114}{424}{44}{10}{}{created at}%
+
+\lineat{198}{424}{54}{10}{}{timestamptz}%
+
+\lineat{281}{424}{16}{10}{}{Not}%
+
+\lineat{311}{424}{21}{10}{}{Null,}%
+
+\lineat{348}{424}{32}{10}{}{Default}%
+
+\lineat{281}{442}{25}{10}{}{now()}%
+
+\lineat{392}{424}{142}{10}{}{Date the budget record was cre-}%
+
+\lineat{392}{442}{22}{10}{}{ated.}%
+
+\lineat{114}{470}{48}{10}{}{updated at}%
+
+\lineat{198}{470}{54}{10}{}{timestamptz}%
+
+\lineat{281}{470}{16}{10}{}{Not}%
+
+\lineat{311}{470}{21}{10}{}{Null,}%
+
+\lineat{348}{470}{32}{10}{}{Default}%
+
+\lineat{281}{488}{25}{10}{}{now()}%
+
+\lineat{392}{470}{142}{10}{}{Date the budget record was last}%
+
+\lineat{392}{488}{38}{10}{}{updated.}%
+
+\lineat{275}{514}{98}{10}{}{Table 17: fuel budgets}%
+
+}
+
+
+
+% PDF page 70
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{57}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{111}{10}{}{Unique saved-trip record.}%
+
+\lineat{114}{198}{30}{10}{}{user id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{216}{16}{10}{}{Not}%
+
+\lineat{281}{234}{19}{10}{}{Null}%
+
+\lineat{392}{198}{132}{10}{}{User who owns the saved trip.}%
+
+\lineat{114}{261}{23}{10}{}{name}%
+
+\lineat{198}{261}{17}{10}{}{text}%
+
+\lineat{281}{261}{38}{10}{}{Not Null}%
+
+\lineat{392}{261}{142}{10}{}{User-defined name of the saved}%
+
+\lineat{392}{279}{19}{10}{}{trip.}%
+
+\lineat{114}{307}{49}{10}{}{origin label}%
+
+\lineat{198}{307}{17}{10}{}{text}%
+
+\lineat{281}{307}{36}{10}{}{Nullable}%
+
+\lineat{392}{307}{100}{10}{}{Starting-location label.}%
+
+\lineat{114}{334}{48}{10}{}{destination}%
+
+\lineat{114}{352}{21}{10}{}{label}%
+
+\lineat{198}{334}{17}{10}{}{text}%
+
+\lineat{281}{334}{36}{10}{}{Nullable}%
+
+\lineat{392}{334}{77}{10}{}{Destination label.}%
+
+\lineat{114}{379}{41}{10}{}{vehicle id}%
+
+\lineat{198}{379}{19}{10}{}{uuid}%
+
+\lineat{281}{379}{56}{10}{}{Foreign Key}%
+
+\lineat{343}{379}{10}{10}{}{→}%
+
+\lineat{359}{379}{21}{10}{}{vehi-}%
+
+\lineat{281}{397}{74}{10}{}{cles(id), Nullable}%
+
+\lineat{392}{379}{142}{10}{}{Vehicle associated with the saved}%
+
+\lineat{392}{397}{92}{10}{}{trip when applicable.}%
+
+\lineat{114}{424}{53}{10}{}{distance km}%
+
+\lineat{198}{424}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{424}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{424}{8}{10}{\itshape}{>}%
+
+\lineat{366}{424}{5}{10}{}{0}%
+
+\lineat{392}{424}{142}{10}{}{Saved trip distance in kilometers.}%
+
+\lineat{114}{452}{59}{10}{}{mcda weights}%
+
+\lineat{198}{452}{23}{10}{}{jsonb}%
+
+\lineat{281}{452}{38}{10}{}{Not Null}%
+
+\lineat{392}{452}{142}{10}{}{Stored user weighting configura-}%
+
+\lineat{392}{470}{142}{10}{}{tion for the Trip Cost Optimizer.}%
+
+\lineat{114}{497}{44}{10}{}{created at}%
+
+\lineat{198}{497}{54}{10}{}{timestamptz}%
+
+\lineat{281}{497}{16}{10}{}{Not}%
+
+\lineat{311}{497}{21}{10}{}{Null,}%
+
+\lineat{348}{497}{32}{10}{}{Default}%
+
+\lineat{281}{515}{25}{10}{}{now()}%
+
+\lineat{392}{497}{141}{10}{}{Date the saved trip was created.}%
+
+\lineat{114}{542}{48}{10}{}{updated at}%
+
+\lineat{198}{542}{54}{10}{}{timestamptz}%
+
+\lineat{281}{542}{16}{10}{}{Not}%
+
+\lineat{311}{542}{21}{10}{}{Null,}%
+
+\lineat{348}{542}{32}{10}{}{Default}%
+
+\lineat{281}{560}{25}{10}{}{now()}%
+
+\lineat{392}{542}{142}{10}{}{Date the saved trip was last up-}%
+
+\lineat{392}{560}{27}{10}{}{dated.}%
+
+\lineat{278}{586}{92}{10}{}{Table 18: saved trips}%
+
+}
+
+
+
+% PDF page 71
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{58}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{122}{10}{}{Unique Trip History record.}%
+
+\lineat{114}{198}{30}{10}{}{user id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{216}{16}{10}{}{Not}%
+
+\lineat{281}{234}{19}{10}{}{Null}%
+
+\lineat{392}{198}{111}{10}{}{User who logged the trip.}%
+
+\lineat{114}{261}{41}{10}{}{vehicle id}%
+
+\lineat{198}{261}{19}{10}{}{uuid}%
+
+\lineat{281}{261}{56}{10}{}{Foreign Key}%
+
+\lineat{343}{261}{10}{10}{}{→}%
+
+\lineat{359}{261}{21}{10}{}{vehi-}%
+
+\lineat{281}{279}{74}{10}{}{cles(id), Nullable}%
+
+\lineat{392}{261}{130}{10}{}{Vehicle used when applicable.}%
+
+\lineat{114}{307}{53}{10}{}{distance km}%
+
+\lineat{198}{307}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{307}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{307}{8}{10}{\itshape}{>}%
+
+\lineat{366}{307}{5}{10}{}{0}%
+
+\lineat{392}{307}{127}{10}{}{Route distance in kilometers.}%
+
+\lineat{114}{334}{49}{10}{}{origin label}%
+
+\lineat{198}{334}{17}{10}{}{text}%
+
+\lineat{281}{334}{36}{10}{}{Nullable}%
+
+\lineat{392}{334}{100}{10}{}{Starting-location label.}%
+
+\lineat{114}{361}{48}{10}{}{destination}%
+
+\lineat{114}{379}{21}{10}{}{label}%
+
+\lineat{198}{361}{17}{10}{}{text}%
+
+\lineat{281}{361}{36}{10}{}{Nullable}%
+
+\lineat{392}{361}{77}{10}{}{Destination label.}%
+
+\lineat{114}{406}{59}{10}{}{mcda weights}%
+
+\lineat{198}{406}{23}{10}{}{jsonb}%
+
+\lineat{281}{406}{38}{10}{}{Not Null}%
+
+\lineat{392}{406}{57}{10}{}{User-selected}%
+
+\lineat{460}{406}{22}{10}{}{SAW}%
+
+\lineat{493}{406}{42}{10}{}{weighting}%
+
+\lineat{392}{424}{29}{10}{}{values.}%
+
+\lineat{114}{452}{24}{10}{}{mode}%
+
+\lineat{114}{470}{48}{10}{}{evaluations}%
+
+\lineat{198}{452}{23}{10}{}{jsonb}%
+
+\lineat{281}{452}{38}{10}{}{Not Null}%
+
+\lineat{392}{452}{142}{10}{}{Calculated evaluation informa-}%
+
+\lineat{392}{470}{142}{10}{}{tion for the transportation alter-}%
+
+\lineat{392}{488}{33}{10}{}{natives.}%
+
+\lineat{114}{515}{60}{10}{}{recommended}%
+
+\lineat{114}{533}{47}{10}{}{mode code}%
+
+\lineat{198}{515}{17}{10}{}{text}%
+
+\lineat{281}{515}{38}{10}{}{Not Null}%
+
+\lineat{392}{515}{142}{10}{}{Code of the transportation mode}%
+
+\lineat{392}{533}{138}{10}{}{recommended by the optimizer.}%
+
+\lineat{114}{560}{44}{10}{}{created at}%
+
+\lineat{198}{560}{54}{10}{}{timestamptz}%
+
+\lineat{281}{560}{16}{10}{}{Not}%
+
+\lineat{311}{560}{21}{10}{}{Null,}%
+
+\lineat{348}{560}{32}{10}{}{Default}%
+
+\lineat{281}{578}{25}{10}{}{now()}%
+
+\lineat{392}{560}{142}{10}{}{Date and time the trip was}%
+
+\lineat{392}{578}{40}{10}{}{recorded.}%
+
+\lineat{276}{604}{95}{10}{}{Table 19: trip records}%
+
+}
+
+
+
+% PDF page 72
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{59}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{126}{10}{}{Unique DOE bulletin record.}%
+
+\lineat{114}{198}{56}{10}{}{bulletin date}%
+
+\lineat{198}{198}{19}{10}{}{date}%
+
+\lineat{281}{198}{75}{10}{}{Not Null, Unique}%
+
+\lineat{392}{198}{35}{10}{}{Starting}%
+
+\lineat{437}{198}{19}{10}{}{date}%
+
+\lineat{465}{198}{46}{10}{}{identifying}%
+
+\lineat{520}{198}{14}{10}{}{the}%
+
+\lineat{392}{216}{94}{10}{}{weekly DOE bulletin.}%
+
+\lineat{114}{243}{61}{10}{}{source pdf url}%
+
+\lineat{198}{243}{17}{10}{}{text}%
+
+\lineat{281}{243}{36}{10}{}{Nullable}%
+
+\lineat{392}{243}{142}{10}{}{Legacy single-source DOE PDF}%
+
+\lineat{392}{261}{24}{10}{}{URL.}%
+
+\lineat{114}{289}{23}{10}{}{notes}%
+
+\lineat{198}{289}{17}{10}{}{text}%
+
+\lineat{281}{289}{36}{10}{}{Nullable}%
+
+\lineat{392}{289}{137}{10}{}{Optional bulletin-related notes.}%
+
+\lineat{114}{316}{62}{10}{}{data freshness}%
+
+\lineat{114}{334}{19}{10}{}{days}%
+
+\lineat{198}{316}{30}{10}{}{integer}%
+
+\lineat{281}{316}{36}{10}{}{Nullable}%
+
+\lineat{392}{316}{117}{10}{}{Stored freshness metadata.}%
+
+\lineat{114}{361}{60}{10}{}{last loaded at}%
+
+\lineat{198}{361}{54}{10}{}{timestamptz}%
+
+\lineat{281}{361}{36}{10}{}{Nullable}%
+
+\lineat{392}{361}{142}{10}{}{Date and time the bulletin was}%
+
+\lineat{392}{379}{139}{10}{}{last loaded by the ETL process.}%
+
+\lineat{114}{406}{47}{10}{}{source urls}%
+
+\lineat{198}{406}{23}{10}{}{jsonb}%
+
+\lineat{281}{406}{16}{10}{}{Not}%
+
+\lineat{311}{406}{21}{10}{}{Null,}%
+
+\lineat{348}{406}{32}{10}{}{Default}%
+
+\lineat{281}{424}{3}{10}{}{’}%
+
+\lineat{284}{424}{10}{10}{}{\{\}}%
+
+\lineat{294}{424}{31}{10}{}{’::jsonb}%
+
+\lineat{392}{406}{142}{10}{}{Regional source URL metadata}%
+
+\lineat{392}{424}{68}{10}{}{for the bulletin.}%
+
+\lineat{114}{452}{44}{10}{}{created at}%
+
+\lineat{198}{452}{54}{10}{}{timestamptz}%
+
+\lineat{281}{452}{16}{10}{}{Not}%
+
+\lineat{311}{452}{21}{10}{}{Null,}%
+
+\lineat{348}{452}{32}{10}{}{Default}%
+
+\lineat{281}{470}{25}{10}{}{now()}%
+
+\lineat{392}{452}{142}{10}{}{Date the bulletin record was cre-}%
+
+\lineat{392}{470}{22}{10}{}{ated.}%
+
+\lineat{261}{496}{126}{10}{}{Table 20: fuel price bulletins}%
+
+}
+
+
+
+% PDF page 73
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{60}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{142}{10}{}{Unique official DOE fuel price}%
+
+\lineat{392}{171}{30}{10}{}{record.}%
+
+\lineat{114}{198}{45}{10}{}{bulletin id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{198}{10}{10}{}{→}%
+
+\lineat{361}{198}{16}{10}{}{fuel}%
+
+\lineat{281}{216}{81}{10}{}{price bulletins(id),}%
+
+\lineat{281}{234}{38}{10}{}{Not Null}%
+
+\lineat{392}{198}{22}{10}{}{DOE}%
+
+\lineat{424}{198}{33}{10}{}{bulletin}%
+
+\lineat{466}{198}{45}{10}{}{containing}%
+
+\lineat{520}{198}{14}{10}{}{the}%
+
+\lineat{392}{216}{24}{10}{}{price.}%
+
+\lineat{114}{261}{38}{10}{}{region id}%
+
+\lineat{198}{261}{19}{10}{}{uuid}%
+
+\lineat{281}{261}{32}{10}{}{Foreign}%
+
+\lineat{322}{261}{17}{10}{}{Key}%
+
+\lineat{349}{261}{10}{10}{}{→}%
+
+\lineat{368}{261}{12}{10}{}{re-}%
+
+\lineat{281}{279}{83}{10}{}{gions(id), Not Null}%
+
+\lineat{392}{261}{142}{10}{}{Region associated with the DOE}%
+
+\lineat{392}{279}{24}{10}{}{price.}%
+
+\lineat{114}{307}{65}{10}{}{oil company id}%
+
+\lineat{198}{307}{19}{10}{}{uuid}%
+
+\lineat{281}{307}{58}{10}{}{Foreign Key}%
+
+\lineat{347}{306}{10}{10}{}{→}%
+
+\lineat{366}{307}{11}{10}{}{oil}%
+
+\lineat{281}{325}{64}{10}{}{companies(id),}%
+
+\lineat{364}{325}{16}{10}{}{Not}%
+
+\lineat{281}{343}{19}{10}{}{Null}%
+
+\lineat{392}{307}{142}{10}{}{Oil company associated with the}%
+
+\lineat{392}{325}{24}{10}{}{price.}%
+
+\lineat{114}{370}{50}{10}{}{fuel type id}%
+
+\lineat{198}{370}{19}{10}{}{uuid}%
+
+\lineat{281}{370}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{369}{10}{10}{}{→}%
+
+\lineat{361}{370}{16}{10}{}{fuel}%
+
+\lineat{281}{388}{83}{10}{}{types(id), Not Null}%
+
+\lineat{392}{370}{142}{10}{}{Fuel type associated with the}%
+
+\lineat{392}{388}{24}{10}{}{price.}%
+
+\lineat{114}{415}{45}{10}{}{area name}%
+
+\lineat{198}{415}{17}{10}{}{text}%
+
+\lineat{281}{415}{85}{10}{}{Not Null, Default ”}%
+
+\lineat{392}{415}{142}{10}{}{Area or city represented by the}%
+
+\lineat{392}{433}{142}{10}{}{DOE record; empty value repre-}%
+
+\lineat{392}{451}{100}{10}{}{sents region-wide data.}%
+
+\lineat{114}{478}{60}{10}{}{price per liter}%
+
+\lineat{198}{478}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{478}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{478}{8}{10}{\itshape}{>}%
+
+\lineat{366}{478}{5}{10}{}{0}%
+
+\lineat{392}{478}{128}{10}{}{DOE-reported price per liter.}%
+
+\lineat{114}{505}{44}{10}{}{created at}%
+
+\lineat{198}{505}{54}{10}{}{timestamptz}%
+
+\lineat{281}{505}{16}{10}{}{Not}%
+
+\lineat{311}{505}{21}{10}{}{Null,}%
+
+\lineat{348}{505}{32}{10}{}{Default}%
+
+\lineat{281}{523}{25}{10}{}{now()}%
+
+\lineat{392}{505}{142}{10}{}{Date the processed record was}%
+
+\lineat{392}{523}{29}{10}{}{stored.}%
+
+\lineat{280}{550}{89}{10}{}{Table 21: fuel prices}%
+
+}
+
+
+
+% PDF page 74
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{61}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{128}{10}{}{Unique fuel station identifier.}%
+
+\lineat{114}{198}{23}{10}{}{name}%
+
+\lineat{198}{198}{17}{10}{}{text}%
+
+\lineat{281}{198}{38}{10}{}{Not Null}%
+
+\lineat{392}{198}{109}{10}{}{Name of the fuel station.}%
+
+\lineat{114}{226}{65}{10}{}{oil company id}%
+
+\lineat{198}{226}{19}{10}{}{uuid}%
+
+\lineat{281}{226}{58}{10}{}{Foreign Key}%
+
+\lineat{347}{225}{10}{10}{}{→}%
+
+\lineat{366}{226}{11}{10}{}{oil}%
+
+\lineat{281}{243}{64}{10}{}{companies(id),}%
+
+\lineat{364}{243}{16}{10}{}{Not}%
+
+\lineat{281}{261}{19}{10}{}{Null}%
+
+\lineat{392}{226}{142}{10}{}{Oil company associated with the}%
+
+\lineat{392}{243}{33}{10}{}{station.}%
+
+\lineat{114}{289}{38}{10}{}{region id}%
+
+\lineat{198}{289}{19}{10}{}{uuid}%
+
+\lineat{281}{289}{32}{10}{}{Foreign}%
+
+\lineat{322}{289}{17}{10}{}{Key}%
+
+\lineat{349}{288}{10}{10}{}{→}%
+
+\lineat{368}{289}{12}{10}{}{re-}%
+
+\lineat{281}{307}{83}{10}{}{gions(id), Not Null}%
+
+\lineat{392}{289}{142}{10}{}{Region where the station is lo-}%
+
+\lineat{392}{307}{26}{10}{}{cated.}%
+
+\lineat{114}{334}{34}{10}{}{latitude}%
+
+\lineat{198}{334}{55}{10}{}{numeric(9,6)}%
+
+\lineat{281}{334}{38}{10}{}{Not Null}%
+
+\lineat{392}{334}{142}{10}{}{Latitude coordinate of the sta-}%
+
+\lineat{392}{352}{20}{10}{}{tion.}%
+
+\lineat{114}{379}{40}{10}{}{longitude}%
+
+\lineat{198}{379}{55}{10}{}{numeric(9,6)}%
+
+\lineat{281}{379}{38}{10}{}{Not Null}%
+
+\lineat{392}{379}{142}{10}{}{Longitude coordinate of the sta-}%
+
+\lineat{392}{397}{20}{10}{}{tion.}%
+
+\lineat{114}{424}{32}{10}{}{address}%
+
+\lineat{198}{424}{17}{10}{}{text}%
+
+\lineat{281}{424}{36}{10}{}{Nullable}%
+
+\lineat{392}{424}{70}{10}{}{Station address.}%
+
+\lineat{114}{452}{65}{10}{}{google place id}%
+
+\lineat{198}{452}{17}{10}{}{text}%
+
+\lineat{281}{452}{73}{10}{}{Nullable, Unique}%
+
+\lineat{392}{452}{142}{10}{}{Google Places identifier when}%
+
+\lineat{392}{470}{40}{10}{}{available.}%
+
+\lineat{114}{497}{46}{10}{}{created by}%
+
+\lineat{198}{497}{19}{10}{}{uuid}%
+
+\lineat{281}{497}{32}{10}{}{Foreign}%
+
+\lineat{333}{497}{17}{10}{}{Key}%
+
+\lineat{370}{496}{10}{10}{}{→}%
+
+\lineat{281}{515}{63}{10}{}{auth.users(id),}%
+
+\lineat{361}{515}{19}{10}{}{Nul-}%
+
+\lineat{281}{533}{20}{10}{}{lable}%
+
+\lineat{392}{497}{142}{10}{}{User who created the station}%
+
+\lineat{392}{515}{103}{10}{}{record when applicable.}%
+
+\lineat{114}{560}{44}{10}{}{created at}%
+
+\lineat{198}{560}{54}{10}{}{timestamptz}%
+
+\lineat{281}{560}{16}{10}{}{Not}%
+
+\lineat{311}{560}{21}{10}{}{Null,}%
+
+\lineat{348}{560}{32}{10}{}{Default}%
+
+\lineat{281}{578}{25}{10}{}{now()}%
+
+\lineat{392}{560}{142}{10}{}{Date the station record was cre-}%
+
+\lineat{392}{578}{22}{10}{}{ated.}%
+
+\lineat{114}{605}{48}{10}{}{updated at}%
+
+\lineat{198}{605}{54}{10}{}{timestamptz}%
+
+\lineat{281}{605}{16}{10}{}{Not}%
+
+\lineat{311}{605}{21}{10}{}{Null,}%
+
+\lineat{348}{605}{32}{10}{}{Default}%
+
+\lineat{281}{623}{25}{10}{}{now()}%
+
+\lineat{392}{605}{142}{10}{}{Date the station record was last}%
+
+\lineat{392}{623}{38}{10}{}{updated.}%
+
+\lineat{114}{651}{50}{10}{}{brand label}%
+
+\lineat{198}{651}{17}{10}{}{text}%
+
+\lineat{281}{651}{36}{10}{}{Nullable}%
+
+\lineat{392}{651}{142}{10}{}{Additional station-brand label}%
+
+\lineat{392}{668}{73}{10}{}{when applicable.}%
+
+\lineat{275}{695}{98}{10}{}{Table 22: fuel stations}%
+
+}
+
+
+
+% PDF page 75
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{62}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{142}{10}{}{Unique community fuel price re-}%
+
+\lineat{392}{171}{21}{10}{}{port.}%
+
+\lineat{114}{198}{42}{10}{}{station id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{198}{10}{10}{}{→}%
+
+\lineat{361}{198}{16}{10}{}{fuel}%
+
+\lineat{281}{216}{94}{10}{}{stations(id), Not Null}%
+
+\lineat{392}{198}{142}{10}{}{Fuel station where the price was}%
+
+\lineat{392}{216}{40}{10}{}{observed.}%
+
+\lineat{114}{243}{50}{10}{}{fuel type id}%
+
+\lineat{198}{243}{19}{10}{}{uuid}%
+
+\lineat{281}{243}{56}{10}{}{Foreign Key}%
+
+\lineat{344}{243}{10}{10}{}{→}%
+
+\lineat{361}{243}{16}{10}{}{fuel}%
+
+\lineat{281}{261}{83}{10}{}{types(id), Not Null}%
+
+\lineat{392}{243}{111}{10}{}{Fuel type being reported.}%
+
+\lineat{114}{289}{62}{10}{}{reported price}%
+
+\lineat{198}{289}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{289}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{289}{8}{10}{\itshape}{>}%
+
+\lineat{366}{289}{5}{10}{}{0}%
+
+\lineat{392}{289}{92}{10}{}{Community-observed}%
+
+\lineat{504}{289}{30}{10}{}{station}%
+
+\lineat{392}{307}{24}{10}{}{price.}%
+
+\lineat{114}{334}{51}{10}{}{reported by}%
+
+\lineat{198}{334}{19}{10}{}{uuid}%
+
+\lineat{281}{334}{32}{10}{}{Foreign}%
+
+\lineat{333}{334}{17}{10}{}{Key}%
+
+\lineat{370}{333}{10}{10}{}{→}%
+
+\lineat{281}{352}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{352}{16}{10}{}{Not}%
+
+\lineat{281}{370}{19}{10}{}{Null}%
+
+\lineat{392}{334}{138}{10}{}{User who submitted the report.}%
+
+\lineat{114}{397}{26}{10}{}{status}%
+
+\lineat{198}{397}{17}{10}{}{text}%
+
+\lineat{281}{397}{16}{10}{}{Not}%
+
+\lineat{311}{397}{21}{10}{}{Null,}%
+
+\lineat{348}{397}{32}{10}{}{Default}%
+
+\lineat{281}{415}{40}{10}{}{’pending’}%
+
+\lineat{392}{397}{142}{10}{}{Report status: pending, verified,}%
+
+\lineat{392}{415}{111}{10}{}{rejected, or needs review.}%
+
+\lineat{114}{442}{23}{10}{}{notes}%
+
+\lineat{198}{442}{17}{10}{}{text}%
+
+\lineat{281}{442}{36}{10}{}{Nullable}%
+
+\lineat{392}{442}{142}{10}{}{Optional notes submitted with}%
+
+\lineat{392}{460}{47}{10}{}{the report.}%
+
+\lineat{114}{488}{55}{10}{}{confirmation}%
+
+\lineat{114}{505}{24}{10}{}{count}%
+
+\lineat{198}{488}{35}{10}{}{smallint}%
+
+\lineat{281}{488}{99}{10}{}{Not Null, Default 0,}%
+
+\lineat{281}{505}{27}{10}{}{Check}%
+
+\lineat{311}{505}{8}{10}{\itshape}{>}%
+
+\lineat{318}{505}{16}{10}{}{= 0}%
+
+\lineat{392}{488}{142}{10}{}{Number of valid independent}%
+
+\lineat{392}{505}{62}{10}{}{confirmations.}%
+
+\lineat{114}{533}{44}{10}{}{created at}%
+
+\lineat{198}{533}{54}{10}{}{timestamptz}%
+
+\lineat{281}{533}{16}{10}{}{Not}%
+
+\lineat{311}{533}{21}{10}{}{Null,}%
+
+\lineat{348}{533}{32}{10}{}{Default}%
+
+\lineat{281}{551}{25}{10}{}{now()}%
+
+\lineat{392}{533}{142}{10}{}{Date and time the report was}%
+
+\lineat{392}{551}{47}{10}{}{submitted.}%
+
+\lineat{114}{578}{44}{10}{}{verified at}%
+
+\lineat{198}{578}{54}{10}{}{timestamptz}%
+
+\lineat{281}{578}{36}{10}{}{Nullable}%
+
+\lineat{392}{578}{142}{10}{}{Date the report became verified.}%
+
+\lineat{114}{605}{46}{10}{}{verified by}%
+
+\lineat{198}{605}{19}{10}{}{uuid}%
+
+\lineat{281}{605}{32}{10}{}{Foreign}%
+
+\lineat{333}{605}{17}{10}{}{Key}%
+
+\lineat{370}{605}{10}{10}{}{→}%
+
+\lineat{281}{623}{63}{10}{}{auth.users(id),}%
+
+\lineat{361}{623}{19}{10}{}{Nul-}%
+
+\lineat{281}{641}{20}{10}{}{lable}%
+
+\lineat{392}{605}{142}{10}{}{User associated with verification}%
+
+\lineat{392}{623}{73}{10}{}{when applicable.}%
+
+\lineat{114}{668}{47}{10}{}{rejected at}%
+
+\lineat{198}{668}{54}{10}{}{timestamptz}%
+
+\lineat{281}{668}{36}{10}{}{Nullable}%
+
+\lineat{392}{668}{128}{10}{}{Date the report was rejected.}%
+
+\lineat{114}{696}{69}{10}{}{rejection reason}%
+
+\lineat{198}{696}{17}{10}{}{text}%
+
+\lineat{281}{696}{36}{10}{}{Nullable}%
+
+\lineat{392}{696}{120}{10}{}{Reason for report rejection.}%
+
+\lineat{251}{722}{147}{10}{}{Table 23: community fuel reports}%
+
+}
+
+
+
+% PDF page 76
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{63}%
+
+\lineat{114}{126}{39}{10}{\bfseries}{Column}%
+
+\lineat{198}{126}{54}{10}{\bfseries}{Data Type}%
+
+\lineat{281}{126}{58}{10}{\bfseries}{Constraints}%
+
+\lineat{392}{126}{58}{10}{\bfseries}{Description}%
+
+\lineat{114}{153}{8}{10}{}{id}%
+
+\lineat{198}{153}{19}{10}{}{uuid}%
+
+\lineat{281}{153}{99}{10}{}{Primary Key, Default}%
+
+\lineat{281}{171}{82}{10}{}{gen random uuid()}%
+
+\lineat{392}{153}{122}{10}{}{Unique confirmation record.}%
+
+\lineat{114}{198}{39}{10}{}{report id}%
+
+\lineat{198}{198}{19}{10}{}{uuid}%
+
+\lineat{281}{198}{32}{10}{}{Foreign}%
+
+\lineat{333}{198}{17}{10}{}{Key}%
+
+\lineat{370}{198}{10}{10}{}{→}%
+
+\lineat{281}{216}{68}{10}{}{community fuel}%
+
+\lineat{281}{234}{91}{10}{}{reports(id), Not Null}%
+
+\lineat{392}{198}{142}{10}{}{Community report being con-}%
+
+\lineat{392}{216}{30}{10}{}{firmed.}%
+
+\lineat{114}{261}{30}{10}{}{user id}%
+
+\lineat{198}{261}{19}{10}{}{uuid}%
+
+\lineat{281}{261}{32}{10}{}{Foreign}%
+
+\lineat{333}{261}{17}{10}{}{Key}%
+
+\lineat{370}{261}{10}{10}{}{→}%
+
+\lineat{281}{279}{63}{10}{}{auth.users(id),}%
+
+\lineat{364}{279}{16}{10}{}{Not}%
+
+\lineat{281}{297}{19}{10}{}{Null}%
+
+\lineat{392}{261}{142}{10}{}{User submitting the confirma-}%
+
+\lineat{392}{279}{20}{10}{}{tion.}%
+
+\lineat{114}{325}{62}{10}{}{observed price}%
+
+\lineat{198}{325}{55}{10}{}{numeric(8,2)}%
+
+\lineat{281}{325}{71}{10}{}{Not Null, Check}%
+
+\lineat{355}{325}{8}{10}{\itshape}{>}%
+
+\lineat{366}{325}{5}{10}{}{0}%
+
+\lineat{392}{325}{18}{10}{}{Fuel}%
+
+\lineat{420}{325}{21}{10}{}{price}%
+
+\lineat{450}{325}{61}{10}{}{independently}%
+
+\lineat{520}{325}{14}{10}{}{ob-}%
+
+\lineat{392}{343}{131}{10}{}{served by the confirming user.}%
+
+\lineat{114}{370}{44}{10}{}{created at}%
+
+\lineat{198}{370}{54}{10}{}{timestamptz}%
+
+\lineat{281}{370}{16}{10}{}{Not}%
+
+\lineat{311}{370}{21}{10}{}{Null,}%
+
+\lineat{348}{370}{32}{10}{}{Default}%
+
+\lineat{281}{388}{25}{10}{}{now()}%
+
+\lineat{392}{370}{142}{10}{}{Date and time the confirmation}%
+
+\lineat{392}{388}{66}{10}{}{was submitted.}%
+
+\lineat{231}{414}{186}{10}{}{Table 24: community report confirmations}%
+
+}
+
+
+
+% PDF page 77
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{64}%
+
+\lineat{108}{115}{28}{12}{\bfseries}{4.2.3}%
+
+\lineat{149}{115}{167}{12}{\bfseries}{Data Flow Diagram, Level 0}%
+
+
+
+\lineat{108}{431}{432}{10}{}{The Context-Level Data Flow Diagram presents the highest-level interaction between GasTa! and}%
+
+\lineat{108}{449}{432}{10}{}{its external entities. At this level, the internal database tables, application modules, and processing}%
+
+\lineat{108}{467}{432}{10}{}{components are represented as a single process identified as the GasTa! Transportation Cost Decision}%
+
+\lineat{108}{485}{73}{10}{}{Support System.}%
+
+\lineat{123}{503}{417}{10}{}{The primary external entity is the User, representing Filipino private vehicle owners, drivers,}%
+
+\lineat{108}{521}{432}{10}{}{and small transport operators. Users provide registration and authentication information, vehicle}%
+
+\lineat{108}{539}{432}{10}{}{information, trip parameters, fuel budget settings, vehicle-sharing information, refill records and}%
+
+\lineat{108}{557}{432}{10}{}{allocations, community fuel price reports, verification feedback, and location-related input when}%
+
+\lineat{108}{575}{103}{10}{}{required by the system.}%
+
+\lineat{123}{593}{417}{10}{}{In return, GasTa! provides authentication results, DOE and community fuel price informa-}%
+
+\lineat{108}{611}{432}{10}{}{tion, historical fuel price trends, fuel price recommendations, nearby fuel station recommendations,}%
+
+\lineat{108}{628}{432}{10}{}{transportation-mode recommendations, saved-trip and trip-history information, vehicle and collab-}%
+
+\lineat{108}{646}{371}{10}{}{oration information, refill and allocation records, and fuel budget status information.}%
+
+\lineat{123}{664}{417}{10}{}{The Department of Energy (DOE) serves as the external official fuel price data source. GasTa!}%
+
+}
+
+
+
+% PDF page 78
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{65}%
+
+\lineat{108}{116}{432}{10}{}{retrieves weekly pump price bulletins published by the DOE through its automated ETL pipeline.}%
+
+\lineat{108}{134}{432}{10}{}{The source documents are processed, normalized, validated, and stored as structured regional and}%
+
+\lineat{108}{152}{432}{10}{}{area-level fuel price information. DOE data is treated as official regional or area-level information}%
+
+\lineat{108}{170}{358}{10}{}{and is not interpreted as the exact pump price of individual fuel station branches.}%
+
+\lineat{123}{188}{417}{10}{}{The Google Maps Platform also functions as an external service used by GasTa!. The system}%
+
+\lineat{108}{206}{432}{10}{}{sends location, route, geocoding, autocomplete, and nearby-place requests as required by applicable}%
+
+\lineat{108}{224}{432}{10}{}{features. Google Maps Platform returns route distance, estimated travel time, readable location}%
+
+\lineat{108}{242}{432}{10}{}{information, place-search results, and nearby fuel station information. These outputs support the}%
+
+\lineat{108}{260}{284}{10}{}{Trip Cost Optimizer and Fuel Station Recommendation features.}%
+
+\lineat{123}{278}{417}{10}{}{Fuel Station Recommendation combines nearby station information with the best applicable}%
+
+\lineat{108}{296}{432}{10}{}{price source available within GasTa!. Verified community reports may provide station-specific prices,}%
+
+\lineat{108}{314}{432}{10}{}{while DOE area- or regional-level prices may be presented as clearly identified estimates when exact}%
+
+\lineat{108}{332}{164}{10}{}{station-specific prices are unavailable.}%
+
+\lineat{123}{350}{417}{10}{}{Unlike the previous proposed design, a dedicated Administrator is not represented as an external}%
+
+\lineat{108}{368}{432}{10}{}{actor in the current Context-Level Data Flow Diagram because GasTa! does not provide a separate}%
+
+\lineat{108}{385}{432}{10}{}{in-application administrator interface for managing users or the vehicle database. System mainte-}%
+
+\lineat{108}{403}{432}{10}{}{nance activities such as monitoring ETL workflows, reviewing backend information, and maintaining}%
+
+\lineat{108}{421}{432}{10}{}{database configuration are performed through external development and backend tools rather than}%
+
+\lineat{108}{439}{172}{10}{}{through normal application interaction.}%
+
+\lineat{123}{457}{417}{10}{}{The Context-Level Data Flow Diagram therefore focuses on the three external entities directly}%
+
+\lineat{108}{475}{432}{10}{}{involved in the system’s operational data exchanges: the User, the Department of Energy, and the}%
+
+\lineat{108}{493}{102}{10}{}{Google Maps Platform.}%
+
+}
+
+
+
+% PDF page 79
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{66}%
+
+\lineat{108}{115}{28}{12}{\bfseries}{4.2.4}%
+
+\lineat{149}{115}{167}{12}{\bfseries}{Data Flow Diagram, Level 1}%
+
+
+
+\lineat{108}{493}{432}{10}{}{The Level 1 Data Flow Diagram decomposes the GasTa! Transportation Cost Decision Support}%
+
+\lineat{108}{511}{432}{10}{}{System into its major internal processes, data stores, external entities, and data exchanges. It}%
+
+\lineat{108}{529}{432}{10}{}{expands the Context-Level Data Flow Diagram by showing how information is processed within the}%
+
+\lineat{108}{547}{222}{10}{}{system before being stored or returned to the user.}%
+
+\lineat{123}{565}{417}{10}{}{The first major process is 1.0 User Authentication and Profile Management. The user submits}%
+
+\lineat{108}{583}{432}{10}{}{registration or login information to the system, which is processed through Supabase Authentication.}%
+
+\lineat{108}{601}{432}{10}{}{Authentication results are returned to the user, while application-specific profile information is}%
+
+\lineat{108}{619}{432}{10}{}{maintained separately in the user profile data store. Password credentials are handled by Supabase}%
+
+\lineat{108}{637}{317}{10}{}{Authentication and are not stored in a normal GasTa! application table.}%
+
+\lineat{123}{655}{417}{10}{}{The second major process is 2.0 DOE Fuel Price Acquisition and Monitoring. The Department}%
+
+}
+
+
+
+% PDF page 80
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{67}%
+
+\lineat{108}{116}{432}{10}{}{of Energy serves as the official external source of weekly pump price bulletins. The automated}%
+
+\lineat{108}{134}{432}{10}{}{ETL pipeline retrieves the available DOE bulletin documents, extracts and normalizes fuel price}%
+
+\lineat{108}{152}{432}{10}{}{information, validates the resulting records, and stores the structured information in the Fuel Price}%
+
+\lineat{108}{170}{432}{10}{}{Bulletin and Fuel Prices data stores. DOE fuel price records are organized according to bulletin}%
+
+\lineat{108}{188}{432}{10}{}{period, region, oil company, fuel type, and available area rather than individual fuel station branches.}%
+
+\lineat{123}{206}{417}{10}{}{The Fuel Price Monitoring process retrieves these records to provide the user with current and}%
+
+\lineat{108}{224}{432}{10}{}{historical fuel price information, company comparisons, regional and area-based filtering, bulletin}%
+
+\lineat{108}{242}{320}{10}{}{coverage information, freshness status, and Fuel Price Recommendations.}%
+
+\lineat{123}{260}{417}{10}{}{The third major process is 3.0 Community Fuel Price Reporting and Verification. Users may sub-}%
+
+\lineat{108}{278}{432}{10}{}{mit observed fuel prices for specific fuel stations and fuel types. These submissions are stored in the}%
+
+\lineat{108}{296}{432}{10}{}{Community Fuel Reports data store and remain separate from official DOE fuel price records. Other}%
+
+\lineat{108}{314}{432}{10}{}{eligible users may provide independent confirmation information, which is stored in the Community}%
+
+\lineat{108}{332}{432}{10}{}{Fuel Report Confirmations data store. Once a report satisfies the system’s verification requirements,}%
+
+\lineat{108}{350}{425}{10}{}{it may be treated as a trusted verified community price for applicable recommendation functions.}%
+
+\lineat{123}{368}{417}{10}{}{The fourth major process is 4.0 Fuel Station Recommendation. When the user requests nearby}%
+
+\lineat{108}{385}{432}{10}{}{refueling options, the system sends location and nearby-place requests to Google Maps Platform}%
+
+\lineat{108}{403}{36}{10}{}{services.}%
+
+\lineat{153}{403}{348}{10}{}{Google Maps returns nearby fuel station information and geographic details.}%
+
+\lineat{509}{403}{31}{10}{}{GasTa!}%
+
+\lineat{108}{421}{432}{10}{}{then combines this station information with applicable verified community prices and official DOE}%
+
+\lineat{108}{439}{172}{10}{}{regional or area-level price information.}%
+
+\lineat{123}{457}{417}{10}{}{Fresh verified community prices may provide station-specific price information. When an exact}%
+
+\lineat{108}{475}{432}{10}{}{verified station price is unavailable, DOE area- and brand-level or regional information may be used}%
+
+\lineat{108}{493}{193}{10}{}{as clearly identified estimates. Official DOE}%
+
+\lineat{305}{494}{56}{10}{}{fuel prices}%
+
+\lineat{364}{493}{176}{10}{}{are not directly linked to individual fuel}%
+
+\lineat{108}{511}{432}{10}{}{stations in the database; station matching and recommendation are performed through application}%
+
+\lineat{108}{529}{208}{10}{}{logic rather than a direct database relationship.}%
+
+\lineat{123}{547}{417}{10}{}{The fifth major process is 5.0 Trip Cost Optimization. The user submits trip information includ-}%
+
+\lineat{108}{565}{432}{10}{}{ing origin, destination, selected vehicle, and relative priorities for fuel cost and travel time. Google}%
+
+\lineat{108}{583}{432}{10}{}{Maps Platform provides route distance and estimated travel time. The system then retrieves the}%
+
+\lineat{108}{601}{432}{10}{}{best available fuel price according to the applicable price-source hierarchy and calculates estimated}%
+
+\lineat{108}{619}{271}{10}{}{transportation costs using the selected vehicle’s fuel efficiency.}%
+
+\lineat{123}{636}{417}{10}{}{The Trip Cost Optimizer applies the Simple Additive Weighting (SAW) method to evaluate and}%
+
+\lineat{108}{654}{432}{10}{}{rank transportation alternatives. The resulting transportation recommendation is returned to the}%
+
+}
+
+
+
+% PDF page 81
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{68}%
+
+\lineat{108}{116}{432}{10}{}{user. If the user chooses to save the trip configuration, it is stored in the Saved Trips data store.}%
+
+\lineat{108}{134}{432}{10}{}{Trips intentionally recorded as history are stored separately in the Trip Records data store. The}%
+
+\lineat{108}{152}{219}{10}{}{implemented system therefore maintains separate}%
+
+\lineat{332}{153}{56}{10}{}{saved trips}%
+
+\lineat{392}{152}{16}{10}{}{and}%
+
+\lineat{412}{153}{61}{10}{}{trip records}%
+
+\lineat{478}{152}{62}{10}{}{entities rather}%
+
+\lineat{108}{170}{132}{10}{}{than a single Trips data store.}%
+
+\lineat{123}{188}{417}{10}{}{The sixth major process is 6.0 Vehicle Management and Collaboration. Users may create and}%
+
+\lineat{108}{206}{432}{10}{}{manage vehicle profiles containing vehicle information such as brand, model, year, fuel type, and}%
+
+\lineat{108}{224}{432}{10}{}{fuel efficiency. Vehicle owners may also share vehicle access with other registered users. Sharing}%
+
+\lineat{108}{242}{432}{10}{}{relationships are stored separately and include roles such as Member, Driver, Operator, and Viewer.}%
+
+\lineat{123}{260}{417}{10}{}{The seventh major process is 7.0 Refill and Responsibility Management. Authorized users may}%
+
+\lineat{108}{278}{432}{10}{}{record fuel refills for a vehicle. Refill information includes the total refill amount, price per liter, fuel}%
+
+\lineat{108}{296}{432}{10}{}{quantity when available, fuel type, payer, recording user, and date of occurrence. Refill responsibility}%
+
+\lineat{108}{314}{432}{10}{}{may then be distributed among participating users through refill allocations. Allocation records}%
+
+\lineat{108}{332}{432}{10}{}{maintain the amount assigned to each user and their response status, such as pending, accepted,}%
+
+\lineat{108}{350}{94}{10}{}{rejected, or cancelled.}%
+
+\lineat{123}{368}{417}{10}{}{The eighth major process is 8.0 Fuel Budget Monitoring. Users may establish monthly fuel}%
+
+\lineat{108}{385}{432}{10}{}{budgets and warning thresholds. The system calculates confirmed monthly fuel spending using}%
+
+\lineat{108}{403}{432}{10}{}{accepted refill allocations associated with valid, non-voided refill records. Trip cost estimates remain}%
+
+\lineat{108}{421}{432}{10}{}{separate from confirmed fuel spending and are not automatically added to the actual monthly}%
+
+\lineat{108}{439}{432}{10}{}{expense total. The resulting budget status is displayed to the user through in-application indicators.}%
+
+\lineat{123}{457}{417}{10}{}{Unlike the previous proposed design, the Level 1 Data Flow Diagram does not contain a sep-}%
+
+\lineat{108}{475}{432}{10}{}{arate Administrator process for managing users or the vehicle database because GasTa! does not}%
+
+\lineat{108}{493}{432}{10}{}{implement a dedicated in-application administrator module. Operational maintenance activities are}%
+
+\lineat{108}{511}{355}{10}{}{handled separately through backend tools such as Supabase and GitHub Actions.}%
+
+\lineat{123}{529}{417}{10}{}{Overall, the Level 1 Data Flow Diagram demonstrates how GasTa! transforms official DOE}%
+
+\lineat{108}{547}{432}{10}{}{fuel price documents, community-generated station prices, external mapping information, vehicle}%
+
+\lineat{108}{565}{432}{10}{}{records, trip parameters, refill information, and user-defined budget settings into structured fuel}%
+
+\lineat{108}{583}{432}{10}{}{monitoring, fuel station recommendations, transportation recommendations, collaboration records,}%
+
+\lineat{108}{601}{218}{10}{}{refill responsibilities, and fuel budget information.}%
+
+}
+
+
+
+% PDF page 82
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{69}%
+
+\lineat{108}{115}{28}{12}{\bfseries}{4.2.5}%
+
+\lineat{149}{115}{103}{12}{\bfseries}{Activity Diagram}%
+
+
+
+}
+
+
+
+% PDF page 83
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{70}%
+
+\lineat{108}{116}{432}{10}{}{The Authentication Activity Diagram illustrates the sequence of activities involved in user registra-}%
+
+\lineat{108}{134}{432}{10}{}{tion and login within the GasTa! system. The process begins when the user opens the application}%
+
+\lineat{108}{152}{220}{10}{}{and is presented with the authentication interface.}%
+
+\lineat{123}{170}{417}{10}{}{If the user already has an account, the user enters the required login credentials and submits}%
+
+\lineat{108}{188}{432}{10}{}{the login request. Supabase Authentication validates the submitted credentials. If authentication}%
+
+\lineat{108}{206}{432}{10}{}{succeeds, the system establishes the authenticated session and grants access to the GasTa! applica-}%
+
+\lineat{108}{224}{432}{10}{}{tion. If authentication fails, the system displays an appropriate error message and allows the user}%
+
+\lineat{108}{242}{225}{10}{}{to correct the submitted information and try again.}%
+
+\lineat{123}{260}{417}{10}{}{If the user does not yet have an account, the user proceeds to registration and enters the required}%
+
+\lineat{108}{278}{92}{10}{}{account information.}%
+
+\lineat{209}{278}{331}{10}{}{The system validates the submitted registration details before requesting}%
+
+\lineat{108}{296}{432}{10}{}{account creation through Supabase Authentication. If validation or account creation fails, the system}%
+
+\lineat{108}{314}{432}{10}{}{displays the corresponding error and allows the user to correct the information. When registration}%
+
+\lineat{108}{332}{432}{10}{}{succeeds, the system creates or associates the corresponding GasTa! profile information and allows}%
+
+\lineat{108}{350}{165}{10}{}{the user to proceed to authentication.}%
+
+\lineat{123}{368}{417}{10}{}{Authentication credentials, including user passwords, are handled by Supabase Authentication}%
+
+\lineat{108}{385}{432}{10}{}{and are not stored directly in the GasTa! application profile table. The workflow ensures that}%
+
+\lineat{108}{403}{432}{10}{}{protected system functions and user-specific records are accessible only through an authenticated}%
+
+\lineat{108}{421}{32}{10}{}{session.}%
+
+}
+
+
+
+% PDF page 84
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{71}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Trip Cost Optimizer Activity Diagram illustrates the sequence of activities performed when}%
+
+\lineat{108}{658}{432}{10}{}{a user requests a transportation cost recommendation. The process begins when the user opens}%
+
+}
+
+
+
+% PDF page 85
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{72}%
+
+\lineat{108}{116}{432}{10}{}{the Trip Cost Optimizer and provides the required trip information, including origin, destination,}%
+
+\lineat{108}{134}{405}{10}{}{applicable vehicle information, and the relative priority assigned to fuel cost and travel time.}%
+
+\lineat{123}{152}{417}{10}{}{The system validates the required trip inputs and requests route information from Google Maps}%
+
+\lineat{108}{170}{432}{10}{}{Platform. The returned route distance and estimated travel time are used in the transportation}%
+
+\lineat{108}{188}{54}{10}{}{calculations.}%
+
+\lineat{123}{206}{417}{10}{}{For an applicable own-vehicle calculation, the system retrieves the selected vehicle’s fuel efficiency}%
+
+\lineat{108}{224}{432}{10}{}{and determines the best available fuel price. Fuel-price selection follows the hierarchy of a manually}%
+
+\lineat{108}{242}{432}{10}{}{entered trip fuel price, fresh verified community fuel price, DOE area-level fuel price, and DOE}%
+
+\lineat{108}{260}{432}{10}{}{regional fuel price. If no valid price is available from these sources, the system indicates that fuel}%
+
+\lineat{108}{278}{432}{10}{}{price information is unavailable rather than automatically using the vehicle’s previous refill price.}%
+
+\lineat{108}{296}{57}{10}{}{The vehicle’s}%
+
+\lineat{168}{297}{86}{10}{}{last refill price}%
+
+\lineat{258}{296}{282}{10}{}{exists only as a cached/display value and is not the normal Trip}%
+
+\lineat{108}{314}{96}{10}{}{Cost Optimizer input.}%
+
+\lineat{123}{332}{417}{10}{}{The system calculates the estimated fuel cost and constructs the applicable transportation alter-}%
+
+\lineat{108}{350}{432}{10}{}{natives. Fuel cost and travel time are normalized and evaluated using the Simple Additive Weighting}%
+
+\lineat{108}{368}{432}{10}{}{(SAW) method according to the user’s selected priority weights. The system then ranks the trans-}%
+
+\lineat{108}{385}{432}{10}{}{portation alternatives and displays the recommended mode together with the relevant trip estimates.}%
+
+\lineat{123}{403}{417}{10}{}{After viewing the result, the user may choose to save the trip configuration for future recalcula-}%
+
+\lineat{108}{421}{206}{10}{}{tion. Saved trip configurations are stored in the}%
+
+\lineat{316}{422}{56}{10}{}{saved trips}%
+
+\lineat{375}{421}{165}{10}{}{data store. Trip History is maintained}%
+
+\lineat{108}{439}{83}{10}{}{separately through}%
+
+\lineat{196}{440}{61}{10}{}{trip records}%
+
+\lineat{262}{439}{278}{10}{}{and contains trips intentionally logged by the user; therefore,}%
+
+\lineat{108}{457}{355}{10}{}{saving a trip does not automatically mean that it becomes a Trip History record.}%
+
+}
+
+
+
+% PDF page 86
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{73}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Fuel Price Monitoring Activity Diagram illustrates the process of viewing, filtering, and}%
+
+\lineat{108}{658}{268}{10}{}{comparing official DOE fuel price information within GasTa!.}%
+
+}
+
+
+
+% PDF page 87
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{74}%
+
+\lineat{123}{116}{417}{10}{}{The process begins when the user opens the Fuel Price Dashboard. The system retrieves the}%
+
+\lineat{108}{134}{432}{10}{}{latest available processed DOE bulletin and corresponding fuel price records from the database. The}%
+
+\lineat{108}{152}{432}{10}{}{dashboard presents the applicable bulletin coverage period together with a freshness indicator so}%
+
+\lineat{108}{170}{382}{10}{}{that the user can determine whether the official price period is current or already stale.}%
+
+\lineat{123}{188}{417}{10}{}{The user may filter the displayed information by region, fuel type, oil company, and available}%
+
+\lineat{108}{206}{432}{10}{}{Area. Area options are generated from the geographic values actually represented in the selected}%
+
+\lineat{108}{224}{207}{10}{}{DOE bulletin rather than from a fixed city list.}%
+
+\lineat{123}{242}{417}{10}{}{When the user selects an Area that is available in the bulletin, the system retrieves the corre-}%
+
+\lineat{108}{260}{432}{10}{}{sponding area-level DOE prices. When the user’s location or selected city is not represented by an}%
+
+\lineat{108}{278}{432}{10}{}{area-level DOE record, the system may present the clearly identified region-wide DOE price instead.}%
+
+\lineat{123}{296}{417}{10}{}{The user may also review historical bulletin information and compare prices among oil companies.}%
+
+\lineat{108}{314}{432}{10}{}{The system retrieves the applicable records and presents the comparison or historical results through}%
+
+\lineat{108}{332}{432}{10}{}{the dashboard. This workflow allows users to distinguish the latest available official DOE information}%
+
+\lineat{108}{350}{432}{10}{}{from real-time station prices while providing transparent information regarding geographic coverage}%
+
+\lineat{108}{368}{139}{10}{}{and bulletin freshness. DOE fuel}%
+
+\lineat{247}{371}{4}{7}{\itshape}{p}%
+
+\lineat{252}{368}{555}{10}{\itshape}{ricesrepresentbulletin, region, company, f ueltype, andoptionalareainf ormationanddonotrepresentindividualstationbranches.}%
+
+}
+
+
+
+% PDF page 88
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{75}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Fuel Station Recommendation Activity Diagram illustrates the proposed sequence for iden-}%
+
+\lineat{108}{658}{432}{10}{}{tifying practical nearby refueling options based on location, available fuel-price information, and}%
+
+}
+
+
+
+% PDF page 89
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{76}%
+
+\lineat{108}{116}{103}{10}{}{price-source confidence.}%
+
+\lineat{123}{134}{417}{10}{}{The process begins when the user opens the Fuel Station Recommendation function and provides}%
+
+\lineat{108}{152}{432}{10}{}{or authorizes a location. The system requests nearby fuel station information from Google Maps}%
+
+\lineat{108}{170}{354}{10}{}{Platform and retrieves applicable station records and available price information.}%
+
+\lineat{123}{188}{417}{10}{}{For each nearby station, the system first determines whether a fresh verified community fuel}%
+
+\lineat{108}{206}{432}{10}{}{price is associated with that exact station and selected fuel type. When a verified station-specific}%
+
+\lineat{108}{224}{317}{10}{}{price is available, the system identifies it as a Verified Community Price.}%
+
+\lineat{123}{242}{417}{10}{}{If an exact verified station-specific price is unavailable, the system determines whether applicable}%
+
+\lineat{108}{260}{432}{10}{}{DOE area- and brand-level fuel price information can be associated with the station. When such}%
+
+\lineat{108}{278}{432}{10}{}{information is available, it is presented as a DOE Area/Brand Estimate. If area-level information}%
+
+\lineat{108}{296}{432}{10}{}{is unavailable but applicable regional information exists, the system may use a DOE Region-Wide}%
+
+\lineat{108}{314}{42}{10}{}{Estimate.}%
+
+\lineat{123}{332}{417}{10}{}{When no reliable price information is available for a station, the system indicates that the Exact}%
+
+\lineat{108}{350}{364}{10}{}{Branch Price is Unavailable rather than inventing or assuming a branch-level price.}%
+
+\lineat{123}{368}{417}{10}{}{Station recommendations are evaluated according to price-source confidence, available fuel price,}%
+
+\lineat{108}{385}{432}{10}{}{and proximity. Verified station-specific community information is considered more geographically}%
+
+\lineat{108}{403}{432}{10}{}{precise than DOE area- or regional-level estimates. Within the same source-confidence level, lower}%
+
+\lineat{108}{421}{380}{10}{}{available prices may be prioritized, with proximity used to distinguish suitable options.}%
+
+\lineat{123}{439}{417}{10}{}{The system then displays the recommended nearby stations together with the price source and}%
+
+\lineat{108}{457}{432}{10}{}{level of precision. The system does not treat DOE regional or area-level company prices as exact}%
+
+\lineat{108}{475}{432}{10}{}{individual branch prices, and Fuel Station Recommendation does not use the SAW method applied}%
+
+\lineat{108}{493}{159}{10}{}{by the Trip Cost Optimizer. DOE}%
+
+\lineat{271}{494}{56}{10}{}{fuel prices}%
+
+\lineat{332}{493}{35}{10}{}{have no}%
+
+\lineat{372}{494}{51}{10}{}{station id}%
+
+\lineat{427}{493}{9}{10}{}{or}%
+
+\lineat{441}{494}{61}{10}{}{station name}%
+
+\lineat{502}{493}{38}{10}{}{; station}%
+
+\lineat{108}{511}{432}{10}{}{association is performed by application logic rather than by a direct DOE price-to-station database}%
+
+\lineat{108}{529}{54}{10}{}{relationship.}%
+
+}
+
+
+
+% PDF page 90
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{77}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Submit Fuel Price Report Activity Diagram illustrates the process performed when a user}%
+
+\lineat{108}{658}{270}{10}{}{contributes a station-specific fuel price observation to GasTa!.}%
+
+}
+
+
+
+% PDF page 91
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{78}%
+
+\lineat{123}{116}{417}{10}{}{The process begins when the authenticated user opens the Community Fuel Price Reporting}%
+
+\lineat{108}{134}{432}{10}{}{function. The user selects or identifies the applicable fuel station, selects the fuel type, enters the}%
+
+\lineat{108}{152}{278}{10}{}{observed fuel price, and may provide optional supporting notes.}%
+
+\lineat{123}{170}{417}{10}{}{The system validates the submitted information. If required data is missing or invalid, the system}%
+
+\lineat{108}{188}{369}{10}{}{displays an appropriate validation message and allows the user to correct the report.}%
+
+\lineat{123}{206}{277}{10}{}{If the report is valid, the system stores the submission in the}%
+
+\lineat{404}{207}{112}{10}{}{community fuel reports}%
+
+\lineat{521}{206}{19}{10}{}{data}%
+
+\lineat{108}{224}{228}{10}{}{store with an initial status of pending. The report’s}%
+
+\lineat{339}{225}{93}{10}{}{confirmation count}%
+
+\lineat{435}{224}{105}{10}{}{begins at zero (0), since}%
+
+\lineat{108}{242}{357}{10}{}{the original reporter’s submission does not count as an independent confirmation.}%
+
+\lineat{123}{260}{417}{10}{}{The system then displays confirmation that the community fuel price report has been submitted}%
+
+\lineat{108}{278}{282}{10}{}{successfully and is awaiting independent community verification.}%
+
+\lineat{123}{296}{418}{10}{}{This process keeps community-generated information separate from official DOE fuel price records}%
+
+\lineat{108}{314}{328}{10}{}{while allowing users to contribute more localized station-level observations.}%
+
+}
+
+
+
+% PDF page 92
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{79}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Verify Fuel Price Report Activity Diagram illustrates the process for validating a pending}%
+
+\lineat{108}{658}{172}{10}{}{community-submitted fuel price report.}%
+
+}
+
+
+
+% PDF page 93
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{80}%
+
+\lineat{123}{116}{417}{10}{}{The process begins when an eligible authenticated user views pending community fuel price}%
+
+\lineat{108}{134}{432}{10}{}{reports and selects a report associated with a specific fuel station and fuel type. The user compares}%
+
+\lineat{108}{152}{432}{10}{}{the submitted value with the actual pump price observed at the station and enters the independently}%
+
+\lineat{108}{170}{65}{10}{}{observed price.}%
+
+\lineat{123}{188}{417}{10}{}{The system first determines whether the user is allowed to confirm the report. A user cannot}%
+
+\lineat{108}{206}{382}{10}{}{confirm their own report, and the same user may confirm a particular report only once.}%
+
+\lineat{123}{224}{417}{10}{}{The system then checks whether the independently observed price falls within the permitted price}%
+
+\lineat{108}{242}{319}{10}{}{difference for confirmation. If the confirmation is valid, a record is stored in}%
+
+\lineat{429}{243}{154}{10}{}{community report confirmations}%
+
+\lineat{583}{242}{3}{10}{}{,}%
+
+\lineat{108}{260}{225}{10}{}{and the report’s confirmation count is incremented.}%
+
+\lineat{123}{278}{417}{10}{}{If the report has fewer than three valid independent confirmations, its verification process remains}%
+
+\lineat{108}{296}{432}{10}{}{incomplete. When the report reaches the required threshold of three independent valid confirmations,}%
+
+\lineat{108}{314}{356}{10}{}{the system changes the report status to verified and records the verification time.}%
+
+\lineat{123}{332}{417}{10}{}{If conflicting information is detected during the verification process, the report may be moved}%
+
+\lineat{108}{350}{17}{10}{}{to a}%
+
+\lineat{128}{350}{61}{10}{}{needs review}%
+
+\lineat{193}{350}{252}{10}{}{state rather than being treated as a trusted verified price.}%
+
+\lineat{123}{368}{417}{10}{}{Once verified, the report becomes eligible to appear as a fresh verified community price. Verified}%
+
+\lineat{108}{385}{432}{10}{}{station-specific prices remain available through the fresh verified price view for the defined seven-}%
+
+\lineat{108}{403}{432}{10}{}{day freshness window and may be used by applicable Fuel Price Recommendation and Fuel Station}%
+
+\lineat{108}{421}{121}{10}{}{Recommendation functions.}%
+
+}
+
+
+
+% PDF page 94
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{81}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Personal Fuel Budget Planner Activity Diagram illustrates the sequence of activities involved}%
+
+\lineat{108}{658}{263}{10}{}{in establishing and monitoring a user’s monthly fuel budget.}%
+
+}
+
+
+
+% PDF page 95
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{82}%
+
+\lineat{123}{116}{417}{10}{}{The process begins when the user opens the Fuel Budget Planner. The user selects the applicable}%
+
+\lineat{108}{134}{432}{10}{}{month and year and enters a monthly fuel budget limit. The system stores the budget together with}%
+
+\lineat{108}{152}{432}{10}{}{the configured warning threshold, which defaults to 80 percent unless another supported value is}%
+
+\lineat{108}{170}{48}{10}{}{configured.}%
+
+\lineat{123}{188}{417}{10}{}{When the budget information is viewed, the system calculates the user’s confirmed actual fuel}%
+
+\lineat{108}{206}{432}{10}{}{spending for the selected month. Actual fuel spending is derived from the user’s accepted refill}%
+
+\lineat{108}{224}{432}{10}{}{allocations associated with refills that have not been voided and whose occurrence dates fall within}%
+
+\lineat{108}{242}{268}{10}{}{the selected month. The system does not maintain a stored}%
+
+\lineat{380}{243}{103}{10}{}{accumulated spending}%
+
+\lineat{487}{242}{53}{10}{}{value in the}%
+
+\lineat{108}{260}{82}{10}{}{fuel budget record.}%
+
+\lineat{123}{278}{417}{10}{}{The system compares the calculated actual spending with the configured budget limit and warn-}%
+
+\lineat{108}{296}{432}{10}{}{ing threshold. It then presents the resulting budget status through in-application indicators. If}%
+
+\lineat{108}{314}{432}{10}{}{spending approaches or exceeds the configured threshold or budget limit, the interface displays the}%
+
+\lineat{108}{332}{131}{10}{}{corresponding warning status.}%
+
+\lineat{123}{350}{417}{10}{}{Estimated own-vehicle trip spending may be presented separately as supplementary information}%
+
+\lineat{108}{368}{227}{10}{}{but is not added to confirmed actual refill spending.}%
+
+\lineat{123}{385}{417}{10}{}{The user may review the current spending information and modify the monthly budget when nec-}%
+
+\lineat{108}{403}{432}{10}{}{essary. The workflow assists the user in monitoring confirmed fuel responsibilities without treating}%
+
+\lineat{108}{421}{172}{10}{}{estimated trip costs as actual expenses.}%
+
+}
+
+
+
+% PDF page 96
+
+\manuscriptpage{%
+
+
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{83}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Vehicle Profile Management Activity Diagram illustrates the sequence of activities involved}%
+
+\lineat{108}{658}{226}{10}{}{in adding and managing a vehicle profile in GasTa!.}%
+
+}
+
+
+
+% PDF page 97
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{84}%
+
+\lineat{123}{116}{417}{10}{}{The process begins when the user opens Vehicle Profile Management and chooses to add a}%
+
+\lineat{108}{134}{432}{10}{}{vehicle. The user provides or selects vehicle information such as brand, model, year, fuel type, and}%
+
+\lineat{108}{152}{61}{10}{}{fuel efficiency.}%
+
+\lineat{123}{170}{149}{10}{}{The system may use the predefined}%
+
+\lineat{274}{171}{77}{10}{}{vehicle catalog}%
+
+\lineat{353}{170}{187}{10}{}{to provide vehicle information and standard}%
+
+\lineat{108}{188}{432}{10}{}{fuel-efficiency values when a matching catalog record is available. The user may also maintain the}%
+
+\lineat{108}{206}{432}{10}{}{applicable vehicle details required by the system. The selected fuel efficiency is stored with the}%
+
+\lineat{108}{224}{432}{10}{}{user’s vehicle profile and is subsequently used in applicable Trip Cost Optimizer calculations. The}%
+
+\lineat{108}{242}{432}{10}{}{implemented schema supports both a reference to the catalog and user-specific vehicle information.}%
+
+\lineat{123}{260}{417}{10}{}{If the submitted vehicle information is invalid or incomplete, the system displays a validation}%
+
+\lineat{108}{278}{432}{10}{}{message and allows the user to correct the values. If validation succeeds, the system stores the}%
+
+\lineat{108}{296}{305}{10}{}{vehicle profile and associates it with the authenticated user’s account.}%
+
+\lineat{123}{314}{417}{10}{}{After saving, the system updates the user’s vehicle list and makes the vehicle available to ap-}%
+
+\lineat{108}{332}{432}{10}{}{plicable GasTa! functions, including Trip Cost Optimization, vehicle collaboration, refill recording,}%
+
+\lineat{108}{350}{173}{10}{}{and related fuel-management processes.}%
+
+}
+
+
+
+% PDF page 98
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{85}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Vehicle Sharing and Collaboration Activity Diagram illustrates the process of granting and}%
+
+\lineat{108}{658}{268}{10}{}{managing another user’s access to a vehicle profile in GasTa!.}%
+
+}
+
+
+
+% PDF page 99
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{86}%
+
+\lineat{123}{116}{417}{10}{}{The process begins when the vehicle owner opens the Vehicle Sharing and Collaboration function}%
+
+\lineat{108}{134}{432}{10}{}{and selects one of their owned vehicles. The owner enters the collaborator’s registered email address}%
+
+\lineat{108}{152}{432}{10}{}{and assigns an applicable role. Supported collaboration roles include Member, Driver, Operator,}%
+
+\lineat{108}{170}{52}{10}{}{and Viewer.}%
+
+\lineat{123}{188}{417}{10}{}{The system verifies that the requesting user is the owner of the selected vehicle and searches for}%
+
+\lineat{108}{206}{432}{10}{}{the intended collaborator using the registered account information. If the collaborator cannot be}%
+
+\lineat{108}{224}{432}{10}{}{found or the requesting user is not authorized to manage sharing for the vehicle, the system displays}%
+
+\lineat{108}{242}{301}{10}{}{an appropriate message and does not create the sharing relationship.}%
+
+\lineat{123}{260}{342}{10}{}{If the collaborator is valid, the system records the sharing relationship in the}%
+
+\lineat{468}{261}{72}{10}{}{vehicle shares}%
+
+\lineat{108}{278}{432}{10}{}{data store. The selected role determines the collaborator’s permitted level of access. Active shared}%
+
+\lineat{108}{296}{432}{10}{}{users may view the shared vehicle, while users assigned as Member, Driver, or Operator may par-}%
+
+\lineat{108}{314}{370}{10}{}{ticipate in applicable refill-related functions. A Viewer is limited to read-only access.}%
+
+\lineat{123}{332}{417}{10}{}{The vehicle owner may later review the current collaborators and their assigned roles. When}%
+
+\lineat{108}{350}{432}{10}{}{access should no longer be provided, the owner may revoke the collaborator’s access. Revocation is}%
+
+\lineat{108}{368}{432}{10}{}{represented through the revoked state of the corresponding sharing record rather than by removing}%
+
+\lineat{108}{385}{207}{10}{}{the vehicle itself or changing vehicle ownership.}%
+
+\lineat{123}{403}{417}{10}{}{This workflow enables controlled collaboration around a shared vehicle while preserving the}%
+
+\lineat{108}{421}{312}{10}{}{authenticated vehicle owner as the primary owner of the vehicle profile.}%
+
+}
+
+
+
+% PDF page 100
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{87}%
+
+
+
+\lineat{123}{641}{417}{10}{}{The Refill and Refill Responsibility Management Activity Diagram illustrates the process of}%
+
+\lineat{108}{658}{432}{10}{}{recording a shared vehicle refill and assigning financial responsibility for the refill among eligible}%
+
+}
+
+
+
+% PDF page 101
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{88}%
+
+\lineat{108}{116}{24}{10}{}{users.}%
+
+\lineat{123}{134}{417}{10}{}{The process begins when an authorized user opens Refill Management and selects an applicable}%
+
+\lineat{108}{152}{432}{10}{}{vehicle. The user enters the required refill information, including the total refill amount, price per}%
+
+\lineat{108}{170}{432}{10}{}{liter, applicable fuel type, payer, and refill date. Liters, notes, and other supported refill details may}%
+
+\lineat{108}{188}{140}{10}{}{also be recorded when available.}%
+
+\lineat{123}{206}{417}{10}{}{The system verifies that the user has sufficient access to contribute refill information for the}%
+
+\lineat{108}{224}{432}{10}{}{selected vehicle. Vehicle owners and active collaborators with roles that permit refill contribution}%
+
+\lineat{108}{242}{362}{10}{}{may record refills, while read-only users are prevented from performing this action.}%
+
+\lineat{123}{260}{287}{10}{}{The system validates the refill information before storing it in the}%
+
+\lineat{413}{261}{77}{10}{}{vehicle refills}%
+
+\lineat{493}{260}{47}{10}{}{data store.}%
+
+\lineat{108}{278}{432}{10}{}{If the information is invalid or incomplete, the system displays a validation message and allows the}%
+
+\lineat{108}{296}{160}{10}{}{user to correct the submitted values.}%
+
+\lineat{123}{314}{417}{10}{}{After a refill has been saved, the refill responsibility may be divided among eligible users through}%
+
+\lineat{108}{332}{432}{10}{}{refill allocations. Responsibility is represented as an absolute monetary amount rather than as a}%
+
+\lineat{108}{350}{242}{10}{}{percentage. The system stores these assignments in the}%
+
+\lineat{353}{350}{93}{10}{}{refill allocations}%
+
+\lineat{449}{350}{47}{10}{}{data store.}%
+
+\lineat{123}{368}{417}{10}{}{When a refill allocation is assigned to the same user who created the allocation, the self-allocation}%
+
+\lineat{108}{385}{432}{10}{}{may be accepted automatically according to the implemented allocation logic. Allocations assigned}%
+
+\lineat{108}{403}{432}{10}{}{to other collaborators remain pending until the respective user responds. The assigned user may}%
+
+\lineat{108}{421}{432}{10}{}{accept or reject the allocation, while applicable allocation-management functions may also cancel}%
+
+\lineat{108}{439}{128}{10}{}{an allocation when necessary.}%
+
+\lineat{123}{457}{417}{10}{}{Accepted refill allocations associated with refills that have not been voided are used to determine}%
+
+\lineat{108}{475}{432}{10}{}{the user’s confirmed personal fuel spending. Rejected or cancelled allocations are excluded from}%
+
+\lineat{108}{493}{432}{10}{}{personal fuel-budget calculations. The physical payer identified in the refill record does not by itself}%
+
+\lineat{108}{511}{190}{10}{}{determine each user’s budget responsibility.}%
+
+\lineat{123}{529}{417}{10}{}{If a refill must later be invalidated, the system uses a soft-void process rather than deleting the}%
+
+\lineat{108}{547}{432}{10}{}{refill record. Voided refills and their applicable allocations are excluded from confirmed personal}%
+
+\lineat{108}{565}{60}{10}{}{fuel spending.}%
+
+\lineat{123}{583}{417}{10}{}{This workflow allows GasTa! to distinguish between the total cost of a shared refill, the individual}%
+
+\lineat{108}{601}{432}{10}{}{who physically paid for the refill, and the financial responsibility assigned to each participating user.}%
+
+}
+
+
+
+% PDF page 102
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{89}%
+
+\lineat{108}{113}{21}{14}{\bfseries}{4.3}%
+
+\lineat{145}{113}{245}{14}{\bfseries}{Testing and Validation Procedures}%
+
+\lineat{108}{146}{28}{12}{\bfseries}{4.3.1}%
+
+\lineat{149}{146}{107}{12}{\bfseries}{Needs Assessment}%
+
+\lineat{108}{172}{432}{10}{}{Prior to development, a needs assessment survey was conducted to validate the relevance of the}%
+
+\lineat{108}{190}{432}{10}{}{problem identified in Chapter 1 and to inform the prioritization of GasTa!’s proposed features. The}%
+
+\lineat{108}{207}{432}{10}{}{survey was administered to 28 respondents, predominantly private vehicle owners and drivers (27}%
+
+\lineat{108}{225}{432}{10}{}{of 28), with motorcycles as the most common vehicle type (21 of 28), based primarily in the Bicol}%
+
+\lineat{108}{243}{432}{10}{}{Region and the National Capital Region. The majority of respondents drove daily or near-daily (20}%
+
+\lineat{108}{261}{288}{10}{}{of 28 reported driving five or more days per week) and spent below}%
+
+\lineat{399}{259}{7}{10}{}{‘}%
+
+\lineat{406}{261}{134}{10}{}{1,000 weekly on fuel (18 of 28).}%
+
+\lineat{123}{279}{417}{10}{}{Respondents reported relying on inaccessible or informal sources for fuel price information: no}%
+
+\lineat{108}{297}{432}{10}{}{respondent reported using a dedicated fuel price monitoring application, with most depending in-}%
+
+\lineat{108}{315}{432}{10}{}{stead on gas station signage, word of mouth, or news reports. Half of all respondents (14 of 28)}%
+
+\lineat{108}{333}{432}{10}{}{reported not tracking their fuel expenses at all, while the remaining half tracked manually through}%
+
+\lineat{108}{351}{432}{10}{}{notebooks or mental arithmetic, with no respondent reporting the use of a digital tool or spreadsheet}%
+
+\lineat{108}{369}{432}{10}{}{for this purpose. When asked to rate the difficulty of keeping up with weekly fuel price changes on}%
+
+\lineat{108}{387}{432}{10}{}{a five-point scale, responses clustered at a moderate level of difficulty (16 of 28 rated this a 3), while}%
+
+\lineat{108}{405}{432}{10}{}{the perceived impact of recent fuel price volatility on respondents’ daily budgets skewed higher, with}%
+
+\lineat{108}{423}{211}{10}{}{15 of 28 respondents rating this impact a 4 or 5.}%
+
+\lineat{123}{441}{417}{10}{}{When asked which factors mattered most when deciding how to travel for a trip, fuel cost was the}%
+
+\lineat{108}{459}{432}{10}{}{most frequently selected factor (25 of 28 respondents), followed by travel time (22 of 28) and safety}%
+
+\lineat{108}{476}{432}{10}{}{(15 of 28), while vehicle wear and depreciation was selected least frequently (7 of 28). Based on these}%
+
+\lineat{108}{494}{432}{10}{}{findings and the need to ensure that every criterion could be measured objectively using reliable}%
+
+\lineat{108}{512}{432}{10}{}{data, the Trip Cost Optimizer adopts fuel cost and travel time as its Multi-Criteria Decision Analysis}%
+
+\lineat{108}{530}{432}{10}{}{(MCDA) criteria. Safety, although identified as an important consideration by many respondents, is}%
+
+\lineat{108}{548}{432}{10}{}{acknowledged as outside the scope of the current study due to the absence of a consistent quantitative}%
+
+\lineat{108}{566}{90}{10}{}{measurement model.}%
+
+\lineat{123}{584}{417}{10}{}{Respondents rated all seven proposed features favorably, with usefulness averages ranging nar-}%
+
+\lineat{108}{602}{432}{10}{}{rowly from 3.89 to 4.11 on a five-point scale, indicating that no proposed feature was perceived}%
+
+\lineat{108}{620}{432}{10}{}{as clearly unnecessary. However, when asked to select the single most valuable feature, responses}%
+
+\lineat{108}{638}{432}{10}{}{concentrated more distinctly around the Fuel Price Dashboard (8 of 28 respondents), followed by Au-}%
+
+\lineat{108}{656}{432}{10}{}{tomatic Weekly Price Updates (5 of 28), while Automatic Travel/Trip Tracking and Vehicle Profile}%
+
+}
+
+
+
+% PDF page 103
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{90}%
+
+\lineat{108}{116}{432}{10}{}{Management received the fewest selections (2 of 28 each). The pattern, together with the inde-}%
+
+\lineat{108}{134}{432}{10}{}{pendent technical risk associated with continuous background location tracking and an unvalidated}%
+
+\lineat{108}{152}{432}{10}{}{idle-fuel consumption model discussed in Chapter 1.4, supported the decision to classify Automatic}%
+
+\lineat{108}{170}{432}{10}{}{Travel/Trip Tracking outside the current scope of the system, while Vehicle Profile Management}%
+
+\lineat{108}{188}{432}{10}{}{was retained as a secondary feature necessary to support the Trip Cost Optimizer’s vehicle-specific}%
+
+\lineat{108}{206}{54}{10}{}{calculations.}%
+
+\lineat{123}{224}{417}{10}{}{Finally, adoption intent was strongly positive, with all 28 respondents indicating willingness to}%
+
+\lineat{108}{242}{432}{10}{}{use a free tool of this kind regularly, 19 of whom responded ”Yes, definitely.” The most frequently}%
+
+\lineat{108}{260}{432}{10}{}{cited concern was data privacy (raised by 16 of 28 respondents, either alone or in combination with}%
+
+\lineat{108}{278}{432}{10}{}{other concerns), which is addressed through the data protection principles discussed in this chapter’s}%
+
+\lineat{108}{296}{432}{10}{}{research ethics considerations and through Supabase’s authentication-based access control described}%
+
+\lineat{108}{314}{58}{10}{}{in Chapter 3.}%
+
+\lineat{123}{332}{417}{10}{}{The 28 respondents were recruited through purposive convenience sampling, targeting individ-}%
+
+\lineat{108}{350}{432}{10}{}{uals personally known to the proponents who owned or regularly operated private vehicles, with}%
+
+\lineat{108}{368}{432}{10}{}{recruitment conducted through direct contact and online messaging. While the sample size is not}%
+
+\lineat{108}{385}{432}{10}{}{statistically representative of the broader Filipino motorist population (estimated at over 10 mil-}%
+
+\lineat{108}{403}{432}{10}{}{lion registered vehicles), it is appropriate for a pre-development needs assessment at the proposal}%
+
+\lineat{108}{421}{432}{10}{}{stage, where the goal is to validate the relevance of the identified problem and inform feature pri-}%
+
+\lineat{108}{439}{432}{10}{}{oritization rather than to produce generalizable prevalence estimates. The approach is consistent}%
+
+\lineat{108}{457}{432}{10}{}{with established practice in pre-development needs assessment for student capstone research, where}%
+
+\lineat{108}{475}{432}{10}{}{purposive sampling targeting the primary user group is accepted as sufficient to surface dominant}%
+
+\lineat{108}{493}{432}{10}{}{usage patterns and unmet needs prior to system design. The convergence of findings across inde-}%
+
+\lineat{108}{511}{432}{10}{}{pendent survey items—zero respondents using a dedicated fuel price app, zero using digital tracking}%
+
+\lineat{108}{529}{432}{10}{}{tools, and unanimous (100\%) adoption intent—suggests that the core problem and feature set iden-}%
+
+\lineat{108}{547}{432}{10}{}{tified through the sample are unlikely to be overturned by a larger sample, though the proponents}%
+
+\lineat{108}{565}{254}{10}{}{acknowledge this as a direction for future validation work.}%
+
+\lineat{123}{583}{417}{10}{}{The privacy concerns raised by respondents are addressed through: (1) storing all user data in}%
+
+\lineat{108}{601}{432}{10}{}{Supabase with row-level security policies that isolate each user’s data, (2) not collecting or storing}%
+
+\lineat{108}{619}{432}{10}{}{GPS location history beyond user-entered trip origins and destinations, and (3) providing a clear}%
+
+\lineat{108}{636}{278}{10}{}{privacy policy accessible within the application’s settings menu.}%
+
+}
+
+
+
+% PDF page 104
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{91}%
+
+\lineat{108}{115}{28}{12}{\bfseries}{4.3.2}%
+
+\lineat{149}{115}{143}{12}{\bfseries}{System Acceptance Test}%
+
+\lineat{108}{141}{432}{10}{}{Following development, a System Acceptance Test will be conducted to determine whether GasTa!}%
+
+\lineat{108}{159}{432}{10}{}{meets its intended functional requirements as defined in Chapter 1.3. Test scenarios will be designed}%
+
+\lineat{108}{177}{432}{10}{}{around each of the system’s modules, including the Fuel Price Monitoring module, the Trip Cost}%
+
+\lineat{108}{195}{432}{10}{}{Optimizer, Vehicle Profile Management, and the Personal Fuel Budget Planner. Each module will}%
+
+\lineat{108}{213}{432}{10}{}{be evaluated against defined acceptance criteria: the Fuel Price Monitoring module must correctly}%
+
+\lineat{108}{230}{432}{10}{}{display current and historical DOE-sourced prices filtered by region, fuel type, and oil company with}%
+
+\lineat{108}{248}{432}{10}{}{no data mismatches against the source bulletin; the Trip Cost Optimizer must return a ranked SAW-}%
+
+\lineat{108}{266}{432}{10}{}{based transport mode recommendation within five seconds of user input submission on a standard}%
+
+\lineat{108}{284}{432}{10}{}{mobile device; Vehicle Profile Management must correctly store, retrieve, and auto-fill fuel efficiency}%
+
+\lineat{108}{302}{432}{10}{}{values for all registered vehicle entries; and the Personal Fuel Budget Planner must accurately}%
+
+\lineat{108}{320}{432}{10}{}{calculate cumulative fuel spending from trip records and trigger a budget alert notification when}%
+
+\lineat{108}{338}{432}{10}{}{the user’s spending reaches or exceeds the defined monthly limit. A module is considered accepted}%
+
+\lineat{108}{356}{274}{10}{}{when all its defined test scenarios pass without critical defects.}%
+
+\lineat{123}{374}{417}{10}{}{Acceptance testing will be conducted with participants representative of the system’s intended}%
+
+\lineat{108}{392}{432}{10}{}{users, namely Filipino vehicle owners, drivers, and small transport operators, who will perform a}%
+
+\lineat{108}{410}{432}{10}{}{defined set of tasks within the application and report whether each function behaved as expected.}%
+
+\lineat{108}{428}{431}{10}{}{Results from the testing phase will be used to identify and resolve defects prior to final evaluation.}%
+
+\lineat{123}{446}{417}{10}{}{The five-second response threshold set for the Trip Cost Optimizer is derived from established}%
+
+\lineat{108}{464}{432}{10}{}{mobile application usability research, which identifies response times exceeding five seconds as the}%
+
+\lineat{108}{482}{432}{10}{}{point at which users begin to lose focus and perceive the system as slow, as documented in Nielsen’s}%
+
+\lineat{108}{499}{432}{10}{}{foundational response time guidelines. The threshold is therefore grounded in user experience stan-}%
+
+\lineat{108}{517}{432}{10}{}{dards rather than arbitrary selection, and reflects the minimum acceptable performance level for a}%
+
+\lineat{108}{535}{432}{10}{}{recommendation function that users are expected to invoke frequently during active trip planning.}%
+
+\lineat{108}{553}{432}{10}{}{The web-based mirror application shares the same Supabase backend and TypeScript business logic}%
+
+\lineat{108}{571}{432}{10}{}{as the Android application and will be evaluated against the same functional acceptance criteria,}%
+
+\lineat{108}{589}{423}{10}{}{with any platform-specific rendering or performance differences noted as part of the SAT results.}%
+
+}
+
+
+
+% PDF page 105
+
+\manuscriptpage{%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{92}%
+
+\lineat{108}{115}{28}{12}{\bfseries}{4.3.3}%
+
+\lineat{149}{115}{174}{12}{\bfseries}{System Usability Scale (SUS)}%
+
+\lineat{108}{141}{432}{10}{}{To evaluate the usability of GasTa!, a System Usability Scale assessment will be administered to}%
+
+\lineat{108}{159}{432}{10}{}{participants following the System Acceptance Test. The SUS is a widely used, ten-item Likert-}%
+
+\lineat{108}{177}{432}{10}{}{scale questionnaire that produces a standardized usability score, allowing the system’s ease of use,}%
+
+\lineat{108}{195}{399}{10}{}{learnability, and overall user satisfaction to be measured against an established benchmark.}%
+
+\lineat{123}{213}{417}{10}{}{A minimum SUS score of 68 is set as the acceptance threshold for the study, corresponding to}%
+
+\lineat{108}{230}{432}{10}{}{the established industry benchmark for average usability as defined by Bangor, Kortum, and Miller}%
+
+\lineat{108}{248}{432}{10}{}{(2009). Scores below 68 will be treated as indicators of usability deficiencies requiring remediation}%
+
+\lineat{108}{266}{432}{10}{}{before the system is considered complete. The post-development SUS evaluation will be administered}%
+
+\lineat{108}{284}{432}{10}{}{to a purposive sample of Filipino vehicle owners, drivers, and commuters consistent in profile with}%
+
+\lineat{108}{302}{432}{10}{}{the needs assessment respondents, with a minimum target of 20 participants to provide a stable SUS}%
+
+\lineat{108}{320}{64}{10}{}{score estimate.}%
+
+\lineat{123}{338}{417}{10}{}{Participants will rate statements such as their likelihood of using the system frequently, whether}%
+
+\lineat{108}{356}{432}{10}{}{the system felt unnecessarily complex, and their confidence in using the system, each on a five-point}%
+
+\lineat{108}{374}{432}{10}{}{scale ranging from Strongly Disagree to Strongly Agree. The resulting scores will be aggregated to}%
+
+\lineat{108}{392}{432}{10}{}{produce an overall SUS score, providing empirical evidence of the system’s usability and identifying}%
+
+\lineat{108}{410}{366}{10}{}{specific areas that may require refinement before the system is considered complete.}%
+
+\lineat{108}{449}{21}{14}{\bfseries}{4.4}%
+
+\lineat{145}{449}{88}{14}{\bfseries}{Gantt Chart}%
+
+\lineat{108}{480}{432}{10}{}{The Gantt Chart presents the timeline of activities undertaken and planned for the design, devel-}%
+
+\lineat{108}{497}{432}{10}{}{opment, and evaluation of the proposed GasTa! system. It illustrates the chronological sequence of}%
+
+\lineat{108}{515}{384}{10}{}{major project tasks and corresponding milestones throughout the duration of the study.}%
+
+\lineat{123}{533}{417}{10}{}{Prior to the Proposal Defense, the proponents completed the topic selection, conducted the needs}%
+
+\lineat{108}{551}{432}{10}{}{assessment, reviewed related literature, gathered and analyzed system requirements, and prepared}%
+
+\lineat{108}{569}{432}{10}{}{Chapters 1 to 3 of the manuscript. Following the Proposal Defense, the proponents revised the}%
+
+\lineat{108}{587}{432}{10}{}{manuscript based on the panel’s recommendations and completed the design phase of the project,}%
+
+\lineat{108}{605}{432}{10}{}{which included the preparation of Chapter 4, user interface prototypes, database design, system}%
+
+\lineat{108}{623}{432}{10}{}{architecture, Data Flow Diagrams (DFDs), Unified Modeling Language (UML) diagrams, Entity-}%
+
+\lineat{108}{641}{432}{10}{}{Relationship Diagram (ERD), and other system design artifacts required for the Graded Defense 1}%
+
+\lineat{108}{659}{76}{10}{}{(Design Defense).}%
+
+}
+
+
+
+% PDF page 106
+
+\manuscriptpage{%
+
+\imageat{108}{282}{432}{267}{gantt-reference.png}%
+
+\lineat{108}{93}{76}{9}{\itshape}{Bathan and Llagas}%
+
+\lineat{304}{93}{103}{9}{\itshape}{Chapter 4. Methodology}%
+
+\lineat{530}{92}{10}{10}{}{93}%
+
+\lineat{123}{116}{417}{10}{}{Following the Design Defense, the proponents will proceed with the implementation phase using}%
+
+\lineat{108}{134}{163}{10}{}{the Agile development methodology.}%
+
+\lineat{281}{134}{259}{10}{}{The succeeding activities will include the development of}%
+
+\lineat{108}{152}{432}{10}{}{the system’s core modules and supporting features, system integration, testing, refinement, user}%
+
+\lineat{108}{170}{432}{10}{}{acceptance testing, documentation updates, and the completion of the remaining project milestones,}%
+
+\lineat{108}{188}{432}{10}{}{namely the Preliminary Defense during the Midterm Examination period and Graded Defense 2}%
+
+\lineat{108}{206}{365}{10}{}{during the Prefinals Examination period, before the final submission of the project.}%
+
+\lineat{123}{224}{417}{10}{}{The Gantt Chart serves as a project management tool that documents the completed project}%
+
+\lineat{108}{242}{432}{10}{}{activities and outlines the remaining development schedule, ensuring that project milestones and}%
+
+\lineat{108}{260}{265}{10}{}{deliverables are accomplished within the prescribed timeline.}%
+
+\lineat{272}{569}{103}{10}{}{Figure 1: Gantt Chart}%
+
+}
+

@@ -1,0 +1,129 @@
+\chapter{GasTa! Web Application Interfaces}
+\label{app:web-interfaces}
+
+% #1 = image filename inside figures/
+% #2 = caption displayed below the image
+% #3 = unique label for referencing the figure
+\newcommand{\gastascreen}[3]{%
+    \par\noindent
+    \begin{minipage}{\linewidth}
+        \centering
+        \includegraphics[
+            width=\linewidth,
+            height=0.31\textheight,
+            keepaspectratio
+        ]{figures/#1}\par
+        \captionsetup{justification=centering,labelsep=colon,skip=6pt}
+        \captionof{figure}{#2}
+        \label{#3}
+    \end{minipage}\par
+}
+
+% Page 1
+\gastascreen{GasTa! Public Landing Page.png}
+    {Public Interface -- GasTa! Landing Page}
+    {fig:web-landing}
+
+\vfill
+
+\gastascreen{User Registration (Sign Up).png}
+    {User Interface -- Account Registration}
+    {fig:web-signup}
+
+\clearpage
+
+% Page 2
+\gastascreen{User Sign-In.png}
+    {User Interface -- Sign-In}
+    {fig:web-signin}
+
+\vfill
+
+\gastascreen{Home Dashboard with Fuel News and Fuel Price Watch.png}
+    {User Interface -- Home Dashboard with Fuel News and Fuel Price Watch}
+    {fig:web-home}
+
+\clearpage
+
+% Page 3
+\gastascreen{Fuel Price Monitoring - Official DOE Price Comparison.png}
+    {Fuel Price Monitoring -- Official DOE Price Comparison}
+    {fig:web-doe-prices}
+
+\vfill
+
+\gastascreen{Fuel Price Monitoring - Community Station Reports and Price Trends.png}
+    {Fuel Price Monitoring -- Community Station Reports and Price Trends}
+    {fig:web-price-trends}
+
+\clearpage
+
+% Page 4
+\gastascreen{Trip Cost Optimizer - New Trip and Route Selection.png}
+    {Trip Cost Optimizer -- Route Selection}
+    {fig:web-route}
+
+\vfill
+
+\gastascreen{Trip Cost Optimizer - Trip Summary and Transportation Mode Comparison.png}
+    {Trip Cost Optimizer -- Trip Summary and Transportation Mode Comparison}
+    {fig:web-trip-summary}
+
+\clearpage
+
+% Page 5
+\gastascreen{Trip Cost Optimizer - Saved Trips.png}
+    {Trip Cost Optimizer -- Saved Trips}
+    {fig:web-saved-trips}
+
+\vfill
+
+\gastascreen{Trip Cost Optimizer - Trip History.png}
+    {Trip Cost Optimizer -- Trip History}
+    {fig:web-trip-history}
+
+\clearpage
+
+% Page 6
+\gastascreen{Vehicle Management - Saved and Shared Vehicles.png}
+    {Vehicle Management -- Saved and Shared Vehicles}
+    {fig:web-vehicles}
+
+\vfill
+
+\gastascreen{Vehicle Management - Add Vehicle Form.png}
+    {Vehicle Management -- Add Vehicle Form}
+    {fig:web-add-vehicle}
+
+\clearpage
+
+% Page 7
+\gastascreen{Personal Fuel Budget Planner - Monthly Budget Overview.png}
+    {Personal Fuel Budget Planner -- Monthly Budget Overview}
+    {fig:web-budget}
+
+\vfill
+
+\gastascreen{Personal Fuel Budget Planner - Fuel Spending History.png}
+    {Personal Fuel Budget Planner -- Fuel Spending History}
+    {fig:web-spending-history}
+
+\clearpage
+
+% Page 8
+\gastascreen{Account Profile with Administrator Options.png}
+    {Account Profile -- Administrator Options}
+    {fig:web-account}
+
+\vfill
+
+\gastascreen{Administrator - ETL Status and Workflows.png}
+    {Administrator Interface -- ETL Status and Workflows}
+    {fig:web-workflows}
+
+\clearpage
+
+% Page 9
+\gastascreen{Administrator - User Management.png}
+    {Administrator Interface -- User Management}
+    {fig:web-user-management}
