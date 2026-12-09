@@ -68,7 +68,7 @@ python run.py discover-region --region visayas   # latest week only
 |----------|---------|--------------|
 | `doe-etl-weekly.yml` | **Tuesday 07:00 PH** (Monday 23:00 UTC, and manual) | `sync-all` |
 | `doe-etl-pending-retry.yml` | **Daily** 06:00 PH (and manual) | `retry-pending` — only PDFs weekly sync could not download; **idle/green** when empty; **fails/red** while a queued PDF is still 403 |
-| `fuel-news-hourly.yml` | **Every 30 minutes** at :17 and :47 (and manual) | Polls The Philippine Star’s Business RSS feed for fuel-price reports |
+| `fuel-news-hourly.yml` | **Hourly** at :00 (and manual) | Polls The Philippine Star’s Business RSS feed for fuel-price reports |
 
 ### Fuel news import
 

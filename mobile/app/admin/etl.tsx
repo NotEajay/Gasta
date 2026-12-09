@@ -322,7 +322,7 @@ export default function EtlStatusScreen() {
 
       <RunHistory
         title="Fuel News Import"
-        description="Scheduled every 30 minutes at :17 and :47 PH time. Imports fuel-price headlines from Philstar."
+        description="Scheduled at the start of every hour (Philippine time). Imports fuel-price headlines from Philstar."
         icon="newspaper-outline"
         workflow="fuel-news"
         runs={fuelNewsRuns}
