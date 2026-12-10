@@ -61,6 +61,21 @@ def test_city_cell_between_product_rows_still_labels_the_entire_block():
     assert [value[0] for value in values] == ['Manila'] * 3
 
 
+def test_scanned_city_assignment_keeps_unpriced_rows_as_block_boundaries():
+    anchors = [ColumnAnchor(35, 'CITY / MUNICIPALITY', None, 10, 60),
+               ColumnAnchor(85, 'PRODUCT', None, 60, 110),
+               ColumnAnchor(135, 'PETRON', 'PETRON', 110, 160)]
+    def row(values, y):
+        return [{'text': value, 'x0': x, 'x1': x + 8, 'top': y, 'bottom': y + 4} for value, x in values]
+    rows = [row([('Tarlac City', 20), ('DIESEL', 70), ('80.00', 120)], 20),
+            row([('RON', 70), ('100', 90)], 40),
+            row([('Mexico', 20), ('RON', 70), ('97', 90)], 55),
+            row([('RON', 70), ('95', 90), ('65.00', 120)], 100)]
+    values = _propagate_block_areas(_assign_page_prices(rows, anchors, preserve_empty_fuels=True))
+    assert [area for area, _, prices in values if prices] == ['Tarlac City', 'Mexico']
+    assert [fuel for _, fuel, prices in values if not prices] == ['RON 100', 'RON 97']
+
+
 def test_continuation_header_requires_matching_physical_column_boundaries():
     previous = [ColumnAnchor(135, 'PETRON', 'PETRON', 110, 160),
                 ColumnAnchor(185, 'SHELL', 'SHELL', 160, 210)]

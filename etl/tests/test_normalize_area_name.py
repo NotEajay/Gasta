@@ -12,6 +12,11 @@ def test_product_labels_are_not_city_names(raw):
     assert normalize_area_name(raw) == ''
 
 
+@pytest.mark.parametrize('raw', ['Saehag', 'Latridindad', 'City of'])
+def test_unreadable_or_incomplete_city_fragments_do_not_claim_area_precision(raw):
+    assert normalize_area_name(raw) == ''
+
+
 @pytest.mark.parametrize(
     "raw,expected",
     [

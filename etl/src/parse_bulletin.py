@@ -360,7 +360,7 @@ def _header_anchors(row: list[dict]) -> list[ColumnAnchor]:
     anchors: list[ColumnAnchor] = []
     index = 0
     while index < len(row):
-        text = row[index]["text"].upper().strip(":.,|{}[]_—–~ \t")
+        text = row[index]["text"].upper().strip(":.,|{}[]_—–~- \t")
         pair = (
             f"{text} {row[index + 1]['text'].upper().strip(':.,')}"
             if index + 1 < len(row)
@@ -483,7 +483,7 @@ def _normalize_area_name(raw: str) -> str:
 
 
 def _row_fuel_label(
-    row: list[dict], table_left: float
+    row: list[dict], table_left: float, *, allow_empty: bool = False
 ) -> tuple[str, str, list[dict]] | None:
     """Split a row into area name, product label, and price cells.
 
@@ -501,7 +501,7 @@ def _row_fuel_label(
         for w in row
         if w["x0"] >= table_left and _parse_price_token(w["text"]) is not None
     ]
-    if not price_words:
+    if not price_words and not allow_empty:
         return None
 
     matched = _match_fuel_label(label)
@@ -580,9 +580,18 @@ def _propagate_block_areas(
     return filled
 
 
-def _assign_page_prices(rows: list[list[dict]], anchors: list[ColumnAnchor]):
+def _assign_page_prices(rows: list[list[dict]], anchors: list[ColumnAnchor], *, preserve_empty_fuels: bool = False):
     """Keep merged city cells even when their text sits between product rows."""
-    assigned = [(row, result) for row in rows if (result := _assign_prices_by_column(row, anchors))]
+    assigned = []
+    for row in rows:
+        result = _assign_prices_by_column(row, anchors)
+        if result is None and preserve_empty_fuels:
+            left = _table_left_edge(anchors)
+            label = _row_fuel_label(row, left, allow_empty=True) if left is not None else None
+            if label:
+                result = (label[0], label[1], {})
+        if result is not None:
+            assigned.append((row, result))
     city = next((anchor for anchor in anchors if anchor.left is not None and
                  ('CITY' in anchor.label or 'MUNICIPALITY' in anchor.label)), None)
     if not city or not assigned:
@@ -839,7 +848,8 @@ def parse_bulletin_pdf(
             if company not in company_columns:
                 company_columns.append(company)
 
-        assigned_rows.extend(_assign_page_prices(rows, anchors))
+        assigned_rows.extend(_assign_page_prices(rows, anchors,
+            preserve_empty_fuels=any(word.get('table_header') for row in rows for word in row)))
 
     if anchors is not None:
         for area_name, fuel_label, by_company in _propagate_block_areas(assigned_rows):

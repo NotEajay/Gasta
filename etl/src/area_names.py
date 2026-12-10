@@ -81,6 +81,10 @@ def normalize_area_name(raw: str) -> str:
     # are not locations; leave the area unresolved for the table/block reader.
     if re.fullmatch(r"DIESEL(?:\s*PLUS)?|KEROSENE|GASOLINE|UNLEADED|PRODUCT", text, re.IGNORECASE):
         return ""
+    # Observed unreadable scan fragments are not verified city identities.
+    # Their numeric observations can still inform the region-wide estimate.
+    if text.casefold() in {"saehag", "latridindad", "city of"}:
+        return ""
     # Reject labels that are mostly non-letters (OCR smash-ups).
     letters = sum(1 for ch in text if ch.isalpha())
     if letters < 4 or letters / max(len(text), 1) < 0.55:

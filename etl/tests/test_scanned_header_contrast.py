@@ -28,6 +28,12 @@ def test_readable_brand_with_scan_rule_artifacts_keeps_its_identity():
         assert read.call_count == 1
 
 
+@pytest.mark.parametrize('label', ['PRODUCT', 'CITY / MUNICIPALITY'])
+def test_recovered_structural_header_is_retained_for_area_and_product_boundaries(label):
+    with patch('src.scanned_tables._words', side_effect=[[], [], [{'text': label}]]):
+        assert _read_header_label(np.zeros((30, 80, 3), dtype=np.uint8), Path('/tmp'), 2) == label
+
+
 @pytest.mark.parametrize('brand', ['SHELL', 'TOTAL', 'JETTI'])
 def test_actual_december_north_luzon_header_cells(brand, tmp_path):
     import cv2

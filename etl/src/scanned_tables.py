@@ -126,21 +126,23 @@ def _read_header_label(crop, directory: Path, index: int) -> str:
     recovers those labels without weakening the three-brand/grid checks.
     """
     from .parse_bulletin import ALIAS_TO_COMPANY
+    structural = {'PRODUCT', 'AREA', 'PROVINCE', 'CITY', 'MUNICIPALITY',
+                  'CITY / MUNICIPALITY', 'CITY/MUNICIPALITY'}
 
     def label(words):
         return ' '.join(word['text'] for word in words).upper().strip(':.,|{}[]_—–~- \t\"\'“”')
 
     original = ' '.join(word['text'] for word in _words(crop, directory, f'header-{index}')).strip('|{}[]“”\"\':.,') or 'UNKNOWN'
     clean = label([{'text': original}])
-    if clean in ALIAS_TO_COMPANY:
+    if clean in ALIAS_TO_COMPANY or clean in structural:
         return clean
     alternative = label(_words(crop, directory, f'header-{index}-line', psm=7))
-    if alternative in ALIAS_TO_COMPANY:
+    if alternative in ALIAS_TO_COMPANY or alternative in structural:
         return alternative
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
     alternative = label(_words(binary, directory, f'header-{index}-contrast', psm=7))
-    return alternative if alternative in ALIAS_TO_COMPANY else original
+    return alternative if alternative in ALIAS_TO_COMPANY or alternative in structural else original
 
 
 def extract_scanned_words(page, source: Path, page_number: int) -> list[dict]:
