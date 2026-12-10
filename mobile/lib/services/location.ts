@@ -37,11 +37,48 @@ const PERMISSION_COPY = 'Use your location to show fuel prices near your area.';
 let cachedPlace: ResolvedPlace | null = null;
 let cachedPermission: LocationPermissionState | null = null;
 let inFlight: Promise<ResolvedPlace | null> | null = null;
+let inFlightRequestsPermission = false;
+let locationError: string | null = null;
+let initialPermissionRequest: Promise<void> | null = null;
+let locationVersion = 0;
+const placeListeners = new Set<(place: ResolvedPlace) => void>();
+
+export function subscribeLocation(listener: (place: ResolvedPlace) => void): () => void {
+  placeListeners.add(listener);
+  return () => { placeListeners.delete(listener); };
+}
+
+function within<T>(promise: Promise<T>, milliseconds: number, fallback: T): Promise<T> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(fallback), milliseconds);
+    promise.then(value => { clearTimeout(timer); resolve(value); }, () => {
+      clearTimeout(timer); resolve(fallback);
+    });
+  });
+}
+
+export function getLocationError(): string | null { return locationError; }
+
+/** Ask once on the first signed-in native visit; an earlier refusal is respected. */
+export function requestInitialLocationPermission(): Promise<void> {
+  if (initialPermissionRequest) return initialPermissionRequest;
+  initialPermissionRequest = (async () => {
+    try {
+      const status = await within(Location.getForegroundPermissionsAsync(), 2000, null);
+      if (status?.status === Location.PermissionStatus.UNDETERMINED) {
+        await resolveCurrentPlace({ requestIfNeeded: true, force: true });
+      }
+    } catch { /* Manual selection and the explicit Near me retry remain available. */ }
+  })().finally(() => { initialPermissionRequest = null; });
+  return initialPermissionRequest;
+}
 
 export function clearLocationCache(): void {
+  locationVersion++;
   cachedPlace = null;
   cachedPermission = null;
   inFlight = null;
+  locationError = null;
 }
 
 export function getCachedLocation(): ResolvedPlace | null {
@@ -124,7 +161,7 @@ async function reverseGeocodeCity(
   longitude: number
 ): Promise<string | null> {
   try {
-    const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+    const places = await within(Location.reverseGeocodeAsync({ latitude, longitude }), 2000, []);
     const place = places?.[0];
     const city = place?.city ?? place?.subregion ?? place?.district ?? null;
     return city ? city.trim() || null : null;
@@ -166,45 +203,75 @@ export async function resolveCurrentPlace(options?: {
 
   if (!force && cachedPlace) return cachedPlace;
   // Collapse concurrent callers onto one GPS request.
-  if (!force && inFlight) return inFlight;
+  if (inFlight && (!requestIfNeeded || inFlightRequestsPermission)) return inFlight;
+  inFlightRequestsPermission = requestIfNeeded;
+  locationError = null;
+  const version = ++locationVersion;
+  const publishPosition = async (position: Location.LocationObject): Promise<ResolvedPlace | null> => {
+    const { latitude, longitude } = position.coords;
+    if (version !== locationVersion || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    const city = await reverseGeocodeCity(latitude, longitude);
+    if (version !== locationVersion) return null;
+    cachedPlace = { latitude, longitude, regionCode: regionFromCoordinates(latitude, longitude), city };
+    locationError = null;
+    for (const listener of placeListeners) listener(cachedPlace);
+    return cachedPlace;
+  };
 
   const run = (async (): Promise<ResolvedPlace | null> => {
     try {
-      let status = await Location.getForegroundPermissionsAsync();
+      let status = await within(Location.getForegroundPermissionsAsync(), 2000, null);
+      if (!status) {
+        locationError = 'Could not check location permission. Try Near me again or choose your area manually.';
+        return null;
+      }
       if (status.status !== Location.PermissionStatus.GRANTED) {
         if (!requestIfNeeded) {
           cachedPermission = mapPermission(status.status);
           return null;
         }
-        status = await Location.requestForegroundPermissionsAsync();
+        status = await within(Location.requestForegroundPermissionsAsync(), 15_000, null);
+        if (!status) {
+          locationError = 'Location permission was not returned. Try Near me again or choose your area manually.';
+          return null;
+        }
       }
 
       cachedPermission = mapPermission(status.status);
-      if (status.status !== Location.PermissionStatus.GRANTED) return null;
+      if (status.status !== Location.PermissionStatus.GRANTED) {
+        locationError = 'Location permission is off. Enable it in your phone settings or choose an area manually.';
+        return null;
+      }
 
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
+      if (!(await within(Location.hasServicesEnabledAsync(), 1500, true))) {
+        locationError = 'Turn on your phone’s Location service, then try Near me again.';
+        return null;
+      }
+
+      const recent = await within(Location.getLastKnownPositionAsync({ maxAge: 60000, requiredAccuracy: 1000 }), 1000, null);
+      const freshPosition = recent ? null : Location.getCurrentPositionAsync({
+        // A cold Android fused provider may never acquire GPS at Balanced.
+        // This is a bounded one-shot request; recent positions remain preferred.
+        accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: true,
       });
-      const { latitude, longitude } = position.coords;
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-
-      const city = await reverseGeocodeCity(latitude, longitude);
-      cachedPlace = {
-        latitude,
-        longitude,
-        regionCode: regionFromCoordinates(latitude, longitude),
-        city,
-      };
-      return cachedPlace;
+      const position = recent ?? await within(freshPosition!, 8000, null);
+      if (!position) {
+        // Let this one-shot GPS result improve the area if it arrives late.
+        // Controls have already resumed; manual filters and newer requests win.
+        void freshPosition?.then(publishPosition).catch(() => {});
+        locationError = 'Could not get a location fix. Move near a window or choose your area manually, then retry.';
+        return null;
+      }
+      return await publishPosition(position);
     } catch {
+      locationError = 'Could not read your location. Check your phone’s Location settings and try again.';
       return null;
-    } finally {
-      inFlight = null;
     }
   })();
 
   inFlight = run;
-  return run;
+  try { return await run; }
+  finally { if (inFlight === run) inFlight = null; }
 }
 
 export function getLocationPermissionState(): LocationPermissionState | null {

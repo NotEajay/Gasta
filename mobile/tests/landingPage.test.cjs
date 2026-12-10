@@ -151,10 +151,10 @@ test('landing uses accurate product claims and canonical authentication routes',
   for (const claim of [
     'weekly DOE fuel-price context',
     'verified community reports',
-    "vehicle's last-refill price",
+    'current fuel-price estimates or a price you enter',
     'vehicle details, refill records, and fuel budgets',
   ]) assert(`${body} ${featureCopy}`.includes(claim), `missing claim: ${claim}`);
-  for (const forbidden of ['live fuel prices', 'real-time DOE', 'GPS tracking', 'background tracking']) {
+  for (const forbidden of ['live fuel prices', 'real-time DOE', 'GPS tracking', 'background tracking', "vehicle's last-refill price"]) {
     assert(!body.toLowerCase().includes(forbidden.toLowerCase()), `forbidden claim: ${forbidden}`);
   }
 

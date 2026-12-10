@@ -1,0 +1,127 @@
+[
+  {
+    "headline": "Fuel price hike expected next week",
+    "expected": true
+  },
+  {
+    "headline": "Oil firms announce fuel price rollback",
+    "expected": true
+  },
+  {
+    "headline": "Gasoline prices to rise Tuesday",
+    "expected": true
+  },
+  {
+    "headline": "Diesel rollback announced",
+    "expected": true
+  },
+  {
+    "headline": "Diesel price cut of P1.25 per liter set Tuesday",
+    "expected": true
+  },
+  {
+    "headline": "Fuel prices drop again next week",
+    "expected": true
+  },
+  {
+    "headline": "Gasoline prices up, diesel prices down Tuesday",
+    "expected": true
+  },
+  {
+    "headline": "Oil firms slash pump prices",
+    "expected": true
+  },
+  {
+    "headline": "Oil companies lower prices on Tuesday",
+    "expected": true
+  },
+  {
+    "headline": "Oil price hike expected Tuesday",
+    "expected": true
+  },
+  {
+    "headline": "Gasoline price hike, diesel rollback this week",
+    "expected": true
+  },
+  {
+    "headline": "Fuel prices ease ahead of holidays",
+    "expected": true
+  },
+  {
+    "headline": "Fuel price monitoring bulletin published",
+    "expected": false
+  },
+  {
+    "headline": "Fuel prices remain unchanged this week",
+    "expected": false
+  },
+  {
+    "headline": "Oil firms discuss pump price adjustment",
+    "expected": false
+  },
+  {
+    "headline": "World crude oil prices rise",
+    "expected": false
+  },
+  {
+    "headline": "Global oil prices hike on supply concerns",
+    "expected": false
+  },
+  {
+    "headline": "Oil prices rise as Brent gains",
+    "expected": false
+  },
+  {
+    "headline": "BSP seen tempering rate hike in December",
+    "excerpt": "The outlook also cited lower fuel prices.",
+    "expected": false
+  },
+  {
+    "headline": "Oil company reports record profit",
+    "expected": false
+  },
+  {
+    "headline": "Diesel engine sales improve",
+    "expected": false
+  },
+  {
+    "headline": "New fuel station opens in Naga",
+    "expected": false
+  },
+  {
+    "headline": "Electricity rates set for price hike",
+    "expected": false
+  },
+  {
+    "headline": "Government discusses fuel subsidy program",
+    "expected": false
+  },
+  {
+    "headline": "Business leaders discuss interest rate rollback",
+    "expected": false
+  },
+  {
+    "headline": "Fuel prices unchanged as interest rates rise",
+    "expected": false
+  },
+  {
+    "headline": "Diesel engine prices rise",
+    "expected": false
+  },
+  {
+    "headline": "Gasoline up P1, diesel down P2",
+    "expected": true
+  },
+  {
+    "headline": "Gasoline up, diesel down",
+    "expected": true
+  },
+  {
+    "headline": "Fuel prices seen higher Tuesday",
+    "expected": true
+  },
+  {
+    "headline": "Diesel prices steady, gasoline hike Tuesday",
+    "expected": true
+  }
+]

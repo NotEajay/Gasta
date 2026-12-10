@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View, type ViewProps } from 'react-native';
 
 import { colors, radii } from '@/constants/Theme';
@@ -39,14 +38,6 @@ export function AuthBackground({ children, canvas = 'cream' }: {
 }) {
   return (
     <View style={[styles.background, canvas === 'white' && { backgroundColor: colors.surface }]}>
-      {canvas !== 'white' ? (
-        <LinearGradient
-          pointerEvents="none"
-          colors={['#E8EEFF', colors.background, '#F0F5E5']}
-          locations={[0, 0.5, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
       {children}
     </View>
   );

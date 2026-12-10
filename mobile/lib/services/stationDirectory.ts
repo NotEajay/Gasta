@@ -1,5 +1,7 @@
-import type { DoeRegionCode } from '@/constants/regions';
+import { DOE_REGIONS, type DoeRegionCode } from '@/constants/regions';
+import { REPORT_MAX_AGE_DAYS } from '@/constants/communityReports';
 import { supabase } from '@/lib/supabase';
+import { fetchLatestBulletinForRegion, fetchFuelPricesForBulletin } from '@/lib/services/fuelPrices';
 
 export interface OfficialStation {
   id: string;
@@ -9,6 +11,143 @@ export interface OfficialStation {
   fuel_types: string[];
   source_url: string | null;
   last_synced_at: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  google_place_id?: string | null;
+  region?: { code: string } | null;
+}
+
+export interface DirectoryVerifiedPrice {
+  stationId: string;
+  fuelCode: string;
+  price: number;
+  verifiedAt: string;
+  reportId: string;
+  googlePlaceId?: string | null;
+  stationName?: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface DirectoryDoeEstimate {
+  price: number;
+  areaName: string;
+  bulletinDate: string;
+}
+
+export interface DirectoryRegionalPrice extends DirectoryDoeEstimate { regionCode: string }
+export interface DirectoryNationwidePrices { rows: DirectoryRegionalPrice[]; failedRegions: string[] }
+
+/** Read each region's latest week independently. Area and regional prices are
+ * fetched together, by brand/fuel, rather than issuing a request per station. */
+export async function fetchDirectoryNationwidePrices(slug: string, fuelCode: string): Promise<DirectoryNationwidePrices> {
+  const [company, fuel, regions] = await Promise.all([
+    supabase.from('oil_companies').select('id').eq('slug', slug).single(),
+    supabase.from('fuel_types').select('id').eq('code', fuelCode).single(),
+    supabase.from('regions').select('id, code'),
+  ]);
+  if (company.error) throw company.error;
+  if (fuel.error) throw fuel.error;
+  if (regions.error) throw regions.error;
+  const reads = await Promise.allSettled(DOE_REGIONS.map(async region => {
+    const regionId = regions.data.find(item => item.code === region.code)?.id;
+    if (!regionId) throw new Error('Region unavailable');
+    const bulletin = await fetchLatestBulletinForRegion(region.code);
+    if (!bulletin) return [];
+    const rows: DirectoryRegionalPrice[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.from('fuel_prices')
+        .select('price_per_liter, area_name').eq('bulletin_id', bulletin.id)
+        .eq('region_id', regionId).eq('oil_company_id', company.data.id).eq('fuel_type_id', fuel.data.id)
+        .order('area_name').order('id').range(offset, offset + 499);
+      if (error) throw error;
+      for (const row of data ?? []) {
+        if (Number.isFinite(row.price_per_liter) && row.price_per_liter > 0) rows.push({
+          regionCode: region.code, price: row.price_per_liter, areaName: row.area_name ?? '', bulletinDate: bulletin.bulletin_date,
+        });
+      }
+      if (!data || data.length < 500) return rows;
+    }
+  }));
+  return { rows: reads.flatMap(result => result.status === 'fulfilled' ? result.value : []),
+    failedRegions: reads.flatMap((result, index) => result.status === 'rejected' ? [DOE_REGIONS[index].code] : []) };
+}
+
+/** Use reviewed address aliases or the stored region, never the Prices filter
+ * or a nearby region's centroid. Prefer a matching area, then region-wide DOE. */
+export function directoryDoePriceForStation(station: Pick<OfficialStation, 'address' | 'region'>, rows: DirectoryRegionalPrice[]): DirectoryRegionalPrice | null {
+  const identity = { ...station, id: '', name: '', operating_hours: null, fuel_types: [], source_url: null, last_synced_at: null };
+  const matchedRegions = DOE_REGIONS.filter(region => matchesSelectedRegion(identity, region.code));
+  const stored = station.region?.code;
+  if (stored && matchedRegions.length && matchedRegions[0].code !== stored) return null;
+  const region = stored || (matchedRegions.length === 1 ? matchedRegions[0].code : null);
+  if (!region) return null;
+  const regional = rows.filter(row => row.regionCode === region);
+  const areaRows = regional.filter(row => row.areaName && matchesSelectedArea(identity, row.areaName));
+  const specificity = (area: string) => QUALIFIED_AREAS[normalizeArea(area)] || normalizeArea(area).endsWith(' city') ? 2 : 1;
+  // A qualified city beats its province, even when the province name is longer.
+  return [...(areaRows.length ? areaRows : regional.filter(row => !row.areaName))]
+    .sort((a, b) => specificity(b.areaName) - specificity(a.areaName) || b.areaName.length - a.areaName.length || a.price - b.price)[0] ?? null;
+}
+
+/** A missing area quote can use the same brand/fuel's regional DOE baseline.
+ * Keep this fallback in the directory; official comparison rows retain their
+ * exact-area contract. Never borrow another company's price. */
+export async function fetchDirectoryDoeEstimate(slug: string, fuelCode: string, regionCode: string, areaName: string): Promise<DirectoryDoeEstimate | null> {
+  if (!regionCode || !fuelCode) return null;
+  const bulletin = await fetchLatestBulletinForRegion(regionCode);
+  if (!bulletin) return null;
+  for (const area of areaName ? [areaName, ''] : ['']) {
+    const rows = await fetchFuelPricesForBulletin(bulletin.id, regionCode, fuelCode, area);
+    const matching = rows.filter(row => row.oil_company.slug === slug && row.region.code === regionCode &&
+      row.fuel_type.code === fuelCode && row.bulletin.id === bulletin.id && row.area_name === area &&
+      Number.isFinite(row.price_per_liter) && row.price_per_liter > 0);
+    if (matching.length) return { price: Math.min(...matching.map(row => row.price_per_liter)), areaName: area, bulletinDate: bulletin.bulletin_date };
+  }
+  return null;
+}
+
+/** One brand/fuel query, paginated independently of directory size. No region
+ * filter: official stations can have a reviewed address but no stored region. */
+export async function fetchDirectoryVerifiedPrices(slug: string, fuelCode: string): Promise<DirectoryVerifiedPrice[]> {
+  const [company, fuel] = await Promise.all([
+    supabase.from('oil_companies').select('id').eq('slug', slug).single(),
+    supabase.from('fuel_types').select('id').eq('code', fuelCode).single(),
+  ]);
+  if (company.error) throw company.error;
+  if (fuel.error) throw fuel.error;
+  const result: DirectoryVerifiedPrice[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from('fresh_verified_community_prices')
+      .select('station_id, fuel_type_id, reported_price, verified_at, report_id, station_name, address, latitude, longitude, google_place_id')
+      .eq('oil_company_id', company.data.id).eq('fuel_type_id', fuel.data.id)
+      .order('station_id').order('report_id').range(offset, offset + 499);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      if (row.station_id && row.fuel_type_id === fuel.data.id && row.verified_at && row.report_id &&
+        typeof row.reported_price === 'number' && Number.isFinite(row.reported_price) && row.reported_price > 0) {
+        result.push({ stationId: row.station_id, fuelCode, price: row.reported_price,
+          verifiedAt: row.verified_at, reportId: row.report_id, googlePlaceId: row.google_place_id, stationName: row.station_name ?? undefined,
+          address: row.address, latitude: row.latitude, longitude: row.longitude });
+      }
+    }
+    if (!data || data.length < 500) return result;
+  }
+}
+
+/** Match identity and fuel exactly, using the latest fresh observation, even
+ * when it is higher than DOE. Pending/conflicting reports never enter this view. */
+export function directoryVerifiedPriceIndex(rows: DirectoryVerifiedPrice[], fuelCode: string, now = Date.now()): Map<string, DirectoryVerifiedPrice> {
+  const result = new Map<string, DirectoryVerifiedPrice>();
+  for (const row of rows) {
+    const verified = Date.parse(row.verifiedAt);
+    if (row.fuelCode !== fuelCode || !Number.isFinite(row.price) || row.price <= 0 ||
+      !Number.isFinite(verified) || verified > now || now - verified > REPORT_MAX_AGE_DAYS * 86_400_000) continue;
+    const previous = result.get(row.stationId);
+    if (!previous || verified > Date.parse(previous.verifiedAt)) result.set(row.stationId, row);
+  }
+  return result;
 }
 
 /** Directory metadata only. Cache each brand separately and expire successful reads. */
@@ -40,7 +179,7 @@ async function loadOfficialStationDirectory(slug: string): Promise<OfficialStati
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase.from('fuel_stations')
-      .select('id, name, address, operating_hours, fuel_types, source_url, last_synced_at')
+      .select('id, name, address, operating_hours, fuel_types, source_url, last_synced_at, latitude, longitude, google_place_id, region:regions(code)')
       .eq('oil_company_id', company.id).eq('source_type', 'official_directory')
       .order('name').order('id').range(offset, offset + pageSize - 1);
     if (error) throw error;
@@ -210,7 +349,7 @@ export interface ReportStation extends OfficialStation {
   company: { id: string; name: string; slug: string };
 }
 
-const REPORT_STATION_FIELDS = 'id, brand_label, name, address, operating_hours, fuel_types, source_url, last_synced_at, source_type';
+const REPORT_STATION_FIELDS = 'id, brand_label, name, address, operating_hours, fuel_types, source_url, last_synced_at, source_type, latitude, longitude, google_place_id, region:regions(code)';
 function reportStation(row: {
   id: string; name: string; address: string | null; operating_hours: string | null;
   fuel_types: unknown; source_url: string | null; last_synced_at: string | null;

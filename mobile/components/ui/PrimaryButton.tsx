@@ -59,25 +59,25 @@ export default function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 52,
-    paddingVertical: 14,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.md,
+    minHeight: 48,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
   buttonSm: {
     minHeight: 44,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: spacing.md,
   },
   label: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   labelSm: {
-    fontSize: 14,
+    fontSize: 13,
   },
 });

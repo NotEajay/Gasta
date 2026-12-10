@@ -1,4 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import {
   createContext,
   useCallback,
@@ -110,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const linking = Linking.addEventListener('url', handleUrl);
 
     // Process initial URL if present
-    if (typeof window === 'undefined' || !window.location.pathname.includes('/auth/callback')) {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location?.pathname.includes('/auth/callback')) {
       void Linking.getInitialURL().then((url) => {
         void createSessionFromUrl(url);
       });

@@ -16,9 +16,9 @@ const SIGN_IN_URL = '/login?mode=signin';
 const SIGN_UP_URL = '/login?mode=signup';
 const META_TITLE = 'GasTa | Practical fuel and trip planning';
 const META_DESCRIPTION =
-  'Use weekly DOE fuel-price context, verified community reports, last-refill trip comparisons, and personal vehicle, refill, and budget tracking.';
+  'Compare trip costs using your vehicle and current fuel-price estimates, monitor DOE and community prices, and track vehicles, refills, and fuel budgets.';
 const META_SOCIAL_DESCRIPTION =
-  'Weekly fuel-price context, trip comparisons based on your last refill, and personal fuel tracking in one place.';
+  'Weekly fuel-price context, trip cost and travel time comparisons, and personal fuel tracking in one place.';
 const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL || 'https://gasta-kappa.vercel.app').replace(/\/$/, '');
 const POSTER_URL = `${SITE_URL}/landing/gasta-landing-poster.jpg`;
 
@@ -33,7 +33,7 @@ const FEATURES: LandingFeature[] = [
     icon: 'git-compare-outline',
     eyebrow: 'Trip comparison',
     title: 'Compare before you go',
-    body: "Enter your trip distance and compare travel options using your selected vehicle's last-refill price.",
+    body: 'Choose your origin, destination, and vehicle. Compare travel options using current fuel-price estimates or a price you enter.',
   },
   {
     icon: 'speedometer-outline',
@@ -146,7 +146,7 @@ export default function LandingPage() {
               </Text>
               <Text style={[styles.heroBody, isDesktop && styles.heroBodyDesktop]}>
                 GasTa brings weekly DOE fuel-price context, verified community reports,
-                trip comparisons based on your vehicle&apos;s last-refill price, and personal
+                trip comparisons based on your vehicle and selected fuel price, and personal
                 fuel tracking into one practical dashboard.
               </Text>
               <View style={[styles.heroActions, isCompact && styles.heroActionsCompact]}>
@@ -165,7 +165,7 @@ export default function LandingPage() {
                   <Text style={styles.heroNoteMarkText}>₱</Text>
                 </View>
                 <Text style={styles.heroNoteText}>
-                  Trip estimates use the fuel price you actually paid at your last refill.
+                  Balance fuel cost and travel time using prices with a clearly identified source.
                 </Text>
               </View>
             </View>

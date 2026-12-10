@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,7 +14,8 @@ import { StatusBar } from 'expo-status-bar';
 import AnimatedPressable from '@/components/auth/AnimatedPressable';
 import AuthButton from '@/components/auth/AuthButton';
 import AuthTextField from '@/components/auth/AuthTextField';
-import GlassSurface, { AuthBackground } from '@/components/ui/GlassSurface';
+import BrandWordmark from '@/components/ui/BrandWordmark';
+import { AuthBackground } from '@/components/ui/GlassSurface';
 import { useAuth } from '@/context/AuthProvider';
 import { validateSignInForm, validateSignUpForm } from '@/lib/auth';
 import { goHome, goToVerifyEmail } from '@/lib/navigation';
@@ -43,14 +43,10 @@ export default function AuthScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const {
-    isCompact,
     isDesktop,
     isLandscape,
-    scale,
     formMaxWidth,
-    logoWidth,
     horizontalPadding,
-    verticalPadding,
   } = useResponsive();
 
   useEffect(() => {
@@ -60,7 +56,7 @@ export default function AuthScreen() {
   }, [modeParam]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location) {
       return;
     }
 
@@ -71,10 +67,10 @@ export default function AuthScreen() {
   }, [router]);
 
   const isSignIn = mode === 'signin';
-  const titleSize = scale(isCompact ? 24 : 28);
-  const subtitleSize = scale(isCompact ? 13 : 14);
-  const labelSize = scale(isCompact ? 14 : 15);
-  const bodySize = scale(isCompact ? 13 : 14);
+  const titleSize = 26;
+  const subtitleSize = 14;
+  const labelSize = 15;
+  const bodySize = 14;
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -177,8 +173,8 @@ export default function AuthScreen() {
             contentContainerStyle={[
               styles.scrollContent,
               {
-                paddingHorizontal: horizontalPadding,
-                paddingVertical: verticalPadding,
+                paddingHorizontal: isDesktop ? horizontalPadding : 20,
+                paddingVertical: isLandscape ? 16 : 28,
                 minHeight: isLandscape ? undefined : '100%',
               },
             ]}
@@ -191,19 +187,10 @@ export default function AuthScreen() {
                   isLandscape && styles.heroLandscape,
                   isDesktop && styles.heroDesktop,
                 ]}>
-                <Image
-                  accessibilityLabel="GasTa! logo"
-                  resizeMode="contain"
-                  source={require('@/assets/images/gasta-logo.png')}
-                  style={{
-                    width: logoWidth,
-                    height: logoWidth * 0.55,
-                    tintColor: GasTaColors.forestDark,
-                  }}
-                />
+                <BrandWordmark width={148} />
               </View>
 
-              <GlassSurface style={styles.card} variant="strong">
+              <View style={styles.card}>
                 <View style={styles.toggleRow}>
                   <AnimatedPressable
                     accessibilityRole="button"
@@ -240,7 +227,7 @@ export default function AuthScreen() {
                 </View>
 
                 <View style={styles.header}>
-                  <Text style={[styles.cardTitle, { fontSize: titleSize }]}>
+                  <Text accessibilityRole="header" style={[styles.cardTitle, { fontSize: titleSize }]}>
                     {isSignIn ? 'Welcome back' : 'Create account'}
                   </Text>
                   <Text
@@ -254,14 +241,14 @@ export default function AuthScreen() {
                   </Text>
                 </View>
 
-                {error && <Text style={[styles.errorText, { fontSize: bodySize }]}>{error}</Text>}
+                {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.errorText, { fontSize: bodySize }]}>{error}</Text>}
 
                 <View style={styles.form}>
                   {!isSignIn && (
                     <AuthTextField
                       autoCapitalize="words"
                       autoComplete="name"
-                      fontSize={bodySize}
+                      fontSize={16}
                       label="Full name"
                       textContentType="name"
                       value={fullName}
@@ -272,7 +259,7 @@ export default function AuthScreen() {
                   <AuthTextField
                     autoCapitalize="none"
                     autoComplete="email"
-                    fontSize={bodySize}
+                    fontSize={16}
                     keyboardType="email-address"
                     label="Email address"
                     textContentType="emailAddress"
@@ -282,7 +269,7 @@ export default function AuthScreen() {
 
                   <AuthTextField
                     autoComplete={isSignIn ? 'password' : 'new-password'}
-                    fontSize={bodySize}
+                    fontSize={16}
                     label="Password"
                     secureTextEntry
                     textContentType={isSignIn ? 'password' : 'newPassword'}
@@ -293,7 +280,7 @@ export default function AuthScreen() {
                   {!isSignIn && (
                     <AuthTextField
                       autoComplete="new-password"
-                      fontSize={bodySize}
+                      fontSize={16}
                       label="Confirm password"
                       secureTextEntry
                       textContentType="newPassword"
@@ -302,6 +289,7 @@ export default function AuthScreen() {
                     />
                   )}
 
+                  {!isSignIn ? <Text style={styles.passwordHint}>Use at least 8 characters for your password.</Text> : null}
                   {isSignIn && (
                     <AnimatedPressable
                       accessibilityRole="button"
@@ -332,13 +320,14 @@ export default function AuthScreen() {
                   <AuthButton
                     disabled={loading}
                     fontSize={labelSize}
+                    icon="logo-google"
                     label={isSignIn ? 'Continue with Google' : 'Sign up with Google'}
                     loading={googleLoading}
                     variant="secondary"
                     onPress={handleGoogleAuth}
                   />
                 </View>
-              </GlassSurface>
+              </View>
 
               <View style={styles.footer}>
                 <Text style={[styles.footerText, { fontSize: bodySize }]}>
@@ -348,6 +337,7 @@ export default function AuthScreen() {
                   accessibilityRole="button"
                   hoverScale={1}
                   pressScale={0.98}
+                  style={styles.footerAction}
                   onPress={() => switchMode(isSignIn ? 'signup' : 'signin')}>
                   <Text style={[styles.footerLink, { fontSize: bodySize }]}>
                     {isSignIn ? 'Sign Up' : 'Sign In'}
@@ -381,7 +371,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    marginBottom: GasTaSpacing.xl,
+    marginBottom: 24,
   },
   heroLandscape: {
     marginBottom: GasTaSpacing.md,
@@ -390,12 +380,16 @@ const styles = StyleSheet.create({
     marginBottom: GasTaSpacing.lg,
   },
   card: {
-    padding: GasTaSpacing.xl,
-    gap: GasTaSpacing.lg,
+    padding: 20,
+    gap: 20,
+    borderRadius: 20,
+    backgroundColor: GasTaColors.white,
+    borderWidth: 1,
+    borderColor: GasTaColors.glassBorderSubtle,
   },
   toggleRow: {
     flexDirection: 'row',
-    backgroundColor: GasTaColors.creamDark,
+    backgroundColor: GasTaColors.cream,
     borderRadius: GasTaRadius.sm,
     padding: 5,
     gap: 6,
@@ -404,12 +398,14 @@ const styles = StyleSheet.create({
   },
   toggle: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 9,
     alignItems: 'center',
   },
   toggleActive: {
-    backgroundColor: GasTaColors.white,
+    backgroundColor: GasTaColors.forestDark,
   },
   toggleText: {
     color: GasTaColors.textSoft,
@@ -417,7 +413,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   toggleTextActive: {
-    color: GasTaColors.forestDark,
+    color: GasTaColors.white,
     fontWeight: '700',
   },
   header: {
@@ -426,26 +422,24 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: GasTaColors.textPrimary,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   cardSubtitle: {
     color: GasTaColors.textMuted,
   },
-  errorText: {
-    color: GasTaColors.error,
-    fontWeight: '600',
-  },
-  form: {
-    gap: GasTaSpacing.lg,
-    marginTop: GasTaSpacing.sm,
-  },
+  errorText: { color: GasTaColors.error, backgroundColor: '#FDEDEB', padding: 12, borderRadius: 12, lineHeight: 20 },
+  form: { gap: 16 },
+  passwordHint: { color: GasTaColors.textMuted, fontSize: 12, lineHeight: 18, marginTop: -4 },
   forgotRow: {
     alignSelf: 'flex-end',
-    paddingVertical: GasTaSpacing.xs,
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: -8,
+    marginBottom: -8,
   },
   forgotText: {
-    color: GasTaColors.forestDark,
+    color: GasTaColors.forest,
     fontWeight: '600',
   },
   dividerRow: {
@@ -468,16 +462,18 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    alignItems: 'center',
     flexWrap: 'wrap',
-    marginTop: GasTaSpacing.xl,
+    marginTop: 16,
     paddingBottom: GasTaSpacing.sm,
     gap: GasTaSpacing.xs,
   },
+  footerAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   footerText: {
     color: GasTaColors.textMuted,
   },
   footerLink: {
-    color: GasTaColors.forestDark,
+    color: GasTaColors.forest,
     fontWeight: '700',
   },
 });

@@ -1,3 +1,4 @@
+import { notifyBudgetChange } from '@/lib/budgetAlertEvents';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { supabase } from '@/lib/supabase';
@@ -185,6 +186,7 @@ export async function saveRefillSplit(
     if (isMissingObject(error, 'save_refill_split')) throw MISSING('Splitting');
     throw toRpcError('Unable to save the split.', error);
   }
+  notifyBudgetChange();
   return data ?? [];
 }
 
@@ -206,6 +208,7 @@ export async function respondToRefillAllocation(
     }
     throw error;
   }
+  notifyBudgetChange();
   return data as unknown as RefillAllocation;
 }
 
@@ -218,6 +221,7 @@ export async function cancelRefillAllocation(allocationId: string): Promise<Refi
     if (isMissingObject(error, 'cancel_refill_allocation')) throw MISSING('Cancelling');
     throw error;
   }
+  notifyBudgetChange();
   return data as unknown as RefillAllocation;
 }
 

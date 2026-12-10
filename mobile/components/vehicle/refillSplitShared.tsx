@@ -4,7 +4,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton';
 import { Animated, Easing, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/Themed';
-import { GasTaColors, radii, spacing } from '@/constants/Theme';
+import { GasTaColors, palette, radii, spacing } from '@/constants/Theme';
 import { HomeColors } from '@/constants/home';
 import type { SplitAllocationInput } from '@/lib/services/refillAllocations';
 import { formatCurrency } from '@/lib/format';
@@ -37,14 +37,17 @@ export function initialsFor(name: string | null | undefined): string {
 }
 
 export const splitSheetStyles = StyleSheet.create({
-  /** Bottom sheet: white surface, 20pt top corners, allowed to shrink. */
+  /** Bottom sheet: white surface, 24pt top corners, allowed to shrink. */
   sheet: {
     maxHeight: '88%',
     flexShrink: 1,
     backgroundColor: GasTaColors.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: spacing.md,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   backdrop: {
     position: 'absolute',
@@ -52,7 +55,7 @@ export const splitSheetStyles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(7, 18, 38, 0.45)',
+    backgroundColor: 'rgba(25, 45, 66, 0.42)',
   },
   /** Full-area wrapper that pins the sheet to the bottom. */
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
@@ -61,11 +64,12 @@ export const splitSheetStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 20,
     paddingBottom: spacing.md,
+    gap: 12,
   },
   titles: { flex: 1, minWidth: 0, paddingRight: spacing.sm },
-  title: { color: HomeColors.navy, fontSize: 18, lineHeight: 24, fontWeight: '800' },
+  title: { color: HomeColors.navy, fontSize: 20, lineHeight: 28, fontWeight: '700',},
   subtitle: { color: HomeColors.muted, fontSize: 13, lineHeight: 18, marginTop: 1 },
 
   /** The tinted total / summary card at the top of both sheets. */
@@ -73,9 +77,9 @@ export const splitSheetStyles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    backgroundColor: HomeColors.primarySoft,
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: GasTaColors.forestGlow,
   },
   totalRow: {
     flexDirection: 'row',
@@ -84,16 +88,16 @@ export const splitSheetStyles = StyleSheet.create({
   },
   totalLabel: {
     color: HomeColors.muted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0,
+    textTransform: 'none',
   },
   totalValue: {
-    color: HomeColors.primary,
+    color: GasTaColors.forestDark,
     fontSize: 22,
     lineHeight: 28,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -135,12 +139,12 @@ export const splitSheetStyles = StyleSheet.create({
   avatar: {
     width: 34,
     height: 34,
-    borderRadius: radii.pill,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: HomeColors.primarySoft,
+    backgroundColor: GasTaColors.accent,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: HomeColors.primaryBorder,
+    borderColor: GasTaColors.accent,
   },
   avatarText: {
     color: HomeColors.primary,
@@ -161,9 +165,9 @@ export const splitSheetStyles = StyleSheet.create({
   currencyPrefix: { color: HomeColors.muted, fontSize: 13, fontWeight: '700', marginRight: 2 },
   amountInput: {
     width: 84,
-    height: 44,
-    borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
     borderColor: HomeColors.border,
     backgroundColor: GasTaColors.white,
     paddingHorizontal: spacing.sm,
@@ -438,8 +442,8 @@ export function SplitResultPopup({ result, onDismiss }: { result: SplitResult | 
   return (
     <View accessibilityViewIsModal style={resultStyles.overlay}>
       <Animated.View style={[resultStyles.card, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
-        <View style={[resultStyles.icon, { backgroundColor: success ? '#E8F5ED' : '#FFF3E5' }]}>
-          <Ionicons name={success ? 'checkmark-circle' : 'alert-circle-outline'} size={42} color={success ? HomeColors.primary : '#B87935'} />
+        <View style={[resultStyles.icon, { backgroundColor: success ? GasTaColors.forestGlow : palette.warningSoft }]}>
+          <Ionicons name={success ? 'checkmark-circle' : 'alert-circle-outline'} size={42} color={success ? HomeColors.primary : palette.warning} />
         </View>
         <Text accessibilityRole="header" style={resultStyles.title}>{success ? 'Split saved' : "Couldn't save split"}</Text>
         {success && result.summary ? (
@@ -460,11 +464,11 @@ export function SplitResultPopup({ result, onDismiss }: { result: SplitResult | 
   );
 }
 const resultStyles = StyleSheet.create({
-  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(7,18,38,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 10 },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(25,45,66,0.42)', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 10 },
   card: { width: '100%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 24, gap: 16 },
   icon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  title: { color: HomeColors.navy, textAlign: 'center', fontSize: 22, fontWeight: '800' },
-  shareCard: { backgroundColor: '#EEF6F2', borderRadius: 14, padding: 14, gap: 5 },
+  title: { color: HomeColors.navy, textAlign: 'center', fontSize: 22, fontWeight: '700' },
+  shareCard: { backgroundColor: GasTaColors.forestGlow, borderRadius: 14, padding: 14, gap: 5 },
   shareLabel: { color: HomeColors.primary, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   shareAmount: { color: HomeColors.primary, fontSize: 26, fontWeight: '800' },
   context: { color: HomeColors.muted, fontSize: 12, lineHeight: 17 },

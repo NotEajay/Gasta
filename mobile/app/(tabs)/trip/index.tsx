@@ -1,18 +1,21 @@
+import { searchVehicleCatalog, catalogVehicleLabel, catalogEfficiencyLabel } from '@/lib/vehicleCatalog';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/Themed';
 import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
 import TripSectionHeader from '@/components/trip/TripSectionHeader';
+import { automaticTripComparison } from '@/lib/services/automaticTripComparison';
 import LabeledInput from '@/components/ui/LabeledInput';
 import LoadingState from '@/components/ui/LoadingState';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import PriorityBalanceBar from '@/components/ui/PriorityBalanceBar';
 import { DEFAULT_MCDA_WEIGHTS } from '@/constants/mcda';
-import { TRANSPORT_MODE_DEFAULTS } from '@/constants/tripDefaults';
+import { ExternalLink } from '@/components/ExternalLink';
 import type { TransportModeCode } from '@/constants/transportModes';
 import { HomeColors } from '@/constants/home';
 import { GasTaColors, palette, radii, spacing, typography } from '@/constants/Theme';
@@ -35,7 +38,10 @@ import {
 import { fetchBulletinAreas, fetchLatestBulletinForRegion } from '@/lib/services/fuelPrices';
 import type { DoeRegionCode } from '@/constants/regions';
 import { fetchVehicleCatalog, fetchTripVehicles } from '@/lib/services/vehicles';
+import { consumeTripSavedVehicle, stageTripVehicleDraft } from '@/lib/services/tripVehicleDraft';
 import { calculateTripRecommendation } from '@/lib/tripCalculator';
+import { COMMUTE_MODES, comparisonSetupForTemplate, comparisonSetupFromParam,
+  emptyTripComparison, resolveComparisonDraft, type TripComparisonPlan } from '@/lib/tripComparison';
 import {
   DirectionsError,
   getDrivingRoute,
@@ -56,7 +62,7 @@ import {
 import { getReadableAddress } from '@/lib/services/googleGeocoding';
 import { restoreSavedTripOrigin, SavedTripOriginError } from '@/lib/services/savedTripOrigin';
 import { useTheme } from '@/lib/useTheme';
-import type { MCDAWeights } from '@/types/mcda';
+import type { MCDAWeights, ModeEvaluation } from '@/types/mcda';
 import type { Vehicle, VehicleCatalogEntry } from '@/types';
 
 type RouteField = 'origin' | 'destination';
@@ -80,11 +86,18 @@ const EMPTY_PLACE_SEARCH: PlaceSearchState = {
 function summaryModeIcon(mode: TransportModeCode): keyof typeof Ionicons.glyphMap {
   switch (mode) {
     case 'OWN_VEHICLE': return 'car-sport-outline';
+    case 'COMMUTING': return 'bus-outline';
     case 'JEEPNEY': return 'bus-outline';
     case 'TRICYCLE': return 'bicycle-outline';
     case 'RIDE_HAILING': return 'car-outline';
     case 'WALKING': return 'walk-outline';
   }
+}
+
+function evaluationPrice(evaluation: ModeEvaluation): string {
+  const detail = evaluation.journeyDetails;
+  const model = detail?.kind === 'ride_hailing' ? detail.quote.model : null;
+  return model ? `${formatPeso(model.fareMin)}–${formatPeso(model.fareMax)}` : formatPeso(evaluation.raw.fuelCost);
 }
 
 export default function TripOptimizerScreen() {
@@ -99,6 +112,7 @@ export default function TripOptimizerScreen() {
     travelTimeWeight?: string;
     templateName?: string;
     templateRunId?: string;
+    comparisonSetup?: string;
   }>();
   const { user } = useAuth();
   const tabBarScrollHandler = useTabBarScrollHandler();
@@ -136,15 +150,23 @@ export default function TripOptimizerScreen() {
   const [templateNameError, setTemplateNameError] = useState<string | null>(null);
   const [efficiency, setEfficiency] = useState('14');
   const [manualTripFuelPrice, setManualTripFuelPrice] = useState('');
+  const manualTripPriceRef = useRef(manualTripFuelPrice);
+  manualTripPriceRef.current = manualTripFuelPrice;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [catalog, setCatalog] = useState<VehicleCatalogEntry[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
+  const [catalogLimit, setCatalogLimit] = useState(12);
+  useEffect(() => setCatalogLimit(12), [catalogSearchQuery]);
   const [catalogSearchExpanded, setCatalogSearchExpanded] = useState(false);
   const [selectedCatalogEntry, setSelectedCatalogEntry] = useState<VehicleCatalogEntry | null>(
     null,
   );
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | 'manual'>('manual');
   const [weights, setWeights] = useState<MCDAWeights>(DEFAULT_MCDA_WEIGHTS);
+  const [comparisonDraft, setComparisonDraft] = useState(emptyTripComparison);
+  const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{
@@ -168,6 +190,8 @@ export default function TripOptimizerScreen() {
   const [resolvedRouteKey, setResolvedRouteKey] = useState<string | null>(null);
   const compareInFlight = useRef<number | null>(null);
   const routePreviewRequestId = useRef(0);
+  const fareRoutePath = useRef<{ key: string; points: DirectionsRoute['coordinates'] } | null>(null);
+  const fareCityCache = useRef(new Map<string, string>());
   const optimizeAbort = useRef<AbortController | null>(null);
   const saveInFlight = useRef(false);
   const formRevision = useRef(0);
@@ -177,6 +201,11 @@ export default function TripOptimizerScreen() {
     return () => { mounted.current = false; };
   }, []);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<'unsaved' | 'saving' | 'saved'>('unsaved');
+  const [historyFeedback, setHistoryFeedback] = useState<'saved' | 'error' | null>(null);
+  const historyResult = useRef<ReturnType<typeof calculateTripRecommendation> | null>(null);
+  const historySavingFor = useRef<ReturnType<typeof calculateTripRecommendation> | null>(null);
+  const historySavedFor = useRef<ReturnType<typeof calculateTripRecommendation> | null>(null);
   const [vehicleError, setVehicleError] = useState<string | null>(null);
   const vehiclesLoaded = useRef(false);
   const selectedVehicleRef = useRef(selectedVehicleId);
@@ -193,6 +222,8 @@ export default function TripOptimizerScreen() {
     pickedRouteActive.current = false;
     setOriginWasEdited(false);
     setActiveStep(1);
+    setComparisonDraft(comparisonSetupFromParam(params.comparisonSetup));
+    setComparisonError(null);
     if (params.origin !== undefined) {
       setOrigin(params.origin);
       setOriginLocation(null);
@@ -221,12 +252,15 @@ export default function TripOptimizerScreen() {
     params.travelTimeWeight,
     params.templateName,
     params.templateRunId,
+    params.comparisonSetup,
   ]);
 
   useFocusEffect(
     useCallback(() => {
       const selection = consumeRouteSelection();
       if (!selection) return;
+      setComparisonDraft(emptyTripComparison());
+      setComparisonError(null);
       pickedRouteActive.current = true;
       setActiveStep(1);
       placeResolveRequestId.current += 1;
@@ -235,7 +269,7 @@ export default function TripOptimizerScreen() {
       if (placeSearchTimer.current) clearTimeout(placeSearchTimer.current);
       setPlaceSearch(EMPTY_PLACE_SEARCH);
       setResolvingPlaceId(null);
-      setOrigin(selection.origin.displayName);
+      setOrigin(selection.origin?.displayName ?? '');
       setOriginLocation(selection.origin);
       setDestination(selection.destination.displayName);
       setDestinationRouteValue(selection.destination.directionsValue);
@@ -245,16 +279,22 @@ export default function TripOptimizerScreen() {
 
   useFocusEffect(useCallback(() => {
     let cancelled = false;
+    const saved = user ? consumeTripSavedVehicle(user.id) : null;
+    if (saved) {
+      selectedVehicleRef.current = saved.id;
+      setSelectedVehicleId(saved.id);
+      setVehicles(current => [saved, ...current.filter(vehicle => vehicle.id !== saved.id)]);
+      if (Number(manualTripPriceRef.current) > 0) {
+        setUseCustomFuelPrice(true);
+        setCustomFuelPriceInput(manualTripPriceRef.current);
+      }
+    }
     async function load() {
       if (!isSupabaseConfigured) { setLoading(false); return; }
       try {
-        const [list, catalogList] = await Promise.all([
-          user ? fetchTripVehicles(user.id) : Promise.resolve([] as Vehicle[]),
-          fetchVehicleCatalog().catch(() => [] as VehicleCatalogEntry[]),
-        ]);
+        const list = user ? await fetchTripVehicles(user.id) : [] as Vehicle[];
         if (cancelled) return;
         setVehicles(list);
-        setCatalog(catalogList);
         setVehicleError(null);
         const current = selectedVehicleRef.current;
         if (!list.some((vehicle) => vehicle.id === current)) {
@@ -277,6 +317,15 @@ export default function TripOptimizerScreen() {
     void load();
     return () => { cancelled = true; };
   }, [user, params.vehicleId]));
+  useEffect(() => {
+    if (!catalogSearchExpanded || catalog.length) return;
+    let cancelled = false;
+    setCatalogLoading(true); setCatalogError(null);
+    void fetchVehicleCatalog().then(rows => { if (!cancelled) setCatalog(rows); })
+      .catch(() => { if (!cancelled) setCatalogError('Catalog unavailable. You can enter the vehicle details manually.'); })
+      .finally(() => { if (!cancelled) setCatalogLoading(false); });
+    return () => { cancelled = true; };
+  }, [catalogSearchExpanded, catalog.length]);
 
   // Resolve restored labels through the same working Places API as manual selection.
   // Watch actual origin state too: reopening another template with the same label
@@ -306,12 +355,7 @@ export default function TripOptimizerScreen() {
 
   const catalogSearchResults = useMemo(() => {
     if (!catalogSearchQuery.trim() || selectedCatalogEntry) return [];
-    const query = catalogSearchQuery.toLowerCase();
-    return catalog.filter(
-      (entry) =>
-        entry.brand.toLowerCase().includes(query) ||
-        entry.model.toLowerCase().includes(query),
-    );
+    return searchVehicleCatalog(catalog, catalogSearchQuery);
   }, [catalog, catalogSearchQuery, selectedCatalogEntry]);
 
   useEffect(() => {
@@ -321,7 +365,7 @@ export default function TripOptimizerScreen() {
 
   const handleSelectCatalogEntry = useCallback((entry: VehicleCatalogEntry) => {
     setSelectedCatalogEntry(entry);
-    setEfficiency(String(entry.fuel_efficiency_km_per_liter));
+    setEfficiency(entry.fuel_efficiency_km_per_liter == null ? '' : String(entry.fuel_efficiency_km_per_liter));
     setCatalogSearchQuery('');
   }, []);
 
@@ -515,7 +559,7 @@ export default function TripOptimizerScreen() {
   const ownVehicleBreakdown = useMemo(() => {
     if (!result?.recommended || result.recommended.modeCode !== 'OWN_VEHICLE') return null;
     if (routeDistanceKm == null || effectiveFuelPrice == null) return null;
-    const efficiencyKmPerLiter = Number(efficiency.trim());
+    const efficiencyKmPerLiter = result.recommended.vehicleDetails?.efficiency ?? Number(efficiency.trim());
     if (!Number.isFinite(efficiencyKmPerLiter) || efficiencyKmPerLiter <= 0) return null;
 
     const litersNeeded = routeDistanceKm / efficiencyKmPerLiter;
@@ -523,7 +567,7 @@ export default function TripOptimizerScreen() {
       distanceKm: routeDistanceKm,
       efficiencyKmPerLiter,
       litersNeeded,
-      pricePerLiter: effectiveFuelPrice,
+      pricePerLiter: result.recommended.vehicleDetails?.price ?? effectiveFuelPrice,
       // The authoritative total: straight from the MCDA evaluation.
       totalCost: result.recommended.raw.fuelCost,
     };
@@ -558,22 +602,9 @@ export default function TripOptimizerScreen() {
           : 'Estimated fuel cost';
       }
       if (mode === 'WALKING') return 'No fare';
-      const defaults =
-        TRANSPORT_MODE_DEFAULTS[mode as Exclude<TransportModeCode, 'OWN_VEHICLE'>];
-      if (!defaults) return '';
-      const modeName = transportModeLabel(mode).toLowerCase();
-      if (defaults.fareSource) {
-        return `Estimated ${modeName} fare · ${defaults.fareSource.authority}, ${defaults.fareSource.className}`;
-      }
-      if (mode === 'RIDE_HAILING') {
-        return `Estimated ${modeName} fare · actual booking fare may vary`;
-      }
-      if (mode === 'TRICYCLE') {
-        return `Estimated ${modeName} fare · local fares may vary`;
-      }
-      return `Estimated ${modeName} fare · based on configured fare rules`;
+      return result?.fares.find(fare => fare.mode === mode)?.note ?? 'Fare unavailable';
     },
-    [fuelPriceProvenance]
+    [fuelPriceProvenance, result]
   );
 
   /**
@@ -591,16 +622,27 @@ export default function TripOptimizerScreen() {
     if (mode === 'OWN_VEHICLE') {
       return {
         label: 'Trip fuel cost (you spend)',
-        sourceNote: fuelPriceProvenance
+        sourceNote: result?.recommended.vehicleDetails?.source || (fuelPriceProvenance
           ? `${fuelPriceProvenance.label} · ${fuelPriceProvenance.detail}`
-          : null,
+          : null),
         disclaimer: null as string | null,
       };
     }
     const modeName = transportModeLabel(mode).toLowerCase();
+    if (mode === 'COMMUTING' || (mode === 'RIDE_HAILING' && result?.groupedComparison)) {
+      const commuteEstimate = result?.recommended.journeyDetails?.kind === 'commuting'
+        ? result.recommended.journeyDetails.commute.estimate : null;
+      return {
+        label: mode === 'COMMUTING' ? commuteEstimate ? 'Estimated jeepney fare' : 'Total commute fare' : 'Ride-hailing planning estimate',
+        sourceNote: mode === 'COMMUTING' ? commuteEstimate ? 'LTFRB fare guide · traditional jeepney · one boarding' : 'Google Maps transit fare · one traveler' : result?.recommended.journeyDetails?.kind === 'ride_hailing' && result.recommended.journeyDetails.quote.model ? 'Sedan rate model · 2× scenario used for comparison · driving time excludes pickup wait' : 'Grab upper fare estimate · Google driving duration plus pickup ETA',
+        disclaimer: commuteEstimate ? 'One direct jeepney ride assumed. Extra rides and transfers may cost more; route availability is not verified.'
+          : mode === 'RIDE_HAILING' ? 'Planning estimate, not a live quote. Pickup charges, tolls and other fees are extra; availability is not checked.' : null,
+      };
+    }
     return {
       label: `Trip ${modeName} fare (you spend)`,
-      sourceNote: 'Based on configured fare rules',
+      sourceNote: mode === 'WALKING' ? 'No fare · walking time is an estimate'
+        : `${result?.fares.find(fare => fare.mode === mode)?.source?.authority ?? 'Fare estimate'} · one passenger`,
       disclaimer:
         mode === 'RIDE_HAILING' ? 'Actual app fare may vary with traffic and demand.' : null,
     };
@@ -691,6 +733,11 @@ export default function TripOptimizerScreen() {
     compareInFlight.current = null;
     setOptimizing(false);
     setResult(null);
+    historyResult.current = null;
+    historySavingFor.current = null;
+    historySavedFor.current = null;
+    setHistoryStatus('unsaved');
+    setHistoryFeedback(null);
     setRouteError(null);
     setLastOptimizeElapsedMs(null);
     setHistoryError(null);
@@ -698,6 +745,7 @@ export default function TripOptimizerScreen() {
   }, [
     destination,
     destinationRouteValue,
+    destinationPoint,
     efficiency,
     isManualVehicle,
     effectiveFuelPrice,
@@ -706,6 +754,7 @@ export default function TripOptimizerScreen() {
     originLocation,
     selectedVehicleId,
     weights,
+    comparisonDraft, vehicles, selectedVehicleId, tripRegion, matchedOriginArea, fuelPriceProvenance,
   ]);
 
   /*
@@ -766,6 +815,7 @@ export default function TripOptimizerScreen() {
           if (cancelled || previewId !== routePreviewRequestId.current) return;
           // Both values land in the same commit, so the chip never shows a new
           // distance beside a stale duration.
+          fareRoutePath.current = { key: routeKey, points: route.coordinates };
           setResolvedRouteKey(routeKey);
           setRouteDistanceKm(route.distanceKm);
           setRouteDurationMinutes(route.durationMinutes);
@@ -789,37 +839,60 @@ export default function TripOptimizerScreen() {
     };
   }, [origin, destination, originLocation, destinationRouteValue, routeKey]);
 
-  /**
-   * Every successful "Compare trip costs" writes Trip History automatically.
-   * Failures are quiet so a history write never blocks the cost popup.
-   */
-  const autoLogTripHistory = useCallback(
-    async (
-      scored: NonNullable<ReturnType<typeof calculateTripRecommendation>>,
-      distanceKm: number,
-    ) => {
-      if (!user || !scored.recommended) return;
-      const revision = formRevision.current;
-      try {
-        await logTripToHistory({
-          userId: user.id,
-          vehicleId: selectedVehicleId === 'manual' ? null : selectedVehicleId,
-          distanceKm,
-          originLabel: origin.trim() || undefined,
-          destinationLabel: destination.trim() || undefined,
-          weights,
-          evaluations: scored.evaluations,
-          recommendedModeCode: scored.recommended.modeCode,
-        });
-      } catch (error) {
-        if (mounted.current && revision === formRevision.current) setHistoryError('This comparison could not be saved to Trip History. Please try comparing again.');
-      }
-    },
-    [destination, origin, selectedVehicleId, user, weights],
-  );
+  // Comparing never writes history. Only an explicit Save to history action does.
+  const presentComparison = useCallback((scored: ReturnType<typeof calculateTripRecommendation>) => {
+    historyResult.current = scored;
+    historySavingFor.current = null;
+    historySavedFor.current = null;
+    setHistoryStatus('unsaved');
+    setHistoryError(null);
+    setHistoryFeedback(null);
+    setResult(scored);
+    setShowResultSheet(true);
+  }, []);
+
+  const handleSaveHistory = useCallback(async () => {
+    const scored = result;
+    if (!scored?.recommended || historyResult.current !== scored || routeDistanceKm == null || resolvedRouteKey !== routeKey) return;
+    if (historySavingFor.current === scored || historySavedFor.current === scored) return;
+    if (!user) {
+      setHistoryError('Sign in to save this trip to history. Your estimate is still available.');
+      setHistoryFeedback('error');
+      return;
+    }
+    historySavingFor.current = scored;
+    setHistoryStatus('saving');
+    setHistoryError(null);
+    try {
+      await logTripToHistory({
+        userId: user.id,
+        vehicleId: scored.recommended.modeCode === 'OWN_VEHICLE' ? scored.recommended.vehicleId || (selectedVehicleId === 'manual' ? null : selectedVehicleId) : null,
+        distanceKm: routeDistanceKm,
+        originLabel: origin.trim() || undefined,
+        destinationLabel: destination.trim() || undefined,
+        weights,
+        evaluations: scored.evaluations,
+        recommendedModeCode: scored.recommended.modeCode,
+      });
+      if (!mounted.current || historyResult.current !== scored) return;
+      historySavedFor.current = scored;
+      setHistoryStatus('saved');
+      setHistoryFeedback('saved');
+    } catch {
+      if (!mounted.current || historyResult.current !== scored) return;
+      setHistoryStatus('unsaved');
+      setHistoryError('This trip could not be saved to Trip History. Your estimate is still here; check your connection and try again.');
+      setHistoryFeedback('error');
+    } finally {
+      if (historySavingFor.current === scored) historySavingFor.current = null;
+    }
+  }, [result, routeDistanceKm, resolvedRouteKey, routeKey, user, selectedVehicleId, origin, destination, weights]);
 
   const handleRouteQueryChange = useCallback(
     (field: RouteField, value: string) => {
+      // Fare and time assumptions apply only to the selected endpoints.
+      setComparisonDraft(emptyTripComparison());
+      setComparisonError(null);
       if (field === 'origin') {
         setOriginWasEdited(true);
         setOrigin(value);
@@ -1031,34 +1104,55 @@ export default function TripOptimizerScreen() {
       return;
     }
 
-    const scoreTrip = (distanceKm: number, durationMinutes: number) =>
-      calculateTripRecommendation({
-        distanceKm,
-        fuelPricePerLiter: price,
-        fuelEfficiencyKmPerLiter,
-        weights,
-        ownVehicleTravelTimeMinutes: durationMinutes,
-      });
+    const scoreTrip = async (distanceKm: number, durationMinutes: number, path: DirectionsRoute['coordinates'] = []) => {
+      const comparisonRequest = automaticTripComparison({ origin: originLocation ? `${originLocation.latitude},${originLocation.longitude}` : origin,
+        destination: destinationRouteValue || destination, pickUp: originLocation ?? path[0],
+        dropOff: destinationPoint ?? path[path.length - 1], drivingMinutes: durationMinutes, distanceKm }, optimizeAbort.current?.signal);
+      const prices = new Map<string, Promise<TripFuelPriceResult>>();
+      const activeVehicles = vehicles.filter(vehicle => vehicle.archived_at == null);
+      const candidates = await Promise.all(activeVehicles.map(async vehicle => {
+        const efficiency = Number(vehicle.fuel_efficiency_km_per_liter);
+        if (!(efficiency > 0) || !Number.isFinite(efficiency)) return null;
+        let fuelPrice = vehicle.id === selectedVehicleId ? price : null;
+        let source = vehicle.id === selectedVehicleId ? fuelPriceProvenance?.detail ?? 'Trip fuel price' : '';
+        if (fuelPrice == null && tripRegion && vehicle.fuel_type_id) {
+          if (!prices.has(vehicle.fuel_type_id)) prices.set(vehicle.fuel_type_id, resolveTripFuelPrice({ fuelTypeId: vehicle.fuel_type_id, regionCode: tripRegion, areaName: matchedOriginArea }));
+          try { const resolved = await prices.get(vehicle.fuel_type_id)!;
+            if (resolved.status === 'ok') { fuelPrice = resolved.price.pricePerLiter; source = resolved.price.detail; }
+          } catch { /* Unavailable prices are excluded. */ }
+        }
+        return fuelPrice != null && fuelPrice > 0 && Number.isFinite(fuelPrice) ? { vehicleId: vehicle.id,
+          label: vehicle.nickname || `${vehicle.brand} ${vehicle.model}`, efficiency, price: fuelPrice, source } : null;
+      }));
+      const eligible = candidates.filter((value): value is NonNullable<typeof value> => value !== null);
+      if (isManualVehicle) eligible.unshift({ vehicleId: '', label: 'Other vehicle', efficiency: fuelEfficiencyKmPerLiter, price, source: 'Your trip inputs' });
+      return calculateTripRecommendation({ distanceKm, fuelPricePerLiter: price, fuelEfficiencyKmPerLiter, weights,
+        ownVehicleTravelTimeMinutes: durationMinutes, comparison: await comparisonRequest, vehicles: eligible,
+        unavailableVehicles: candidates.map((value, index) => value ? null : activeVehicles[index]).filter((vehicle): vehicle is Vehicle => vehicle !== null).map(vehicle => vehicle.nickname || `${vehicle.brand} ${vehicle.model}`) });
+    };
 
     /*
      * Reuse the resolved distance and duration, then score only on this button
      * press. Selecting endpoints and adjusting priorities never score a trip.
      */
     if (resolvedRouteKey === routeKey && routeDistanceKm != null && routeDurationMinutes != null) {
-      let next: ReturnType<typeof calculateTripRecommendation>;
-      try { next = scoreTrip(routeDistanceKm, routeDurationMinutes); }
-      catch {
-        setRouteError('These trip values could not be calculated. Check the distance, fuel price and efficiency.');
-        return;
-      }
-      setResult(next);
-      setShowResultSheet(true);
-      setRouteError(null);
       const compareId = ++optimizeRequestId.current;
       compareInFlight.current = compareId;
+      optimizeAbort.current = new AbortController();
+      setOptimizing(true);
       setHistoryError(null);
-      try { await autoLogTripHistory(next, routeDistanceKm); }
-      finally { if (compareInFlight.current === compareId) compareInFlight.current = null; }
+      try {
+        const next = await scoreTrip(routeDistanceKm, routeDurationMinutes, fareRoutePath.current?.key === routeKey ? fareRoutePath.current.points : []);
+        if (compareId !== optimizeRequestId.current) return;
+        presentComparison(next);
+        setRouteError(null);
+
+      } catch {
+        if (compareId === optimizeRequestId.current) setRouteError('These trip values could not be calculated. Check the distance, fuel price and efficiency.');
+      } finally {
+        if (compareInFlight.current === compareId) compareInFlight.current = null;
+        if (compareId === optimizeRequestId.current) setOptimizing(false);
+      }
       return;
     }
 
@@ -1084,13 +1178,14 @@ export default function TripOptimizerScreen() {
       routeResult = await getDrivingRoute(originForDirections, destinationForDirections, controller.signal);
       if (requestId !== optimizeRequestId.current) return;
 
-      const scored = scoreTrip(routeResult.distanceKm, routeResult.durationMinutes);
+      const scored = await scoreTrip(routeResult.distanceKm, routeResult.durationMinutes, routeResult.coordinates);
+      if (requestId !== optimizeRequestId.current) return;
+      fareRoutePath.current = { key: routeKey, points: routeResult.coordinates };
       setResolvedRouteKey(routeKey);
       setRouteDistanceKm(routeResult.distanceKm);
       setRouteDurationMinutes(routeResult.durationMinutes);
-      setResult(scored);
-      setShowResultSheet(true);
-      await autoLogTripHistory(scored, routeResult.distanceKm);
+      presentComparison(scored);
+
       outcome = 'success';
     } catch (error) {
       if (requestId !== optimizeRequestId.current) return;
@@ -1119,10 +1214,11 @@ export default function TripOptimizerScreen() {
       }
     }
   }, [
-    autoLogTripHistory,
+    presentComparison,
     customFuelPriceError,
     destination,
     destinationRouteValue,
+    destinationPoint,
     efficiency,
     isManualVehicle,
     effectiveFuelPrice,
@@ -1137,6 +1233,7 @@ export default function TripOptimizerScreen() {
     selectedVehicle,
     tripFuelPrice,
     weights,
+    comparisonDraft, vehicles, selectedVehicleId, tripRegion, matchedOriginArea, fuelPriceProvenance,
   ]);
 
   /**
@@ -1147,7 +1244,7 @@ export default function TripOptimizerScreen() {
   const remainingEvaluations = useMemo(
     () =>
       result
-        ? result.evaluations.filter((ev) => ev.modeCode !== result.recommended?.modeCode)
+        ? result.evaluations.filter((ev) => ev !== result.recommended)
         : [],
     [result]
   );
@@ -1207,6 +1304,7 @@ export default function TripOptimizerScreen() {
         vehicleId: selectedVehicleId === 'manual' ? null : selectedVehicleId,
         distanceKm: routeDistanceKm,
         weights,
+
       });
       if (mounted.current && revision === formRevision.current) {
         setShowTemplateForm(false);
@@ -1232,6 +1330,7 @@ export default function TripOptimizerScreen() {
     resolvedRouteKey,
     selectedVehicleId,
     weights,
+    comparisonDraft,
   ]);
 
   const handleDone = useCallback(() => {
@@ -1251,11 +1350,18 @@ export default function TripOptimizerScreen() {
     compareInFlight.current = null;
     saveInFlight.current = false;
     pickedRouteActive.current = false;
+    fareRoutePath.current = null;
+    fareCityCache.current.clear();
     setShowResultSheet(false);
     setSaveFeedback(null);
     setSavingTemplate(false);
     setOptimizing(false);
     setResult(null);
+    historyResult.current = null;
+    historySavingFor.current = null;
+    historySavedFor.current = null;
+    setHistoryStatus('unsaved');
+    setHistoryFeedback(null);
     setOrigin('');
     setOriginLocation(null);
     setDestination('');
@@ -1293,13 +1399,15 @@ export default function TripOptimizerScreen() {
     setTemplateName('');
     setTemplateNameError(null);
     setWeights(DEFAULT_MCDA_WEIGHTS);
+    setComparisonDraft(emptyTripComparison());
+    setComparisonError(null);
     setShowCostBreakdown(false);
     setShowTemplateForm(false);
     setShowFullRoute(false);
     setActiveStep(1);
     // Remove template parameters so an old saved origin cannot refill the form.
     router.setParams({ origin: undefined, destination: undefined, vehicleId: undefined,
-      fuelCostWeight: undefined, travelTimeWeight: undefined, templateName: undefined, templateRunId: undefined });
+      fuelCostWeight: undefined, travelTimeWeight: undefined, templateName: undefined, templateRunId: undefined, comparisonSetup: undefined });
     tripScrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [router, params.templateRunId]);
 
@@ -1389,11 +1497,12 @@ export default function TripOptimizerScreen() {
                 placeholderTextColor={GasTaColors.textMuted}
                 style={[styles.routeFieldInput, { height: routeInputHeights.origin }]}
                 onContentSizeChange={({ nativeEvent }) => {
-                  const height = Math.max(44, Math.min(144, Math.ceil(nativeEvent.contentSize.height)));
+                  const height = Math.max(44, Math.min(180, Math.ceil(nativeEvent.contentSize.height)));
                   setRouteInputHeights((current) => current.origin === height ? current : { ...current, origin: height });
                 }}
                 multiline
-                numberOfLines={2}
+                scrollEnabled={false}
+                textAlignVertical="top"
                 submitBehavior="blurAndSubmit"
                 autoCorrect={false}
                 returnKeyType="search"
@@ -1459,11 +1568,12 @@ export default function TripOptimizerScreen() {
                 placeholderTextColor={GasTaColors.textMuted}
                 style={[styles.routeFieldInput, { height: routeInputHeights.destination }]}
                 onContentSizeChange={({ nativeEvent }) => {
-                  const height = Math.max(44, Math.min(144, Math.ceil(nativeEvent.contentSize.height)));
+                  const height = Math.max(44, Math.min(180, Math.ceil(nativeEvent.contentSize.height)));
                   setRouteInputHeights((current) => current.destination === height ? current : { ...current, destination: height });
                 }}
                 multiline
-                numberOfLines={2}
+                scrollEnabled={false}
+                textAlignVertical="top"
                 submitBehavior="blurAndSubmit"
                 autoCorrect={false}
                 returnKeyType="search"
@@ -1782,7 +1892,7 @@ export default function TripOptimizerScreen() {
                         setCustomPriceConfirmed(true);
                       }
                     }}
-                    placeholder="e.g. 80.00"
+                    placeholder="Enter price per liter"
                     error={customFuelPriceError ?? undefined}
                   />
                   <Text style={styles.overrideAuto}>
@@ -1873,6 +1983,8 @@ export default function TripOptimizerScreen() {
               <Ionicons name={catalogSearchExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={GasTaColors.forest} />
             </Pressable>
             <View style={!catalogSearchExpanded && styles.hiddenStep}>
+            {catalogLoading ? <Text style={styles.sectionHint}>Loading vehicle catalog…</Text> : null}
+            {catalogError ? <Text style={styles.fieldError}>{catalogError}</Text> : null}
             <LabeledInput
               label="Search vehicle catalog"
               value={catalogSearchQuery}
@@ -1885,11 +1997,10 @@ export default function TripOptimizerScreen() {
               <View style={styles.catalogChip}>
                 <View style={styles.catalogChipTextBlock}>
                   <Text style={styles.catalogChipTitle}>
-                    {selectedCatalogEntry.brand} {selectedCatalogEntry.model} (
-                    {selectedCatalogEntry.year})
+                    {catalogVehicleLabel(selectedCatalogEntry)}
                   </Text>
                   <Text style={styles.catalogChipMeta}>
-                    {selectedCatalogEntry.fuel_efficiency_km_per_liter} km/L
+                    {catalogEfficiencyLabel(selectedCatalogEntry)}
                   </Text>
                 </View>
                 <Pressable
@@ -1904,7 +2015,7 @@ export default function TripOptimizerScreen() {
 
             {catalogSearchResults.length > 0 ? (
               <View style={styles.catalogResults}>
-                {catalogSearchResults.map((entry) => (
+                {catalogSearchResults.slice(0, catalogLimit).map((entry) => (
                   <Pressable
                     key={entry.id}
                     onPress={() => handleSelectCatalogEntry(entry)}
@@ -1913,13 +2024,14 @@ export default function TripOptimizerScreen() {
                       pressed && styles.catalogResultItemPressed,
                     ]}>
                     <Text style={styles.catalogResultTitle}>
-                      {entry.brand} {entry.model} ({entry.year})
+                      {catalogVehicleLabel(entry)}
                     </Text>
                     <Text style={styles.catalogResultMeta}>
-                      {entry.fuel_efficiency_km_per_liter} km/L
+                      {catalogEfficiencyLabel(entry)}
                     </Text>
                   </Pressable>
                 ))}
+                {catalogSearchResults.length > catalogLimit ? <Pressable accessibilityRole="button" accessibilityLabel="Show more vehicle models" onPress={() => setCatalogLimit(value => value + 12)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={styles.catalogResultTitle}>Show more ({catalogSearchResults.length - catalogLimit})</Text></Pressable> : null}
               </View>
             ) : null}
 
@@ -1941,9 +2053,16 @@ export default function TripOptimizerScreen() {
               keyboardType="decimal-pad"
               returnKeyType="done"
               onSubmitEditing={() => Keyboard.dismiss()}
-              placeholder="62.50"
+              placeholder="Enter price per liter"
             />
             {customFuelPriceError ? <Text style={styles.fieldError}>{customFuelPriceError}</Text> : null}
+            <PrimaryButton label="Save vehicle to Vehicles" variant="secondary" size="sm"
+              onPress={() => {
+                if (!user) { setVehicleError('Sign in to save this vehicle.'); return; }
+                stageTripVehicleDraft(user.id, { efficiency, catalog: selectedCatalogEntry });
+                router.navigate('/(tabs)/vehicles');
+              }} />
+            <Text style={styles.sectionHint}>Review its details in Vehicles. Your trip stays here.</Text>
           </>
         )}
         </View>
@@ -1957,6 +2076,7 @@ export default function TripOptimizerScreen() {
       <View style={[styles.step, activeStep === 3 && styles.stepActive]}>
         {renderStepHeader(3, 'Priorities & compare', `${Math.round(weights.fuelCost * 100)}% cost · ${Math.round(weights.travelTime * 100)}% time`)}
         <View style={[styles.stepBody, activeStep !== 3 && styles.hiddenStep]}>
+      <Text style={styles.sectionHint}>Automatically compare saved vehicles, available commute fares and a ride-hailing planning estimate. No extra fare details needed.</Text>
       {/*
         The slider sets the two SAW weights. Results appear only when the user
         presses Compare; changing priority keeps the resolved route available.
@@ -1978,7 +2098,7 @@ export default function TripOptimizerScreen() {
           costLabel={recommendedCost?.label ?? 'Estimated cost'}
           recommendedModeLabel={
             result?.recommended
-              ? transportModeLabel(result.recommended.modeCode)
+              ? (result.recommended.label || transportModeLabel(result.recommended.modeCode))
               : null
           }
           costFormatter={formatPeso}
@@ -2004,7 +2124,7 @@ export default function TripOptimizerScreen() {
         {routeError ? <Text style={styles.error}>{routeError}</Text> : null}
         {!result ? (
           <Text style={styles.ctaHint}>
-            Choose a route and vehicle, then compare to open the trip cost summary.
+            Available fares and saved vehicles are compared automatically when you tap Compare.
           </Text>
         ) : null}
       </View>
@@ -2025,8 +2145,8 @@ export default function TripOptimizerScreen() {
           ]}>
           <Ionicons name="sparkles-outline" size={14} color={HomeColors.primary} />
           <Text style={styles.lastResultText}>
-            Last result · {transportModeLabel(result.recommended.modeCode)} ·{' '}
-            {formatPeso(result.recommended.raw.fuelCost)}
+            Last result · {(result.recommended.label || transportModeLabel(result.recommended.modeCode))} ·{' '}
+            {evaluationPrice(result.recommended)}
           </Text>
         </Pressable>
       ) : null}
@@ -2044,14 +2164,36 @@ export default function TripOptimizerScreen() {
         visible={showResultSheet && result?.recommended != null}
         transparent
         animationType="slide"
-        onRequestClose={() => saveFeedback ? setSaveFeedback(null) : setShowResultSheet(false)}>
-        <View style={[styles.sheetBackdrop, saveFeedback && styles.saveFeedbackBackdrop]}>
+        onRequestClose={() => historyFeedback ? setHistoryFeedback(null) : saveFeedback ? setSaveFeedback(null) : setShowResultSheet(false)}>
+        <View style={[styles.sheetBackdrop, (saveFeedback || historyFeedback) && styles.saveFeedbackBackdrop]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={saveFeedback ? 'Dismiss save message' : 'Dismiss trip comparison'}
-            style={saveFeedback ? StyleSheet.absoluteFill : styles.sheetBackdropDismiss}
-            onPress={() => saveFeedback ? setSaveFeedback(null) : setShowResultSheet(false)}
+            accessibilityLabel={historyFeedback ? 'Dismiss history message' : saveFeedback ? 'Dismiss save message' : 'Dismiss trip comparison'}
+            style={saveFeedback || historyFeedback ? StyleSheet.absoluteFill : styles.sheetBackdropDismiss}
+            onPress={() => historyFeedback ? setHistoryFeedback(null) : saveFeedback ? setSaveFeedback(null) : setShowResultSheet(false)}
           />
+          {historyFeedback ? <View accessibilityViewIsModal accessibilityRole="alert" accessibilityLiveRegion="polite"
+            style={styles.saveFeedbackCard} testID="trip-history-feedback">
+            <ScrollView style={styles.saveFeedbackBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={[styles.saveFeedbackIcon, historyFeedback === 'error' && styles.saveFeedbackErrorIcon]}>
+                <Ionicons name={historyFeedback === 'error' ? 'alert-circle-outline' : historyFeedback === 'saved' ? 'checkmark-circle' : 'receipt-outline'}
+                  size={28} color={historyFeedback === 'error' ? palette.danger : GasTaColors.forestDark} />
+              </View>
+              <Text accessibilityRole="header" style={styles.saveFeedbackTitle}>{historyFeedback === 'saved' ? 'Saved to Trip History' : 'Couldn’t save trip'}</Text>
+              {result?.recommended ? <Text style={styles.saveFeedbackName}>{evaluationPrice(result.recommended)} · {result.recommended.label || transportModeLabel(result.recommended.modeCode)}</Text> : null}
+              <Text style={styles.saveFeedbackMessage}>{historyFeedback === 'saved'
+                ? 'Your trip estimate is now in Trip History. Actual spending changes only when refill costs are accepted.'
+                : historyError || 'Your estimate is still available. Check your connection and try again.'}</Text>
+            </ScrollView>
+            {historyFeedback === 'error' ? <>
+              <PrimaryButton label={historyStatus === 'saving' ? 'Saving to history…' : 'Retry saving to history'}
+                onPress={handleSaveHistory} disabled={historyStatus === 'saving'} style={styles.saveFeedbackPrimary} />
+              <PrimaryButton label="Back to summary" variant="secondary" onPress={() => setHistoryFeedback(null)} />
+            </> : <PrimaryButton label="View summary" onPress={() => setHistoryFeedback(null)} style={styles.saveFeedbackPrimary} />}
+            <Pressable accessibilityRole="button" onPress={handleDone} style={styles.saveFeedbackSecondary}>
+              <Text style={styles.saveFeedbackSecondaryText}>Done</Text>
+            </Pressable>
+          </View> : null}
           {saveFeedback ? <View accessibilityViewIsModal accessibilityRole="alert" accessibilityLiveRegion="polite"
             style={styles.saveFeedbackCard} testID="template-save-feedback">
             <ScrollView style={styles.saveFeedbackBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -2076,7 +2218,7 @@ export default function TripOptimizerScreen() {
               <Text style={styles.saveFeedbackSecondaryText}>{saveFeedback.kind === 'success' ? 'Back to summary' : 'Back to template'}</Text>
             </Pressable>
           </View> : null}
-          <View accessibilityViewIsModal style={[styles.sheet, isDesktop && styles.sheetDesktop, { paddingBottom: Math.max(insets.bottom, 16) }, saveFeedback && styles.hiddenStep]}>
+          <View accessibilityViewIsModal style={[styles.sheet, isDesktop && styles.sheetDesktop, { paddingBottom: Math.max(insets.bottom, 16) }, (saveFeedback || historyFeedback) && styles.hiddenStep]}>
             <View style={styles.sheetHandle} />
             <View style={styles.summaryHeader}>
               <Text accessibilityRole="header" style={styles.summaryTitle}>Trip summary</Text>
@@ -2089,13 +2231,13 @@ export default function TripOptimizerScreen() {
               keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <View style={styles.summaryHero} testID="trip-summary-recommendation">
                 <View style={styles.summaryBadge}><Ionicons name="checkmark-circle" size={14} color={GasTaColors.forestDark} />
-                  <Text style={styles.summaryBadgeText}>Recommended</Text></View>
-                <Text style={styles.summaryMode}>{result ? transportModeLabel(result.recommended.modeCode) : ''}</Text>
+                  <Text style={styles.summaryBadgeText}>{result && result.evaluations.length > 1 ? 'Recommended' : 'Fuel estimate'}</Text></View>
+                <Text style={styles.summaryMode}>{result ? (result.recommended.label || transportModeLabel(result.recommended.modeCode)) : ''}</Text>
                 <View style={styles.summaryMetrics}>
                   <View style={styles.summaryCostBlock}>
-                    <Text style={styles.summaryMetricLabel}>{result?.recommended.modeCode === 'OWN_VEHICLE' ? 'Estimated fuel cost' : 'Estimated fare'}</Text>
+                    <Text style={styles.summaryMetricLabel}>{result?.recommended.modeCode === 'OWN_VEHICLE' ? 'Estimated fuel cost' : result?.recommended.modeCode === 'COMMUTING' ? 'Estimated commute fare' : result?.recommended.modeCode === 'RIDE_HAILING' ? 'Ride-hailing planning estimate' : 'Estimated fare per person'}</Text>
                     <Text style={styles.summaryCost} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
-                      {result ? formatPeso(result.recommended.raw.fuelCost) : ''}
+                      {result ? evaluationPrice(result.recommended) : ''}
                     </Text>
                   </View>
                   <View style={styles.summaryTimeBlock}>
@@ -2133,16 +2275,30 @@ export default function TripOptimizerScreen() {
 
               {remainingEvaluations.length > 0 ? <View style={styles.summaryAlternatives}>
                 <Text style={styles.summarySectionTitle}>Other options</Text>
-                {remainingEvaluations.map((ev) => <View key={ev.modeCode} style={styles.summaryAlternative}>
+                {remainingEvaluations.map((ev) => <View key={ev.vehicleId || ev.modeCode} style={styles.summaryAlternative}>
                   <View style={styles.summaryModeIcon}><Ionicons name={summaryModeIcon(ev.modeCode)} size={19} color={GasTaColors.forest} /></View>
-                  <Text style={styles.summaryAlternativeName}>{transportModeLabel(ev.modeCode)}</Text>
+                  <Text style={styles.summaryAlternativeName}>{(ev.label || transportModeLabel(ev.modeCode))}</Text>
                   <View style={styles.summaryAlternativeMetrics}>
-                    <Text style={styles.summaryAlternativeCost}>{formatPeso(ev.raw.fuelCost)}</Text>
+                    <Text style={styles.summaryAlternativeCost}>{evaluationPrice(ev)}</Text>
                     <Text style={styles.summaryAlternativeTime}>{Math.round(ev.raw.travelTime)} min</Text>
                   </View>
                 </View>)}
+                {result?.fares.filter(fare => fare.mode === 'COMMUTING' && fare.price == null).map(fare => (
+                  <View key="commuting-unavailable" testID="commuting-unavailable" style={styles.summaryAlternative}>
+                    <View style={styles.summaryModeIcon}><Ionicons name="bus-outline" size={19} color={GasTaColors.forestMuted} /></View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.summaryAlternativeName}>Commuting</Text>
+                      <Text style={styles.summaryAlternativeTime}>{fare.note}</Text>
+                    </View>
+                    <Text style={styles.summaryAlternativeTime}>Unavailable</Text>
+                  </View>
+                ))}
               </View> : null}
 
+              <Text style={styles.receiptNote}>One-way · 1 traveler. Own vehicle is fuel only; parking and tolls are extra.</Text>
+              {result && result.evaluations.length === 1 ? <Text style={styles.receiptNote}>Other alternatives could not be priced for this trip.</Text> : null}
+              {result?.unavailableVehicles?.length ? <Text style={styles.receiptNote}>Could not price: {result.unavailableVehicles.join(', ')}. Check fuel type, efficiency and current fuel prices.</Text> : null}
+              {result?.fares.some(fare => fare.price == null) ? <Text style={styles.receiptNote}>Only options with available prices are ranked. See Cost breakdown for availability.</Text> : null}
               <View style={styles.summaryDisclosure}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Show cost breakdown"
                   accessibilityState={{ expanded: showCostBreakdown }} aria-expanded={showCostBreakdown}
@@ -2157,11 +2313,52 @@ export default function TripOptimizerScreen() {
                     <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Fuel efficiency</Text><Text style={styles.receiptRowValue}>{ownVehicleBreakdown.efficiencyKmPerLiter} km/L</Text></View>
                     <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Fuel needed</Text><Text style={styles.receiptRowValue}>{ownVehicleBreakdown.litersNeeded.toFixed(2)} L</Text></View>
                     <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Fuel price</Text><Text style={styles.receiptRowValue}>{formatPeso(ownVehicleBreakdown.pricePerLiter)}/L</Text></View>
-                    {selectedVehicle ? <Text style={styles.receiptNote}>{selectedVehicle.nickname ?? `${selectedVehicle.brand} ${selectedVehicle.model}`}</Text> : null}
+                    {result?.recommended.label ? <Text style={styles.receiptNote}>{result.recommended.label}</Text> : null}
                   </> : <Text style={styles.receiptNote}>{result ? modeFareNote(result.recommended.modeCode) : ''}</Text>}
-                  {remainingEvaluations.map((ev) => <View key={ev.modeCode} style={styles.summaryFareAssumption}>
-                    <Text style={styles.summaryAssumptionLabel}>{transportModeLabel(ev.modeCode)}</Text>
-                    <Text style={styles.receiptNote}>{modeFareNote(ev.modeCode)}</Text>
+                  {result?.evaluations.filter(ev => ev.journeyDetails?.kind === 'commuting').map(ev => {
+                    const detail = ev.journeyDetails;
+                    if (detail?.kind !== 'commuting') return null;
+                    return <View key={ev.vehicleId || ev.modeCode} style={styles.summaryFareAssumption}>
+                      <Text style={styles.summaryAssumptionLabel}>{detail.commute.estimate ? 'Commuting · LTFRB jeepney estimate' : detail.commute.automatic ? 'Commuting · Google Maps journey' : 'Commuting · entered journey'}</Text>
+                      {detail.commute.estimate ? <>
+                        <Text style={styles.receiptNote}>{formatPeso(detail.commute.estimate.baseFare)} first {detail.commute.estimate.includedKm} km, then {formatPeso(detail.commute.estimate.perKmAfter)}/km · {detail.commute.estimate.distanceKm.toFixed(1)} km driving-route distance</Text>
+                        <Text style={styles.receiptNote}>Modeled time: driving time × {detail.commute.estimate.timeFactor} + {detail.commute.estimate.waitingMinutes} min waiting allowance.</Text>
+                        <Text style={styles.receiptNote}>{detail.commute.estimate.assumptions}</Text>
+                      </> : null}
+                      {detail.commute.automatic?.steps.map((step, index) => <Text key={index} style={styles.receiptNote}>{step.label} · {Math.round(step.minutes)} min</Text>)}
+                      {detail.commute.legs.map((leg, index) => <View key={index} style={styles.receiptRow}>
+                        <Text style={styles.receiptRowLabel}>{index + 1}. {COMMUTE_MODES.find(mode => mode.value === leg.mode)?.label}</Text>
+                        <Text style={styles.receiptRowValue}>{formatPeso(leg.fare)} · {leg.minutes} min</Text>
+                      </View>)}
+                      <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Waiting & transfers</Text>
+                        <Text style={styles.receiptRowValue}>{detail.commute.automatic ? "Included in total" : `${detail.commute.waitingMinutes} min`}</Text></View>
+                      <View style={styles.receiptRow}><Text style={styles.receiptRowLabel}>Commute total</Text>
+                        <Text style={styles.receiptRowValue}>{evaluationPrice(ev)} · {ev.raw.travelTime} min</Text></View>
+                    </View>;
+                  })}
+                  {result?.evaluations.map(ev => {
+                    const model = ev.journeyDetails?.kind === 'ride_hailing' ? ev.journeyDetails.quote.model : null;
+                    return model ? <View key="ride-model" style={styles.summaryFareAssumption}>
+                      <Text style={styles.summaryAssumptionLabel}>Ride-hailing planning estimate · sedan</Text>
+                      <Text style={styles.receiptNote}>{formatPeso(model.fareMin)}–{formatPeso(model.fareMax)} · 1× and 2× surge scenarios</Text>
+                      <Text style={styles.receiptNote}>{formatPeso(model.baseFare)} + ({formatPeso(model.perKm)}/km × {model.distanceKm.toFixed(1)} km + {formatPeso(model.perMinute)}/min × {Math.round(model.drivingMinutes)} min) × surge. Upper scenario used for ranking.</Text>
+                      <Text style={styles.receiptNote}>{model.exclusions}</Text>
+                      {model.sourceUrls.map((url, index) => <ExternalLink key={url} href={url} style={styles.fareSourceLink}>View {index ? 'surge formula' : 'published sedan rates'}</ExternalLink>)}
+                    </View> : null;
+                  })}
+                  {result?.evaluations.map(ev => {
+                    const quote = ev.journeyDetails?.kind === 'ride_hailing' ? ev.journeyDetails.quote.automatic : null;
+                    return quote ? <Text key="grab-range" style={styles.receiptNote}>{quote.serviceName}: {formatPeso(quote.fareMin)}–{formatPeso(quote.fareMax)} · {quote.pickupMinutes} min pickup. Upper fare used in ranking.</Text> : null;
+                  })}
+                  {result?.fares.filter(fare => fare.price == null).map(fare => <Text key={fare.mode} style={styles.receiptNote}>{fare.note}</Text>)}
+                  {remainingEvaluations.map((ev) => <View key={ev.vehicleId || ev.modeCode} style={styles.summaryFareAssumption}>
+                    <Text style={styles.summaryAssumptionLabel}>{(ev.label || transportModeLabel(ev.modeCode))}</Text>
+                    <Text style={styles.receiptNote}>{ev.vehicleDetails ? `${ev.vehicleDetails.efficiency} km/L · ${formatPeso(ev.vehicleDetails.price)}/L · ${ev.vehicleDetails.source}` : modeFareNote(ev.modeCode)}</Text>
+                  </View>)}
+                  {result?.fares.filter(fare => fare.source && result.evaluations.some(ev => ev.modeCode === fare.mode)).map(fare => <View key={fare.mode} style={styles.summaryFareAssumption}>
+                    <Text style={styles.summaryAssumptionLabel}>{transportModeLabel(fare.mode)} · regular fare per passenger</Text>
+                    <Text style={styles.receiptNote}>{fare.source?.authority}{fare.source?.effectiveDate ? ` · effective ${fare.source.effectiveDate}` : ''}</Text>
+                    {fare.source?.sourceUrls?.map((url, index) => <ExternalLink key={url} href={url} style={styles.fareSourceLink}>View fare source{index ? ` ${index + 1}` : ''}</ExternalLink>)}
                   </View>)}
                 </View>
               </View>
@@ -2201,10 +2398,14 @@ export default function TripOptimizerScreen() {
               </View>
               <View style={styles.summaryHistory}>
                 <Ionicons name={historyError ? 'alert-circle-outline' : 'time-outline'} size={14} color={GasTaColors.forestMuted} />
-                <Text style={styles.summarySourceText}>{historyError ?? 'Trip History updates automatically.'}</Text>
+                <Text style={styles.summarySourceText}>{historyError ?? (historyStatus === 'saved' ? 'Saved to Trip History.' : historyStatus === 'saving' ? 'Saving to Trip History…' : 'Estimate only until you choose Save to history.')}</Text>
               </View>
             </ScrollView>
-            <View style={styles.summaryFooter} testID="trip-summary-footer"><PrimaryButton label="Done" onPress={handleDone} style={styles.summaryDone} /></View>
+            <View style={styles.summaryFooter} testID="trip-summary-footer">
+              <PrimaryButton label="Done" variant="secondary" onPress={handleDone} style={{ ...styles.summaryDone, flex: 1 }} />
+              <PrimaryButton label={historyStatus === 'saving' ? 'Saving…' : historyStatus === 'saved' ? 'Saved' : 'Save to history'}
+                onPress={handleSaveHistory} disabled={historyStatus === 'saving' || historyStatus === 'saved'} style={{ ...styles.summaryDone, flex: 1.6 }} />
+            </View>
           </View>
         </View>
       </Modal>
@@ -2222,6 +2423,7 @@ export default function TripOptimizerScreen() {
 const ROUTE_PREVIEW_DEBOUNCE_MS = 600;
 
 const styles = StyleSheet.create({
+  fareSourceLink: { color: GasTaColors.forest, fontSize: 12, lineHeight: 20, paddingVertical: 8 },
   saveFeedbackBackdrop: { justifyContent: 'center', alignItems: 'center', padding: 24 },
   saveFeedbackCard: { width: '100%', maxWidth: 360, maxHeight: '90%', borderRadius: 24, backgroundColor: GasTaColors.white, padding: 24 },
   saveFeedbackBody: { flexGrow: 0, flexShrink: 1 },
@@ -2273,13 +2475,13 @@ const styles = StyleSheet.create({
   summaryAssumptionLabel: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: GasTaColors.forestDark },
   summarySaveHint: { fontSize: 12, lineHeight: 18, color: GasTaColors.forestMuted, marginBottom: 12 },
   summaryHistory: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 14 },
-  summaryFooter: { paddingTop: 12, borderTopWidth: 1, borderTopColor: GasTaColors.glassBorderSubtle },
+  summaryFooter: { flexDirection: 'row', gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: GasTaColors.glassBorderSubtle },
   summaryDone: { minHeight: 48, paddingVertical: 12, borderRadius: 14 },
 
   flex: { flex: 1 },
   step: { borderRadius: 20, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, backgroundColor: GasTaColors.white, marginBottom: 12, overflow: 'hidden' },
   stepActive: { borderColor: GasTaColors.forestBorder },
-  stepHeader: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  stepHeader: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   stepNumber: { width: 32, height: 32, borderRadius: 11, backgroundColor: GasTaColors.cream, alignItems: 'center', justifyContent: 'center' },
   stepNumberActive: { backgroundColor: GasTaColors.forestDark },
   stepNumberComplete: { backgroundColor: GasTaColors.accent },
@@ -2301,8 +2503,8 @@ const styles = StyleSheet.create({
 
   padding: {
     paddingHorizontal: spacing.md,
-    paddingTop: 20,
-    paddingBottom: 120,
+    paddingTop: 12,
+    paddingBottom: 112,
   },
 
   // ------------------------------------------------ numbered step blocks

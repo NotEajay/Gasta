@@ -331,15 +331,32 @@ function withArchivedAt(row: Vehicle): Vehicle {
   return { ...row, archived_at: null };
 }
 
-export async function fetchVehicleCatalog(): Promise<VehicleCatalogEntry[]> {
-  const { data, error } = await supabase
-    .from('vehicle_catalog')
-    .select('*, fuel_type:fuel_types ( code, name )')
-    .order('brand')
-    .order('model');
+let catalogCache: { rows: VehicleCatalogEntry[]; until: number } | null = null;
+let catalogRead: Promise<VehicleCatalogEntry[]> | null = null;
+export function fetchVehicleCatalog(): Promise<VehicleCatalogEntry[]> {
+  if (catalogCache && catalogCache.until > Date.now()) return Promise.resolve(catalogCache.rows);
+  if (catalogRead) return catalogRead;
+  catalogRead = (async () => {
+    const rows: VehicleCatalogEntry[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.from('vehicle_catalog')
+        .select('*, fuel_type:fuel_types ( code, name )').order('brand').order('model').order('id').range(offset, offset + 499);
+      if (error) throw error;
+      const page = (data ?? []) as unknown as VehicleCatalogEntry[];
+      rows.push(...page);
+      if (page.length < 500) break;
+    }
+    catalogCache = { rows, until: Date.now() + 5 * 60_000 };
+    return rows;
+  })().finally(() => { catalogRead = null; });
+  return catalogRead;
+}
 
+/** Resolve an existing vehicle's stored fuel when opening its editor. */
+export async function fetchFuelTypeCodeById(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from('fuel_types').select('code').eq('id', id).maybeSingle();
   if (error) throw error;
-  return (data ?? []) as unknown as VehicleCatalogEntry[];
+  return data?.code ?? null;
 }
 
 export async function fetchFuelTypeIdByCode(code: string): Promise<string | null> {

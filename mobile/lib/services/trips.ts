@@ -15,7 +15,7 @@ export interface LogTripHistoryInput {
   recommendedModeCode: TransportModeCode;
 }
 
-/** Append a completed SAW run to trip history (trip_records). */
+/** Append a SAW run to trip history only after the caller obtains explicit user consent. */
 export async function logTripToHistory(input: LogTripHistoryInput) {
   if (input.vehicleId) await assertVehicleActive(input.vehicleId);
   const { data, error } = await supabase

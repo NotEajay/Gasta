@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import type { Json } from '@/types/database';
 import type { SavedTrip } from '@/types';
 import type { MCDAWeights } from '@/types/mcda';
+import type { SavedComparisonSetup } from '@/lib/tripComparison';
 
 export interface CreateSavedTripInput {
   userId: string;
@@ -11,6 +12,7 @@ export interface CreateSavedTripInput {
   vehicleId: string | null;
   distanceKm: number;
   weights: MCDAWeights;
+  comparisonSetup?: SavedComparisonSetup;
 }
 
 export async function fetchSavedTrips(userId: string): Promise<SavedTrip[]> {
@@ -40,7 +42,7 @@ export async function createSavedTrip(input: CreateSavedTripInput): Promise<Save
       destination_label: input.destinationLabel ?? null,
       vehicle_id: input.vehicleId,
       distance_km: input.distanceKm,
-      mcda_weights: input.weights as unknown as Json,
+      mcda_weights: { ...input.weights, ...(input.comparisonSetup ? { comparisonSetup: input.comparisonSetup } : {}) } as unknown as Json,
     })
     .select('*')
     .single();

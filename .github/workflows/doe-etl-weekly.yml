@@ -1,13 +1,12 @@
-# Weekly DOE fuel price ETL — keeps the app showing the current week's prices.
+# Check weekly DOE bulletins daily so late publication is not missed for a week.
 # Manual run: GitHub → Actions → DOE Weekly ETL → Run workflow
 
 name: DOE Weekly ETL
 
 on:
   schedule:
-    # Tuesday only (PH). DOE bulletin weeks start Tuesday.
-    # Runs at 07:00 PH on Tuesday (23:00 UTC on Monday).
-    - cron: "0 23 * * 1"
+    # 07:00 PH daily. Already-loaded, unchanged source rows are skipped.
+    - cron: "0 23 * * *"
 
 
   workflow_dispatch:

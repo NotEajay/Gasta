@@ -3,7 +3,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Easing,
   FlatList,
@@ -20,6 +19,7 @@ import {
 } from 'react-native';
 
 import { Text } from '@/components/Themed';
+import { Alert } from '@/lib/alert';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import SelectField, { type SelectOption } from '@/components/ui/SelectField';
 import { GasTaColors, GasTaRadius, GasTaSpacing, colors, palette, radii, shadow, spacing, typeScale } from '@/constants/Theme';
@@ -102,8 +102,8 @@ type FieldKey = 'total' | 'price' | 'liters' | 'paidBy' | 'date';
 
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
-/** Faint forest tint, matching the vehicle card and the auth surfaces. */
-const TINT_BG = 'rgba(49, 91, 218, 0.06)';
+/** Shared blue tint for supporting vehicle surfaces. */
+const TINT_BG = GasTaColors.forestGlow;
 
 type RefillResult = {
   visible: boolean;
@@ -902,6 +902,7 @@ export default function VehicleRefillPanel({
               <Pressable
                 accessibilityLabel="Close"
                 accessibilityRole="button"
+                style={styles.sheetClose}
                 hitSlop={10}
                 onPress={() => setHistoryOpen(false)}>
                 <Ionicons name="close" size={20} color={GasTaColors.textSoft} />
@@ -1072,7 +1073,7 @@ export default function VehicleRefillPanel({
           <View style={[styles.sheet, styles.refillFormSheet]}>
             <View style={[styles.sheetHead, styles.refillFormHead]}>
               <View style={styles.refillFormIcon}>
-                <Ionicons name="water" size={22} color={GasTaColors.white} />
+                <Ionicons name="water-outline" size={22} color={GasTaColors.forestDark} />
               </View>
               <View style={styles.sheetTitles}>
                 <Text style={styles.sheetTitle}>Log refill</Text>
@@ -1083,6 +1084,7 @@ export default function VehicleRefillPanel({
               <Pressable
                 accessibilityLabel="Close"
                 accessibilityRole="button"
+                style={styles.sheetClose}
                 hitSlop={10}
                 onPress={() => setFormOpen(false)}>
                 <Ionicons name="close" size={20} color={GasTaColors.textSoft} />
@@ -1634,7 +1636,7 @@ function RefillRow({
 const styles = StyleSheet.create({
   resultBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(1, 48, 25, 0.42)',
+    backgroundColor: 'rgba(25, 45, 66, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: GasTaSpacing.lg,
@@ -1659,9 +1661,9 @@ const styles = StyleSheet.create({
   },
   resultIcon: {
     ...shadow('light', 'sm'),
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     backgroundColor: GasTaColors.forestGlow,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1674,6 +1676,9 @@ const styles = StyleSheet.create({
     ...typeScale.pageTitle,
     color: GasTaColors.forestDark,
     textAlign: 'center',
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
   },
   resultMessage: {
     fontSize: 14,
@@ -1706,9 +1711,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingVertical: 9,
+    minHeight: 44,
+    paddingVertical: 10,
     paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
+    borderRadius: 12,
   },
   // Primary "Log refill": the one filled forest action on the card.
   actionPrimary: {
@@ -1750,32 +1756,34 @@ const styles = StyleSheet.create({
 
   backdrop: {
     flex: 1,
-    // Was the old navy `rgba(14, 42, 82, 0.35)`. Replaced with a forestDark scrim
-    // so the scrim belongs to the GasTa canvas. Opacity kept restrained, and the
-    // modal's size, maxHeight, animation and keyboard handling are untouched.
-    backgroundColor: 'rgba(23, 44, 73, 0.38)',
+    backgroundColor: 'rgba(25, 45, 66, 0.42)',
     justifyContent: 'flex-end',
   },
   sheet: {
     maxHeight: '88%',
-    backgroundColor: GasTaColors.cream,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
+    backgroundColor: GasTaColors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: spacing.md,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 20,
     paddingBottom: spacing.md,
+    gap: 12,
   },
+  sheetClose: { width: 44, height: 44, borderRadius: 12, backgroundColor: GasTaColors.cream, alignItems: 'center', justifyContent: 'center' },
   sheetTitles: { flex: 1, minWidth: 0 },
   sheetTitle: {
     color: GasTaColors.forestDark,
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '800',
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '700',
   },
   sheetSubtitle: {
     color: GasTaColors.textSoft,
@@ -1831,17 +1839,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: spacing.sm,
-    borderRadius: radii.pill,
+    borderRadius: 12,
     backgroundColor: GasTaColors.white,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
   },
   respPillOn: {
-    backgroundColor: palette.primarySoft,
+    backgroundColor: GasTaColors.forestGlow,
     borderColor: GasTaColors.forest,
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 0, spreadDistance: 1, color: GasTaColors.forest, inset: true }],
+    boxShadow: [],
   },
   respPillText: {
     fontSize: 13,
@@ -1873,7 +1881,7 @@ const styles = StyleSheet.create({
 
   historyFilters: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm, gap: spacing.xs },
   historyFilterChips: { gap: spacing.xs, paddingVertical: spacing.xs },
-  historyFilterChip: { paddingHorizontal: spacing.sm + spacing.xs, minHeight: 34, justifyContent: 'center', borderRadius: GasTaRadius.pill, backgroundColor: GasTaColors.creamLight, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
+  historyFilterChip: { paddingHorizontal: spacing.sm + spacing.xs, minHeight: 44, justifyContent: 'center', borderRadius: 12, backgroundColor: GasTaColors.creamLight, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
   historyFilterChipSelected: { backgroundColor: GasTaColors.forest, borderColor: GasTaColors.forest },
   historyFilterChipPressed: { opacity: 0.8 },
   historyFilterText: { color: GasTaColors.forest, fontSize: 12, fontWeight: '600' },
@@ -1951,11 +1959,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   rowMore: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.sm,
+    borderRadius: 12,
     marginLeft: 'auto',
   },
   rowMorePressed: {
@@ -1963,7 +1971,7 @@ const styles = StyleSheet.create({
   },
   rowMenuBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(1, 48, 25, 0.28)',
+    backgroundColor: 'rgba(25, 45, 66, 0.32)',
   },
   rowMenuWrap: {
     flex: 1,
@@ -2043,7 +2051,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   formContent: {
-    paddingHorizontal: GasTaSpacing.md,
+    paddingHorizontal: 20,
     // Extra tail room so the last content (the responsibility helper) always
     // scrolls clear of the Save button, and so a validation message appearing
     // under the lowest field is never pinned under it.
@@ -2058,9 +2066,9 @@ const styles = StyleSheet.create({
   respSection: {
     borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
-    backgroundColor: GasTaColors.creamLight,
-    borderRadius: GasTaRadius.md,
-    padding: GasTaSpacing.sm + GasTaSpacing.xs,
+    backgroundColor: GasTaColors.cream,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: GasTaSpacing.md,
   },
   respHelper: {
@@ -2089,22 +2097,24 @@ const styles = StyleSheet.create({
   refillFormSheet: {
     ...shadow('light', 'sm'),
     backgroundColor: GasTaColors.white,
-    borderRadius: GasTaRadius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 0,
+    borderWidth: 0,
     borderColor: GasTaColors.glassBorderSubtle,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
   },
   refillFormHead: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: GasTaColors.forestBorder,
+    borderBottomColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.creamLight,
     gap: GasTaSpacing.sm,
-    paddingHorizontal: GasTaSpacing.md,
+    paddingHorizontal: 20,
   },
   refillFormIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: GasTaColors.forest,
+    borderRadius: 12,
+    backgroundColor: GasTaColors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2120,16 +2130,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: GasTaSpacing.sm,
     padding: GasTaSpacing.sm + GasTaSpacing.xs,
-    backgroundColor: GasTaColors.glassFillStrong,
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 0, spreadDistance: 1, color: GasTaColors.forestBorder, inset: true }],
-    borderRadius: GasTaRadius.md,
+    backgroundColor: GasTaColors.cream,
+    boxShadow: [],
+    borderRadius: 12,
     marginBottom: GasTaSpacing.md,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   vehicleSummaryIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
-    backgroundColor: GasTaColors.forestGlow,
+    borderRadius: 10,
+    backgroundColor: GasTaColors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2141,22 +2153,27 @@ const styles = StyleSheet.create({
   summaryVehicle: {
     ...typeScale.cardTitle,
     color: GasTaColors.forestDark,
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   formSection: {
-    padding: GasTaSpacing.sm + GasTaSpacing.xs,
-    borderWidth: 1,
+    padding: 0,
+    borderWidth: 0,
     borderColor: GasTaColors.glassBorderSubtle,
     borderRadius: GasTaRadius.md,
-    backgroundColor: GasTaColors.creamLight,
-    marginBottom: GasTaSpacing.md,
-    gap: GasTaSpacing.sm,
+    backgroundColor: GasTaColors.white,
+    marginBottom: 20,
+    gap: 12,
   },
   fuelSection: {
     ...shadow('light', 'sm'),
     backgroundColor: GasTaColors.white,
-    borderColor: GasTaColors.forestBorder,
-    borderLeftWidth: 3,
-    borderLeftColor: GasTaColors.forest,
+    borderColor: GasTaColors.glassBorderSubtle,
+    borderLeftWidth: 0,
+    borderLeftColor: GasTaColors.glassBorderSubtle,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   sectionIcon: {
     width: 28,
@@ -2173,15 +2190,16 @@ const styles = StyleSheet.create({
     marginBottom: GasTaSpacing.xs,
   },
   formSectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '600',
     color: GasTaColors.forestDark,
+    lineHeight: 20,
   },
   totalCard: {
-    padding: GasTaSpacing.sm,
-    borderRadius: GasTaRadius.sm,
-    backgroundColor: palette.primarySoft,
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 0, spreadDistance: 2, color: GasTaColors.forestBorder, inset: true }],
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: GasTaColors.forestGlow,
+    boxShadow: [],
   },
   fuelInputRow: {
     flexDirection: 'row',
@@ -2207,10 +2225,10 @@ const styles = StyleSheet.create({
   formInputSurface: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 46,
+    minHeight: 48,
     borderWidth: 1,
-    borderRadius: GasTaRadius.sm + GasTaSpacing.xs,
-    borderColor: GasTaColors.forestBorder,
+    borderRadius: 12,
+    borderColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.white,
     paddingHorizontal: GasTaSpacing.sm,
     gap: GasTaSpacing.xs,
@@ -2220,8 +2238,8 @@ const styles = StyleSheet.create({
   },
   formInputFocused: {
     borderColor: GasTaColors.forest,
-    backgroundColor: palette.primarySoft,
-    boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 0, spreadDistance: 1, color: GasTaColors.forest, inset: true }],
+    backgroundColor: GasTaColors.white,
+    boxShadow: [],
   },
   formInputInvalid: {
     borderColor: GasTaColors.error,

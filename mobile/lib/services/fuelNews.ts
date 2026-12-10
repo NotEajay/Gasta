@@ -119,6 +119,26 @@ function articleTime(article: ArticleRow): number {
   return -Infinity;
 }
 
+/** Gate old stored articles too: event direction or an excerpt alone is insufficient. */
+function isFuelPriceAdjustmentHeadline(headline: string): boolean {
+  return headline.split(/[,;:]|\b(?:but|while|despite|amid|as|although|whereas)\b/i).some(isFuelPriceAdjustmentClause);
+}
+
+function isFuelPriceAdjustmentClause(headline: string): boolean {
+  const movement = /\b(?:rollback(?:s)?|roll(?:ed|s|ing)?\s+back|hike(?:d|s)?|increase(?:d|s)?|decrease(?:d|s)?|rise(?:s|n)?|rose|raise(?:d|s)?|raised|reduce(?:d|s)?|cut(?:s|ting)?|slash(?:ed|es)?|drop(?:ped|s)?|decline(?:d|s)?|fall(?:s|ing)?|fell|lower(?:ed|s)?|ease(?:d|s|ing)?|higher|up|down)\b/i;
+  if (!movement.test(headline)) return false;
+  const priceContext = /\bprices?\b|\bper\s+lit(?:er|re)\b|\/\s*l(?:it(?:er|re))?\b|₱\s*\d|\bP(?:HP)?\s*\d/i.test(headline);
+  if (/\b(?:fuel|pump|gasoline|diesel|kerosene|petrol)\s+prices?\b/i.test(headline)) return true;
+  if (/\b(?:gasoline|petrol|diesel)\s+(?:engines?|vehicles?|cars?|trucks?|generators?)\b/i.test(headline)) return false;
+  if (/\b(?:gasoline|petrol|diesel|kerosene)\b/i.test(headline)) {
+    return priceContext || /\b(?:rollback|roll\s+back|hike|price\s+cut)\b/i.test(headline) || /\b(?:gasoline|petrol|diesel|kerosene)\s+(?:up|down)\b/i.test(headline);
+  }
+  if (/\boil\s+(?:firms?|companies)\b/i.test(headline) && priceContext) return true;
+  return /\boil\s+prices?\b/i.test(headline)
+    && !/\b(?:world|global|crude|brent|wti)\b/i.test(headline)
+    && /\b(?:rollback|roll\s+back|hike|price\s+cut|pump|per\s+lit(?:er|re)|oil\s+(?:firms?|companies))\b/i.test(headline);
+}
+
 /** Choose the newest usable article from the visible links attached to one event. */
 export function selectNewestVisibleArticle(
   links: readonly EventArticleRow[] | null | undefined,
@@ -133,6 +153,7 @@ export function selectNewestVisibleArticle(
         || article.source_key !== HOME_NEWS_SOURCE_KEY
         || !article.is_feed_visible
         || !article.headline.trim()
+        || !isFuelPriceAdjustmentHeadline(article.headline)
         || !safeHttpsUrl(article.canonical_url)
       ) {
         continue;

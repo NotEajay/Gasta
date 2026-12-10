@@ -57,6 +57,7 @@ import {
   type DirectionsRoute,
 } from "@/lib/services/googleMaps";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { getLocationError, resolveCurrentPlace } from "@/lib/services/location";
 import { useTheme } from "@/lib/useTheme";
 
 type RouteField = "origin" | "destination";
@@ -394,20 +395,14 @@ export default function PickOnMapScreen() {
     setLocating(true);
     setLocationError(null);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const current = await resolveCurrentPlace({ requestIfNeeded: true, force: true });
       if (requestId !== placeRequestId.current) return;
-      if (permission.status !== "granted") {
+      if (!current) {
         setField("origin", previousOrigin);
-        setLocationError(
-          "Location permission was not granted. You can still tap the map.",
-        );
+        setLocationError(getLocationError() ?? "Could not get your current location. You can still tap the map.");
         return;
       }
-      const current = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      if (requestId !== placeRequestId.current) return;
-      const { latitude, longitude } = current.coords;
+      const { latitude, longitude } = current;
       focusPoint({
         displayName: "Current location",
         latitude,
@@ -691,6 +686,10 @@ export default function PickOnMapScreen() {
           placeholder="Search start location..."
           placeholderTextColor={theme.textMuted}
           style={[styles.input, { color: theme.text }]}
+          multiline
+          scrollEnabled={false}
+          textAlignVertical="top"
+          submitBehavior="blurAndSubmit"
           returnKeyType="search"
           autoCorrect={false}
         />
@@ -722,6 +721,10 @@ export default function PickOnMapScreen() {
           placeholder="Search destination..."
           placeholderTextColor={theme.textMuted}
           style={[styles.input, { color: theme.text }]}
+          multiline
+          scrollEnabled={false}
+          textAlignVertical="top"
+          submitBehavior="blurAndSubmit"
           returnKeyType="search"
           autoCorrect={false}
         />
@@ -1069,8 +1072,12 @@ const styles = StyleSheet.create({
   fieldBadgeText: { color: GasTaColors.white, fontSize: 13, fontWeight: "800" },
   input: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: "600",
+    minWidth: 0,
+    minHeight: 44,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+    paddingHorizontal: 0,
     paddingVertical: Platform.OS === "ios" ? 8 : 6,
   },
   zoomOverlay: {

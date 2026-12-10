@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -16,6 +15,7 @@ import {
 } from 'react-native';
 
 import { Text } from '@/components/Themed';
+import { Alert } from '@/lib/alert';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import FuelTypeBadge from '@/components/ui/FuelTypeBadge';
 import { getFuelTypeColor } from '@/constants/fuelTypeColors';
@@ -81,7 +81,7 @@ import {
   type FuelPriceRow,
   type PriceTrendPoint,
 } from '@/lib/services/fuelPrices';
-import { matchBulletinArea, resolveCurrentPlace } from '@/lib/services/location';
+import { getCachedLocation, getLocationError, matchBulletinArea, requestInitialLocationPermission, resolveCurrentPlace, subscribeLocation } from '@/lib/services/location';
 import { buildOfficialDoeRows, trustedPriceComparisons, type SupportedFuelCompany } from '@/lib/officialCompanyRows';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useTheme } from '@/lib/useTheme';
@@ -386,7 +386,7 @@ export default function FuelPricesScreen() {
   const [rangeExpanded, setRangeExpanded] = useState(false);
   const [coverageInfoOpen, setCoverageInfoOpen] = useState(false);
   const [nearbySearch, setNearbySearch] = useState<{ brand: StationBrand; brandName: string; priceContext: string } | null>(null);
-  const [region, setRegion] = useState<DoeRegionCode>('NCR');
+  const [region, setRegion] = useState<DoeRegionCode>(() => getCachedLocation()?.regionCode ?? 'NCR');
   const { fuelType, selectFuelType, vehicleLabel } = useFuelPriceDefault(user?.id ?? null);
   const fuelTone = getFuelTypeColor(fuelType);
   const fuelCardSurface = { backgroundColor: GasTaColors.white, borderColor: GasTaColors.glassBorderSubtle };
@@ -414,7 +414,11 @@ export default function FuelPricesScreen() {
   const [regionTouchedManually, setRegionTouchedManually] = useState(false);
   const [nearMeBusy, setNearMeBusy] = useState(false);
   const [nearMeDenied, setNearMeDenied] = useState(false);
+  const [nearMeError, setNearMeError] = useState<string | null>(null);
   const initialisedFromLocation = useRef(false);
+  const manualLocationRef = useRef(false);
+  const appliedLocation = useRef<string | null>(null);
+  const [autoLocating, setAutoLocating] = useState(!getCachedLocation());
 
   /**
    * Apply a resolved place to the filters.
@@ -423,36 +427,35 @@ export default function FuelPricesScreen() {
    * a REAL area name from this region's bulletin -- `matchBulletinArea` never
    * invents one, so an unmatched city remains on the region-wide DOE option.
    */
-  const applyPlace = useCallback(
-    async (place: { regionCode: DoeRegionCode; city: string | null }) => {
-      setRegion(place.regionCode);
-      setNearMePlace({ regionCode: place.regionCode, city: place.city });
-      setNearMeDenied(false);
-      try {
-        const week = await fetchLatestBulletinForRegion(place.regionCode);
-        if (!week) {
-          setAreaName('');
-          return;
-        }
-        const bulletinAreas = await fetchBulletinAreas(week.id, place.regionCode);
-        setAreaName(matchBulletinArea(place.city, bulletinAreas) ?? '');
-      } catch {
-        setAreaName('');
-      }
-    },
-    []
-  );
+  const applyPlace = useCallback(async (place: { regionCode: DoeRegionCode; city: string | null }) => {
+    const key = `${place.regionCode}:${place.city ?? ''}`;
+    if (appliedLocation.current === key) return;
+    appliedLocation.current = key;
+    setRegion(place.regionCode);
+    setNearMePlace({ regionCode: place.regionCode, city: place.city });
+    setNearMeDenied(false);
+    setNearMeError(null);
+    setAreaName('');
+    setAutoLocating(false);
+    // The existing area-options read matches the city after this region loads.
+    // Applying location never waits for a second bulletin/area network round trip.
+  }, []);
 
   /**
-   * User-triggered `Near me`. This is the only path that actively asks for
-   * permission, so a refusal is never nagged -- it just leaves the filters
-   * exactly as they were.
+   * Explicit retry after the initial permission request. A failure leaves
+   * manual filters available and explains permission, services or GPS failures.
    */
   const handleNearMe = useCallback(async () => {
+    manualLocationRef.current = false;
+    appliedLocation.current = null;
+    setRegionTouchedManually(false);
     setNearMeBusy(true);
+    setNearMeDenied(false);
+    setNearMeError(null);
     try {
       const place = await resolveCurrentPlace({ requestIfNeeded: true, force: true });
       if (!place) {
+        setNearMeError(getLocationError() ?? 'Location is unavailable. Choose your area manually or retry.');
         setNearMeDenied(true);
         return;
       }
@@ -465,38 +468,43 @@ export default function FuelPricesScreen() {
   // Any manual change to Region or City means the user is driving the filters
   // from here, so drop the location badge and retire the default.
   const handleManualRegion = useCallback((next: DoeRegionCode) => {
+    manualLocationRef.current = true;
+    setAutoLocating(false);
     setRegionTouchedManually(true);
     setNearMePlace(null);
     setNearMeDenied(false);
     setRegion(next);
   }, []);
   const handleManualArea = useCallback((next: string) => {
+    manualLocationRef.current = true;
+    setAutoLocating(false);
     setRegionTouchedManually(true);
     setNearMePlace(null);
     setNearMeDenied(false);
     setAreaName(next);
   }, []);
 
-  /*
-   * One-time location default. It reads an EXISTING grant without prompting and
-   * runs only until it succeeds once; a manual choice, or a missing grant,
-   * permanently retires it for the session.
-   */
+  // Subscribe before awaiting the first permission/GPS request. Prices can mount
+  // before Android returns the grant, so a null first read must not retire it.
   useEffect(() => {
-    if (initialisedFromLocation.current || regionTouchedManually) return;
-    if (!isSupabaseConfigured) return;
+    if (regionTouchedManually || !isSupabaseConfigured) return;
     let cancelled = false;
-    void (async () => {
-      const place = await resolveCurrentPlace();
-      if (cancelled) return;
-      // No grant (or unavailable). Mark as done so we never silently retry, and
-      // leave every manual filter fully functional.
+    const receive = (place: NonNullable<ReturnType<typeof getCachedLocation>>) => {
+      if (cancelled || manualLocationRef.current) return;
       initialisedFromLocation.current = true;
-      if (place) await applyPlace(place);
-    })();
-    return () => {
-      cancelled = true;
+      void applyPlace(place);
     };
+    const unsubscribe = subscribeLocation(receive);
+    const cached = getCachedLocation();
+    if (cached) receive(cached);
+    void (async () => {
+      await requestInitialLocationPermission();
+      const place = await resolveCurrentPlace();
+      if (cancelled || manualLocationRef.current) return;
+      if (place) receive(place);
+      setAutoLocating(false);
+    })();
+    return () => { cancelled = true; unsubscribe(); };
   }, [regionTouchedManually, applyPlace]);
   const [trendCompanySlug, setTrendCompanySlug] = useState('petron');
   const [bulletin, setBulletin] = useState<BulletinWeek | null>(null);
@@ -587,66 +595,43 @@ export default function FuelPricesScreen() {
     [prices]
   );
 
-  /** Region-scoped data only — skips 52-week history and area/fuel price refetch. */
+  const regionLoadVersion = useRef(0);
+  const loadedRegion = useRef<string | null>(null);
   const loadRegion = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
+    const version = ++regionLoadVersion.current;
+    const current = () => version === regionLoadVersion.current;
+    if (!isSupabaseConfigured) { setLoading(false); setRefreshing(false); return; }
+    setError(null);
+    // Community and directory reads never delay the DOE card or its controls.
+    void Promise.all([
+      fetchPendingReports(50, { regionCode: region }).catch(() => [] as PendingCommunityReport[]),
+      fetchFuelStationsByRegion(region).catch(() => [] as FuelStationOption[]),
+    ]).then(async ([pendingReports, regionStations]) => {
+      if (!current()) return;
+      setPendingCommunity(pendingReports); setStations(regionStations);
+      const voted = user && pendingReports.length
+        ? await fetchConfirmedReportIds(user.id, pendingReports.map(row => row.id)).catch(() => new Set<string>())
+        : new Set<string>();
+      if (current()) setConfirmedIds(voted);
+    });
     try {
-      setError(null);
-      // Pending reports are fetched unbounded by period on purpose: the
-      // confirmation queue and the station-row inputs keep showing every
-      // pending report (pre-existing behaviour), while the period-scoped
-      // community feed is loaded separately by `loadCommunityReports`.
-      const [latest, pendingReports, regionStations, companies] = await Promise.all([
-        fetchLatestBulletinForRegion(region),
-        fetchPendingReports(50, { regionCode: region }).catch((e) => {
-          console.warn('Pending community reports failed', e);
-          return [];
-        }),
-        fetchFuelStationsByRegion(region).catch((e) => {
-          console.warn('Fuel stations failed', e);
-          return [];
-        }),
-        // Canonical catalog is independent of DOE coverage in the active area.
-        fetchOilCompanies(),
+      const [latest, companies] = await Promise.all([
+        fetchLatestBulletinForRegion(region), fetchOilCompanies(),
       ]);
-
-      setSupportedCompanies(companies);
-      setBulletin(latest);
-      setPendingCommunity(pendingReports);
-      setStations(regionStations);
+      if (!current()) return;
+      loadedRegion.current = region;
+      setSupportedCompanies(companies); setBulletin(latest);
       historyLoadedFor.current = null;
-
-      if (user && pendingReports.length > 0) {
-        const voted = await fetchConfirmedReportIds(
-          user.id,
-          pendingReports.map((row) => row.id)
-        ).catch(() => new Set<string>());
-        setConfirmedIds(voted);
-      } else {
-        setConfirmedIds(new Set());
-      }
-
-      if (!latest) {
-        setDoeAreas([]);
-        setAreasFromDoe(false);
-        setPrices([]);
-        return;
-      }
-
+      if (!latest) { setDoeAreas([]); setAreasFromDoe(false); setPrices([]); }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load fuel prices');
+      if (current()) setError(e instanceof Error ? e.message : 'Failed to load fuel prices');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (current()) { setLoading(false); setRefreshing(false); }
     }
   }, [region, user]);
 
   useEffect(() => {
-    const activeBulletin = selectedBulletinForAreas;
+    const activeBulletin = loadedRegion.current === region ? selectedBulletinForAreas : null;
     if (!activeBulletin) {
       activeAreaRequestKey.current = null;
       setDoeAreas([]);
@@ -665,7 +650,7 @@ export default function FuelPricesScreen() {
       setAreasFromDoe(cachedAreas.length > 0);
       setDoeAreasLoading(false);
       setDoeAreasError(null);
-      setAreaName((current) => (current && !cachedAreas.includes(current) ? '' : current));
+      setAreaName(current => current && cachedAreas.includes(current) ? current : !manualLocationRef.current && nearMePlace?.regionCode === region ? matchBulletinArea(nearMePlace.city, cachedAreas) ?? '' : '');
       return;
     }
 
@@ -678,7 +663,7 @@ export default function FuelPricesScreen() {
         doeAreasCache.current.set(cacheKey, nextAreas);
         setDoeAreas(nextAreas);
         setAreasFromDoe(nextAreas.length > 0);
-        setAreaName((current) => (current && nextAreas.includes(current) ? current : ''));
+        setAreaName(current => current && nextAreas.includes(current) ? current : !manualLocationRef.current && nearMePlace?.regionCode === region ? matchBulletinArea(nearMePlace.city, nextAreas) ?? '' : '');
       })
       .catch(() => {
         if (cancelled || activeAreaRequestKey.current !== cacheKey) return;
@@ -697,7 +682,7 @@ export default function FuelPricesScreen() {
     return () => {
       cancelled = true;
     };
-  }, [selectedBulletinForAreas, region, fuelType]);
+  }, [selectedBulletinForAreas, region, fuelType, nearMePlace]);
 
   useEffect(() => {
     setSelectedPastDate(null);
@@ -710,18 +695,22 @@ export default function FuelPricesScreen() {
     // region yet, and the eager effect below moves it to 'loading'.
     setTrend([]);
     setHistoryStatus('idle');
-    setLoading(true);
+    setPrices([]);
+    setVerifiedCommunity([]);
+    setPendingCommunity([]);
+    setStations([]);
     void loadRegion();
+    return () => { regionLoadVersion.current++; };
   }, [loadRegion]);
 
   // Fuel / city change: only prices + verified community (fast path).
   useEffect(() => {
-    if (!isSupabaseConfigured || loading) return;
+    if (!isSupabaseConfigured || loading || loadedRegion.current !== region) return;
 
     let cancelled = false;
     setPricesLoading(true);
-    setPrices([]);
-    setVerifiedCommunity([]);
+    // Keep the company components mounted while the same scope refreshes.
+    // Exact-scope matching below prevents old prices crossing a filter change.
 
     const run = async () => {
       try {
@@ -847,23 +836,13 @@ export default function FuelPricesScreen() {
   }, [trendCompanySlug, region, fuelType, view, loading]);
 
   const hasFocusedOnce = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasFocusedOnce.current) {
-        hasFocusedOnce.current = true;
-        return;
-      }
-      setLoading(true);
-      setVerifiedCommunity([]);
-      setPendingCommunity([]);
-      setStations([]);
-      setConfirmedIds(new Set());
-      void loadRegion();
-      // Returning to the tab refreshes the period-scoped feed as well; it lives
-      // in its own loader so chip changes never re-run this whole effect.
-      void communityLoaderRef.current();
-    }, [loadRegion])
-  );
+  const regionLoaderRef = useRef(loadRegion);
+  regionLoaderRef.current = loadRegion;
+  useFocusEffect(useCallback(() => {
+    if (!hasFocusedOnce.current) { hasFocusedOnce.current = true; return; }
+    void regionLoaderRef.current();
+    void communityLoaderRef.current();
+  }, []));
 
   const { stationRows, areaRows } = useMemo(
     () =>
@@ -1146,6 +1125,8 @@ export default function FuelPricesScreen() {
       testID="fuel-prices-screen"
       onScroll={tabBarScrollHandler}
       scrollEventThrottle={16}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       style={styles.flex}
       contentContainerStyle={[
         styles.padding,
@@ -1184,7 +1165,9 @@ export default function FuelPricesScreen() {
         }
       />
 
-      {nearbySearch ? <NearbyStationPicker {...nearbySearch} priceContexts={Object.fromEntries(officialRows.areaRows.map((row) => [row.slug, row.price != null && row.price > 0 ? `${row.brand} DOE estimate: ${formatCurrency(row.price)}/L for ${fuelLabel} in ${areaName || regionLabel}. Branch prices may differ.` : `Price unavailable for ${row.brand} in this selection. You can still plan your drive.`]))} onClose={() => setNearbySearch(null)} /> : null}
+      {nearbySearch ? <NearbyStationPicker {...nearbySearch} selectedRegion={region} selectedArea={areaName}
+        onChooseArea={() => { setNearbySearch(null); setFiltersExpanded(true); }}
+        priceContexts={Object.fromEntries(officialRows.areaRows.map((row) => [row.slug, row.price != null && row.price > 0 ? `${row.brand} DOE estimate: ${formatCurrency(row.price)}/L for ${fuelLabel} in ${areaName || regionLabel}. Branch prices may differ.` : `Price unavailable for ${row.brand} in this selection. You can still plan your drive.`]))} onClose={() => setNearbySearch(null)} /> : null}
 
       {/* The summary always reflects the same scope used by prices and history. */}
       <View testID="prices-controls" style={styles.controlsPanel}>
@@ -1283,7 +1266,7 @@ export default function FuelPricesScreen() {
 
         {nearMePlace || nearMeDenied ? (
           <View style={styles.nearMeRow}>
-            {nearMePlace ? (
+            {nearMePlace && !nearMeDenied ? (
               <>
                 <MaterialCommunityIcons
                   name="crosshairs-gps"
@@ -1302,7 +1285,7 @@ export default function FuelPricesScreen() {
                   color={GasTaColors.textSoft}
                 />
                 <Text style={styles.nearMeText} numberOfLines={2}>
-                  Location access is off. Choose your area manually.
+                  {nearMeError ?? 'Location is unavailable. Choose your area manually.'}
                 </Text>
               </>
             )}
@@ -1321,7 +1304,7 @@ export default function FuelPricesScreen() {
         ) : (
           <View style={styles.nearMeRow}>
             <Text style={styles.nearMeText} numberOfLines={1}>
-              Showing {areaLabel}
+              {autoLocating ? 'Finding your area…' : !initialisedFromLocation.current && !regionTouchedManually ? 'Reference area · choose your location' : `Showing ${areaLabel}`}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -1411,10 +1394,11 @@ export default function FuelPricesScreen() {
                   {formatCurrency(cheapest.price)}
                 </Text>
                 <Text style={[styles.heroUnit, { color: fuelTone.onStrong }]}>/L</Text>
+                {heroMovement ? <View style={styles.heroInlineMovement}><HeroDelta delta={heroMovement.delta} /></View> : null}
               </View>
 
-              <Text style={[styles.heroStation, { color: fuelTone.onStrong }]}>{cheapest.brand}</Text>
-              <Text style={[styles.heroStation, { color: fuelTone.onStrong }]}>{'station' in cheapest ? cheapest.station || areaLabel : areaName || 'Region-wide DOE price'}</Text>
+              <View style={styles.heroIdentity}><Text style={[styles.heroStation, { color: fuelTone.onStrong }]}>{cheapest.brand}</Text>
+                <Text style={[styles.heroArea, { color: fuelTone.onStrong }]}>{'station' in cheapest ? cheapest.station || areaLabel : areaName || 'Region-wide DOE price'}</Text></View>
 
               {/*
                 Real movement only. On a first visit the screen holds exactly one
@@ -1423,7 +1407,6 @@ export default function FuelPricesScreen() {
               */}
               {heroMovement ? (
                 <View style={styles.heroMovement}>
-                  <HeroDelta delta={heroMovement.delta} />
                   <Text numberOfLines={1} style={[styles.heroMovementNote, { color: fuelTone.onStrong }]}>
                     vs {formatShortDate(heroMovement.prevDate)} · {fuelLabel}
                   </Text>
@@ -1736,7 +1719,7 @@ const styles = StyleSheet.create({
   fuelOptionDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   communityFuelMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 5 },
-  heroScopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 18 },
+  heroScopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 },
   heroScope: { color: GasTaColors.white, fontSize: 12, lineHeight: 18 },
   trendSection: { marginTop: 24, gap: 12 },
   priceEmpty: { marginTop: 16, padding: 20, borderRadius: 22, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, gap: 10 },
@@ -1751,7 +1734,7 @@ const styles = StyleSheet.create({
   },
   headerCopy: { flex: 1, minWidth: 0 },
   headerTitle: {
-    fontSize: 26,
+    fontSize: 23,
     fontWeight: '800',
     letterSpacing: -0.6,
     color: GasTaColors.textPrimary,
@@ -1927,15 +1910,15 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   overviewCard: { flex: 1, minWidth: 0 },
-  findStation: { marginTop: 18, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  findStation: { marginTop: 12, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8 },
   findStationEmpty: { marginTop: 4, backgroundColor: colors.primarySoft },
   findStationText: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.navy },
   heroCard: {
     borderWidth: 1,
     shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8,
     marginTop: spacing.md,
-    padding: 20,
-    borderRadius: 26,
+    padding: 14,
+    borderRadius: 18,
     backgroundColor: GasTaColors.forestDark,
   },
   heroTopRow: {
@@ -1975,7 +1958,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   heroPrice: {
-    fontSize: 48,
+    fontSize: 36,
+    lineHeight: 42,
     fontWeight: '800',
     letterSpacing: -1.6,
     color: GasTaColors.white,
@@ -1992,14 +1976,11 @@ const styles = StyleSheet.create({
     color: GasTaColors.white,
     marginTop: 2,
   },
+  heroInlineMovement: { marginLeft: 'auto', alignSelf: 'center' },
+  heroIdentity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, rowGap: 2 },
+  heroArea: { fontSize: 12, lineHeight: 18, flexShrink: 1 },
   heroMovement: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(248, 240, 229, 0.2)',
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4,
   },
   heroDeltaTag: {
     paddingHorizontal: 9,
@@ -2113,8 +2094,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   weekList: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
+    marginTop: 10,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: GasTaColors.forestGlow,
   },

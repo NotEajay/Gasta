@@ -13,7 +13,7 @@ function article(overrides = {}) {
     id: 'article-a',
     source_key: 'philstar_business',
     canonical_url: 'https://www.philstar.com/business/a',
-    headline: 'Fuel update A',
+    headline: 'Fuel price hike announced',
     published_at: '2026-11-16T08:00:00Z',
     fetched_at: '2026-11-16T08:05:00Z',
     is_feed_visible: true,
@@ -66,14 +66,14 @@ test('safe links accept only credential-free HTTPS publisher URLs', () => {
 test('lead selection chooses the newest visible Philippine Star article with a safe URL', () => {
   const { news } = loadService();
   const lead = news.selectNewestVisibleArticle([
-    { article: article({ id: 'old', headline: 'Older', published_at: '2026-11-15T08:00:00Z' }) },
-    { article: article({ id: 'hidden', headline: 'Hidden newest', published_at: '2026-11-17T08:00:00Z', is_feed_visible: false }) },
-    { article: article({ id: 'unsafe', headline: 'Unsafe newer', published_at: '2026-11-16T10:00:00Z', canonical_url: 'http://www.philstar.com/unsafe' }) },
+    { article: article({ id: 'old', headline: 'Older diesel rollback report', published_at: '2026-11-15T08:00:00Z' }) },
+    { article: article({ id: 'hidden', headline: 'Hidden fuel price hike report', published_at: '2026-11-17T08:00:00Z', is_feed_visible: false }) },
+    { article: article({ id: 'unsafe', headline: 'Unsafe fuel price hike report', published_at: '2026-11-16T10:00:00Z', canonical_url: 'http://www.philstar.com/unsafe' }) },
     { article: article({ id: 'other', source_key: 'gma_money', published_at: '2026-11-17T12:00:00Z', canonical_url: 'https://www.gmanetwork.com/news/story/' }) },
-    { article: [article({ id: 'new', headline: 'Newest usable', published_at: '2026-11-16T09:00:00Z' })] },
+    { article: [article({ id: 'new', headline: 'Newest fuel price hike announced', published_at: '2026-11-16T09:00:00Z' })] },
   ]);
   assert.equal(lead.id, 'new');
-  assert.equal(lead.headline, 'Newest usable');
+  assert.equal(lead.headline, 'Newest fuel price hike announced');
 });
 
 test('Home fetches a bounded list with the lead article’s thumbnail and event direction', async () => {
@@ -83,7 +83,7 @@ test('Home fetches a bounded list with the lead article’s thumbnail and event 
     fuel_news_event_articles: [{
       article: article({
         id: `article-${index + 1}`,
-        headline: `Headline ${index + 1}`,
+        headline: `Fuel price hike ${index + 1}`,
         canonical_url: `https://www.philstar.com/business/${index + 1}`,
         image_url: index === 0 ? 'https://www.philstar.com/thumbnail.jpg?w=640' : 'http://www.philstar.com/insecure.jpg',
       }),
@@ -99,7 +99,7 @@ test('Home fetches a bounded list with the lead article’s thumbnail and event 
 
   assert.deepEqual(comparable(result), rows.map((row, index) => ({
     id: row.id,
-    headline: `Headline ${index + 1}`,
+    headline: `Fuel price hike ${index + 1}`,
     publisher: 'The Philippine Star',
     canonicalUrl: `https://www.philstar.com/business/${index + 1}`,
     publishedAt: '2026-11-16T08:00:00Z',
@@ -139,7 +139,7 @@ test('Home skips other outlets and events with no usable Philippine Star link', 
       id: `good-${index + 1}`,
       fuel_news_event_articles: [{ article: article({
         id: `good-article-${index + 1}`,
-        headline: `Usable ${index + 1}`,
+        headline: `Diesel rollback ${index + 1}`,
         canonical_url: `https://publisher.example/good-${index + 1}`,
       }) }],
     })),
@@ -155,12 +155,12 @@ test('Home preview drops events without a visible safe article and propagates qu
   const rows = [
     { id: 'unsafe', fuel_news_event_articles: [{ article: article({ canonical_url: 'http://publisher.example/no' }) }] },
     { id: 'hidden', fuel_news_event_articles: [{ article: article({ is_feed_visible: false }) }] },
-    { id: 'good', fuel_news_event_articles: [{ article: article({ headline: 'Usable report' }) }] },
+    { id: 'good', fuel_news_event_articles: [{ article: article({ headline: 'Diesel rollback announced' }) }] },
   ];
   const loaded = loadService({ data: rows });
   assert.deepEqual(comparable(await loaded.news.fetchFuelNewsPreview()), [{
     id: 'good',
-    headline: 'Usable report',
+    headline: 'Diesel rollback announced',
     publisher: 'The Philippine Star',
     canonicalUrl: 'https://www.philstar.com/business/a',
     publishedAt: '2026-11-16T08:00:00Z',
@@ -192,4 +192,20 @@ test('Home ranks events by the date of their displayed Philippine Star article',
     { id: 'newer-lead', fuel_news_event_articles: [{ article: article({ published_at: '2026-11-16T08:00:00Z' }) }] },
   ] });
   assert.deepEqual(comparable(await news.fetchFuelNewsPreview()).map(item => item.id), ['newer-lead', 'older-lead']);
+});
+
+const topicCases = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/fuel-news-topics.json'), 'utf8'));
+for (const sample of topicCases) test(`Home topic filter: ${sample.headline}`, async () => {
+  // Deliberately tag every historical row as a hike: stale metadata must not
+  // admit an unrelated headline, and missing amounts must not hide a real forecast.
+  const { news } = loadService({ data: [{ id: 'topic', direction: 'hike',
+    fuel_news_event_articles: [{ article: article({ headline: sample.headline }) }] }] });
+  assert.equal((await news.fetchFuelNewsPreview()).length, sample.expected ? 1 : 0);
+});
+test('an irrelevant newer article cannot displace a qualifying linked hike/rollback report', async () => {
+  const { news } = loadService({ data: [{ id: 'mixed-links', direction: 'rollback', fuel_news_event_articles: [
+    { article: article({ id:'bad', headline:'BSP considers interest rate hike', published_at:'2026-12-02T10:00:00Z' }) },
+    { article: article({ id:'good', headline:'Diesel rollback announced', published_at:'2026-12-01T10:00:00Z' }) },
+  ] }] });
+  const rows=await news.fetchFuelNewsPreview();assert.equal(rows.length,1);assert.equal(rows[0].headline,'Diesel rollback announced');
 });

@@ -25,6 +25,7 @@ function pricesScreen(options = {}) {
   const selection = options.selection ?? load('lib/vehicleSelection.ts');
   if (options.selected) selection.selectSessionVehicle(user.id, options.selected);
   const queries = [], writes = [], defaultWrites = [], trends = [];
+  let locationListener;
   const fuels = { gas95: 'RON_95', diesel: 'DIESEL', gas91: 'RON_91', gas97: 'RON_97', gas100: 'RON_100', dieselPlus: 'DIESEL_PLUS', kerosene: 'KEROSENE', unknown: 'Premium' };
   const fuel = load('lib/services/vehicleFuel.ts', {
     '@/constants/fuelTypes': constants,
@@ -49,7 +50,7 @@ function pricesScreen(options = {}) {
     '@/constants/fuelTypes': constants,
     '@/constants/communityReports': { VERIFY_CONFIRMATIONS_REQUIRED: 3 },
     '@/lib/format': { formatCurrency: n => `₱${n}`, formatBulletinRange: () => 'Oct 5', formatDate: () => '', formatShortDate: () => '' },
-    '@/lib/services/location': { resolveCurrentPlace: async () => null, matchBulletinArea: () => null },
+    '@/lib/services/location': { resolveCurrentPlace: async request => request?.requestIfNeeded ? (options.location ? options.location() : null) : null, getCachedLocation: () => options.cachedLocation ?? null, subscribeLocation: listener => { locationListener = listener; return () => { locationListener = null; }; }, requestInitialLocationPermission: options.permission ?? (async () => {}), getLocationError: () => options.locationError ?? null, matchBulletinArea: (city, areas) => areas.find(area => area === city) ?? null },
     '@/lib/officialCompanyRows': load('lib/officialCompanyRows.ts'),
     '@/lib/services/vehicleFuel': fuel,
     '@/lib/services/defaultVehicle': { fetchDefaultVehicleId: async () => defaultId, setDefaultVehicle: (...args) => defaultWrites.push(args) },
@@ -65,12 +66,12 @@ function pricesScreen(options = {}) {
       fetchPriceTrend: async (...args) => { trends.push(args); return []; }, getBulletinFreshness: () => ({ label: 'Current', tone: 'fresh' }),
     },
     '@/lib/services/communityReports': {
-      fetchCommunityReports: async () => [], fetchPendingReports: async () => [],
+      fetchCommunityReports: async () => [], fetchPendingReports: options.pendingReports ?? (async () => []),
       fetchFreshVerifiedPrices: async () => [], fetchFuelStationsByRegion: async () => [],
       fetchOilCompanies: async () => [], fetchConfirmedReportIds: async () => new Set(),
     },
   }, 'ios', { console }, { '@/hooks/useFuelPriceDefault': path.join(root, 'hooks/useFuelPriceDefault.ts') });
-  return { h, selection, queries, writes, defaultWrites, trends,
+  return { h, selection, queries, writes, defaultWrites, trends, locationReady: place => locationListener?.(place),
     filter: () => find(h.tree, n => n.props?.label === 'Fuel'),
     setVehicles: list => { vehicles = list; },
     setUser: value => { user = value; },
@@ -326,4 +327,55 @@ test('supported More fuel with no DOE records remains selected and uses the exis
   assert(find(s.h.tree, n => n.props?.children === 'No DOE prices for these filters. Try another area or fuel type.'));
   assert.equal(renderedText(filter.more().props.children[1]), 'Kerosene');
   filter.h.unmount(); s.h.unmount();
+});
+
+test('Near me applies the actual current region and bulletin area, with immediate progress feedback', async () => {
+  const lookup = deferred();
+  const s = pricesScreen({ areas: ['Naga City'], location: () => lookup.promise });
+  await s.h.flush({}); await s.h.flush();
+  const near = () => find(s.h.tree, n => n.props?.accessibilityLabel === 'Use my current location');
+  const request = near().props.onPress(); await s.h.flush();
+  assert.equal(near().props.disabled, true); assert(renderedText(s.h.tree).includes('Locating…'));
+  lookup.resolve({ latitude: 13.6218, longitude: 123.1948, regionCode: 'SOUTH_LUZON', city: 'Naga City' });
+  await request; await s.h.flush(); await s.h.flush();
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Region').props.value, 'SOUTH_LUZON');
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Area').props.value, 'Naga City');
+  assert.equal(near().props.disabled, false); s.h.unmount();
+});
+test('Near me distinguishes disabled location services and preserves manual filters', async () => {
+  const s = pricesScreen({ locationError: 'Turn on your phone’s Location service, then try Near me again.' });
+  await s.h.flush({}); await s.h.flush();
+  find(s.h.tree, n => n.props?.label === 'Region').props.onChange('SOUTH_LUZON'); await s.h.flush();
+  await find(s.h.tree, n => n.props?.accessibilityLabel === 'Use my current location').props.onPress(); await s.h.flush();
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Region').props.value, 'SOUTH_LUZON');
+  assert(renderedText(s.h.tree).includes('Turn on your phone’s Location service'));
+  s.h.unmount();
+});
+
+test('late location completion replaces the reference area after the initial permission race', async () => {
+  const permission = deferred();
+  const s = pricesScreen({ areas: ['Naga City'], permission: () => permission.promise });
+  await s.h.flush({}); await s.h.flush();
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Region').props.value, 'NCR');
+  s.locationReady({ latitude: 13.6218, longitude: 123.1948, regionCode: 'SOUTH_LUZON', city: 'Naga City' });
+  permission.resolve(); await s.h.flush(); await s.h.flush();
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Region').props.value, 'SOUTH_LUZON');
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Area').props.value, 'Naga City');
+  s.h.unmount();
+});
+test('late GPS never replaces a manual area choice', async () => {
+  const s = pricesScreen({ areas: ['Naga City'] }); await s.h.flush({}); await s.h.flush();
+  find(s.h.tree, n => n.props?.label === 'Region').props.onChange('SOUTH_LUZON'); await s.h.flush();
+  find(s.h.tree, n => n.props?.label === 'Area').props.onChange('Naga City'); await s.h.flush();
+  s.locationReady({ regionCode: 'NCR', city: 'Manila' }); await s.h.flush();
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Region').props.value, 'SOUTH_LUZON');
+  assert.equal(find(s.h.tree, n => n.props?.label === 'Area').props.value, 'Naga City'); s.h.unmount();
+});
+test('slow pending reports do not block DOE prices or filter taps', async () => {
+  const pending = deferred(); const s = pricesScreen({ pendingReports: () => pending.promise });
+  await s.h.flush({}); await s.h.flush();
+  assert(s.queries.length > 0, 'DOE prices load independently of pending reports');
+  find(s.h.tree, n => n.props?.testID === 'prices-filter-toggle').props.onPress(); await s.h.flush();
+  assert.equal(find(s.h.tree, n => n.props?.testID === 'prices-filter-toggle').props.accessibilityState.expanded, true);
+  s.h.unmount(); pending.resolve([]);
 });

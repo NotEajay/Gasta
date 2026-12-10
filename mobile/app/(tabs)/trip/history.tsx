@@ -103,7 +103,7 @@ export default function TripHistoryScreen() {
         </Card>
       ) : records.length === 0 ? (
         <Card>
-          <Text>No trip history yet. Compare trip costs to record your first trip.</Text>
+          <Text>No trip history yet. Compare a trip, then choose Save to history to keep it.</Text>
           <PrimaryButton
             label="New trip"
             variant="secondary"
@@ -119,7 +119,7 @@ export default function TripHistoryScreen() {
               <Text style={styles.date}>{formatDate(record.created_at)}</Text>
               <Text style={styles.route}>{routeLabel(record)}</Text>
               <Text style={styles.meta}>
-                Recommended: {transportModeLabel(record.recommended_mode_code)}
+                Recommended: {(record.mode_evaluations[0]?.label || transportModeLabel(record.recommended_mode_code))}
               </Text>
               {fuel != null && (
                 <Text style={styles.meta}>Own-vehicle fuel: {formatCurrency(fuel)}</Text>

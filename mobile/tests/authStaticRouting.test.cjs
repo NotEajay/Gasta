@@ -88,7 +88,7 @@ test('Vercel serves generated static route documents with clean URLs', () => {
 test('Expo web uses the existing GasTa mark as favicon', () => {
   const appConfig = JSON.parse(readMobile('app.json'));
   const favicon = appConfig.expo.web.favicon;
-  assert.equal(favicon, './assets/images/gasta-mark.png');
+  assert.equal(favicon, appConfig.expo.icon);
   assert.equal(fs.existsSync(path.join(mobileRoot, favicon)), true);
 });
 

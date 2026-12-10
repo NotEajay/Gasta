@@ -11,7 +11,8 @@ export interface PickedRoutePoint extends RouteLocation {
 }
 
 export interface PickedRouteSelection {
-  origin: PickedRoutePoint;
+  /** Null when browsing an approximate area without an actual trip origin. */
+  origin: PickedRoutePoint | null;
   destination: PickedRoutePoint;
 }
 

@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -24,6 +24,8 @@ import LoadingState from '@/components/ui/LoadingState';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import SegmentedToggle from '@/components/ui/SegmentedToggle';
 import FuelInsightsPanel from '@/components/insights/FuelInsightsPanel';
+import { shiftWeek, validWeekStart, validBudgetMonth, weekLabel, weekStartFor, weeklyTimeContext, monthlyTimeContext, type BudgetFrequency } from '@/lib/budgetPeriod';
+import { deleteWeeklyBudget, fetchWeekBudgetSummaries, getWeeklyBudgetOverview, upsertWeeklyBudget, type WeeklyBudgetOverview, type WeekBudgetSummary } from '@/lib/services/weeklyBudgets';
 import { parseInsightPeriod } from '@/lib/fuelInsights';
 import { buildBudgetInsights, activeVehicles, type BudgetInsight } from '@/lib/budgetInsights';
 import {
@@ -40,7 +42,6 @@ import { useTabBarScrollHandler } from '@/context/TabBarVisibility';
 import { useResponsive } from '@/hooks/useResponsive';
 import { formatPeso } from '@/lib/format';
 import {
-  ActualSpendUnavailableError,
   deleteBudget,
   fetchMonthBudgetSummaries,
   getMonthlyBudgetOverview,
@@ -157,7 +158,7 @@ const STATUS_META: Record<BudgetStatus, { label: string; color: string }> = {
 
 export default function BudgetScreen() {
   const router = useRouter();
-  const insightParams = useLocalSearchParams<{ view?: string; year?: string; month?: string; insight_request?: string }>();
+  const insightParams = useLocalSearchParams<{ view?: string; year?: string; month?: string; insight_request?: string; frequency?: string; weekStart?: string }>();
   const [view, setView] = useState<'overview' | 'history'>('overview');
   const [historyRevision, setHistoryRevision] = useState(0);
   const { user, loading: authLoading } = useAuth();
@@ -165,18 +166,26 @@ export default function BudgetScreen() {
   const { contentMaxWidth } = useResponsive();
 
   const today = new Date();
-  const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth() + 1);
+  const [year, setYear] = useState(today.getUTCFullYear());
+  const [month, setMonth] = useState(today.getUTCMonth() + 1);
+  const [frequency, setFrequency] = useState<BudgetFrequency>('monthly');
+  const [weekStart, setWeekStart] = useState(() => weekStartFor(today));
+  const isWeekly = frequency === 'weekly';
+  const periodWord = isWeekly ? 'week' : 'month';
+  const periodLabel = isWeekly ? weekLabel(weekStart) : `${MONTHS[month - 1]} ${year}`;
+  const selectionKey = `${user?.id}:${frequency}:${isWeekly ? weekStart : `${year}-${month}`}`;
+  const currentSelection = useRef(selectionKey);
+  currentSelection.current = selectionKey;
+  const loadSequence = useRef(0);
+  const saveInFlight = useRef(false);
+  const [loadedKey, setLoadedKey] = useState('');
 
-  useEffect(() => {
-    if (insightParams.view !== 'history' && insightParams.view !== 'overview') return;
-    setView(insightParams.view);
-    const period = parseInsightPeriod(insightParams.year, insightParams.month);
-    if (period) { setYear(period.year); setMonth(period.month); }
-  }, [insightParams.view, insightParams.year, insightParams.month, insightParams.insight_request]);
 
-  const [overview, setOverview] = useState<MonthlyBudgetOverview | null>(null);
+
+  const [overview, setOverview] = useState<MonthlyBudgetOverview | WeeklyBudgetOverview | null>(null);
   const [months, setMonths] = useState<MonthBudgetSummary[]>([]);
+  const [weeks, setWeeks] = useState<WeekBudgetSummary[]>([]);
+  const [otherBudgetsError, setOtherBudgetsError] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingTotal, setPendingTotal] = useState(0);
 
@@ -216,100 +225,130 @@ export default function BudgetScreen() {
   const [pickerYear, setPickerYear] = useState(year);
   const [pickerMonth, setPickerMonth] = useState(month);
 
-  /**
-   * Budget editor lives in a modal, not inline on the page.
-   *
-   * `limit`/`threshold` remain the single source of truth for the form and are
-   * seeded from the loaded budget, so the existing save handler is reused
-   * unchanged — no duplicated logic and no second copy of the validation.
-   * `editorOpen` is the only new piece of state the move required.
-   */
+  // The editor uses the selected period's stored values; cancellation restores
+  // the original view without copying limits between weekly and monthly rows.
   const [editorOpen, setEditorOpen] = useState(false);
+  const editorOrigin = useRef<{ frequency: BudgetFrequency; view: 'overview' | 'history'; year: number; month: number; weekStart: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [removalRequest, setRemovalRequest] = useState<{ label: string; confirm: () => Promise<void> } | null>(null);
+  const editorReady = !loading && loadedKey === selectionKey;
+
+  useEffect(() => {
+    if (saveInFlight.current || (insightParams.view !== 'history' && insightParams.view !== 'overview')) return;
+    setEditorOpen(false); editorOrigin.current = null; setRemovalRequest(null); setFormNotice(null);
+    setView(insightParams.view);
+    if (insightParams.frequency === 'weekly' && typeof insightParams.weekStart === 'string' && validWeekStart(insightParams.weekStart)) {
+      setFrequency('weekly'); setWeekStart(insightParams.weekStart);
+    } else {
+      setFrequency('monthly');
+      const period = parseInsightPeriod(insightParams.year, insightParams.month);
+      if (period && validBudgetMonth(period.year, period.month)) { setYear(period.year); setMonth(period.month); }
+    }
+  }, [insightParams.view, insightParams.year, insightParams.month, insightParams.insight_request, insightParams.frequency, insightParams.weekStart]);
+
+  useEffect(() => {
+    editorOrigin.current = null; setEditorOpen(false); setRemovalRequest(null);
+    setLimit(''); setFormNotice(null); setLimitError(null); setThresholdError(null);
+    setMonths([]); setWeeks([]); setPendingCount(0); setPendingTotal(0);
+  }, [user?.id]);
+
+
+  const selectFrequency = (next: BudgetFrequency, inEditor = false) => {
+    if (saveInFlight.current || next === frequency) return;
+    currentSelection.current = `${user?.id}:${next}:${next === 'weekly' ? weekStart : `${year}-${month}`}`;
+    setFormNotice(null); setRemovalRequest(null);
+    setLimitError(null); setThresholdError(null);
+    setLimit(''); setThreshold(String(DEFAULT_THRESHOLD_PERCENT));
+    if (inEditor) setView('overview');
+    else { setEditorOpen(false); editorOrigin.current = null; }
+    setPickerOpen(false); setFrequency(next);
+  };
+  const selectEditorPeriod = (next: BudgetFrequency) => selectFrequency(next, true);
+
+  const selectMonth = (nextYear: number, nextMonth: number) => {
+    if (saveInFlight.current || !validBudgetMonth(nextYear, nextMonth)) return;
+    currentSelection.current = `${user?.id}:monthly:${nextYear}-${nextMonth}`;
+    setFormNotice(null); setRemovalRequest(null); setYear(nextYear); setMonth(nextMonth); setFrequency('monthly');
+  };
+  const selectWeek = (start: string) => {
+    if (saveInFlight.current || !validWeekStart(start)) return;
+    currentSelection.current = `${user?.id}:weekly:${start}`;
+    setFormNotice(null); setRemovalRequest(null); setWeekStart(start); setFrequency('weekly');
+  };
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
+      const requestId = ++loadSequence.current;
+      const key = selectionKey;
+      const active = () => mounted.current && requestId === loadSequence.current && currentSelection.current === key;
       if (!user || !isSupabaseConfigured) {
-        setLoading(false);
-        return;
+        setOverview(null); setAnalytics(null); setLoadedKey(key); setLoading(false); return false;
       }
       if (mode === 'refresh') setRefreshing(true);
       else setLoading(true);
-
+      setAnalytics(null);
+      setAnalyticsError(null);
+      let succeeded = false;
       try {
-        const [next, list, pending] = await Promise.all([
-          getMonthlyBudgetOverview(user.id, year, month),
-          // Non-fatal: the other-months list is a convenience, not the main view.
-          fetchMonthBudgetSummaries(user.id, year, month).catch(() => []),
+        const [result, list, pending] = await Promise.all([
+          isWeekly ? getWeeklyBudgetOverview(user.id, weekStart)
+            : getMonthlyBudgetOverview(user.id, year, month).then(overview => ({ overview, analytics: null })),
+          isWeekly ? fetchWeekBudgetSummaries(user.id).catch(() => null) : fetchMonthBudgetSummaries(user.id, year, month).catch(() => null),
           fetchMyPendingAllocations().catch(() => []),
         ]);
-
-        setOverview(next);
-        setMonths(list);
+        if (!active()) return;
+        setOverview(result.overview);
+        setAnalytics(result.analytics);
+        setMonths(isWeekly ? [] : (list ?? []) as MonthBudgetSummary[]);
+        setWeeks(isWeekly ? (list ?? []) as WeekBudgetSummary[] : []);
+        setOtherBudgetsError(list === null);
         setPendingCount(pending.length);
         setPendingTotal(pending.reduce((sum, p) => sum + Number(p.amount), 0));
-        setLimit(String(next.budget?.limit_amount ?? ''));
-        setThreshold(String(next.budget?.alert_threshold_percent ?? 80));
-        setError(null);
-      } catch (e) {
-        // A missing Phase 2 RPC must neither blank the page nor be reported as
-        // a real zero, so this is surfaced rather than swallowed.
-        setError(
-          e instanceof ActualSpendUnavailableError
-            ? e.message
-            : e instanceof Error
-              ? e.message
-              : 'Unable to load your budget.'
-        );
-        setOverview(null);
+        setLimit(String(result.overview.budget?.limit_amount ?? ''));
+        setThreshold(String(result.overview.budget?.alert_threshold_percent ?? 80));
+        setError(null); succeeded = true;
+      } catch {
+        if (!active()) return;
+        setError('Unable to load your ' + (isWeekly ? 'weekly' : 'monthly') + ' budget. Please try again.');
+        setOverview(null); setMonths([]); setWeeks([]); setPendingCount(0); setPendingTotal(0);
       } finally {
-        setLoading(false);
-        setRefreshing(false);
-        setHistoryRevision((value) => value + 1);
+        if (active()) {
+          setLoadedKey(key); setLoading(false); setRefreshing(false);
+          if (mode === 'refresh') setHistoryRevision(value => value + 1);
+        }
       }
-
-      /*
-       * Per-vehicle analytics load SEPARATELY and after the main figures.
-       *
-       * Deliberately not part of the Promise.all above: if this call fails the
-       * authoritative spend figure is still correct, and failing the whole load
-       * would replace a working page with an error screen. The analytics
-       * section degrades on its own instead.
-       *
-       * One bulk call for every vehicle. There is no per-vehicle query.
-       */
+      if (isWeekly || !active() || !succeeded) return succeeded;
+      // Monthly analytics remain optional, as before.
       try {
-        setAnalytics(await fetchMonthlyBudgetAnalytics(year, month));
-        setAnalyticsError(null);
-      } catch (e) {
-        setAnalytics(null);
-        setAnalyticsError(
-          e instanceof Error ? e.message : 'Per-vehicle analytics are unavailable.'
-        );
+        const result = await fetchMonthlyBudgetAnalytics(year, month);
+        if (active()) { setAnalytics(result); setAnalyticsError(null); }
+      } catch {
+        if (active()) { setAnalytics(null); setAnalyticsError('Per-vehicle analytics are unavailable.'); }
       }
-    },
-    [user, year, month]
+      return succeeded;
+    }, [user, year, month, isWeekly, weekStart, selectionKey]
   );
 
-  // Reloads every time the tab is focused, so accepting or rejecting an
-  // allocation on the Vehicles screen shows up here immediately.
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load])
-  );
+  useFocusEffect(useCallback(() => {
+    void load();
+    return () => { loadSequence.current += 1; };
+  }, [load]));
 
   const handleSave = async () => {
-    if (!user) return;
-    const limitNum = Number.parseFloat(limit);
-    const thresholdNum = Number.parseInt(threshold, 10);
+    if (!user || saveInFlight.current || !editorReady || currentSelection.current !== selectionKey || error || removalRequest) return;
+    const mutationKey = selectionKey;
+    const stillCurrent = () => mounted.current && currentSelection.current === mutationKey;
+    const limitNum = Number(limit);
+    const thresholdNum = Number(threshold);
     // Same validation, same conditions as before — only the presentation moved
     // inline, and each message now sits under the field it is about.
     const nextLimitError =
       !Number.isFinite(limitNum) || limitNum <= 0
-        ? 'Enter a monthly limit greater than zero.'
+        ? `Enter a ${isWeekly ? 'weekly' : 'monthly'} limit greater than zero.`
         : null;
     const nextThresholdError =
-      !Number.isFinite(thresholdNum) || thresholdNum < 1 || thresholdNum > 100
+      !Number.isInteger(thresholdNum) || thresholdNum < 1 || thresholdNum > 100
         ? 'Enter a percentage between 1 and 100.'
         : null;
     setLimitError(nextLimitError);
@@ -318,31 +357,30 @@ export default function BudgetScreen() {
       setFormNotice(null);
       return;
     }
+    saveInFlight.current = true;
     setSaving(true);
     setFormNotice(null);
     try {
-      await upsertBudget({
-        userId: user.id,
-        year,
-        month,
-        limitAmount: limitNum,
-        alertThresholdPercent: thresholdNum,
-      });
-      await load('refresh');
+      const input = { userId: user.id, limitAmount: limitNum, alertThresholdPercent: thresholdNum };
+      if (isWeekly) await upsertWeeklyBudget({ ...input, weekStart });
+      else await upsertBudget({ ...input, year, month });
+      if (!stillCurrent()) return;
+      const refreshed = await load('refresh');
+      if (!stillCurrent()) return;
+      editorOrigin.current = null;
+      setView('overview');
       setFormNotice({
         variant: 'success',
-        message: `Fuel budget for ${MONTHS[month - 1]} ${year} updated.`,
+        message: `Fuel budget for ${periodLabel} saved.${refreshed ? '' : ' Refresh to reload spending.'}`,
       });
       // The sheet closes only on a confirmed save. On failure it stays open with
       // the error visible, so the values the user typed are not lost.
       setEditorOpen(false);
-    } catch (e) {
-      setFormNotice({
-        variant: 'error',
-        message: e instanceof Error ? e.message : 'Please try again.',
-      });
+    } catch {
+      if (stillCurrent()) setFormNotice({ variant: 'error', message: 'Could not save your budget. Please try again.' });
     } finally {
-      setSaving(false);
+      saveInFlight.current = false;
+      if (mounted.current) setSaving(false);
     }
   };
 
@@ -359,35 +397,37 @@ export default function BudgetScreen() {
    * use, so the existing `useFocusEffect`/`load` path reloads exactly as before.
    */
   const commitPickedMonth = () => {
-    setYear(pickerYear);
-    setMonth(pickerMonth);
+    selectMonth(pickerYear, pickerMonth);
     setPickerOpen(false);
   };
 
   const handleDelete = () => {
     const target = overview?.budget;
-    if (!target) return;
-    // Destructive confirmation stays a modal Alert, and the failure path keeps
-    // its Alert as well — neither is "feedback about a field".
-    Alert.alert('Remove budget', `Remove the ${MONTHS[month - 1]} ${year} budget?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteBudget(target.id);
-            await load('refresh');
-          } catch (e) {
-            Alert.alert('Could not remove', e instanceof Error ? e.message : 'Please try again.');
-          }
-        },
-      },
+    if (!target || !editorReady || error || saveInFlight.current) return;
+    const mutationKey = selectionKey;
+    const stillCurrent = () => mounted.current && currentSelection.current === mutationKey;
+    const remove = async () => {
+      if (!stillCurrent() || saveInFlight.current) return;
+      saveInFlight.current = true; setSaving(true); setRemovalRequest(null);
+      try {
+        await (isWeekly ? deleteWeeklyBudget(target.id) : deleteBudget(target.id));
+        if (!stillCurrent()) return;
+        const refreshed = await load('refresh');
+        if (!stillCurrent()) return;
+        editorOrigin.current = null; setEditorOpen(false); setView('overview');
+        setFormNotice({ variant: 'success', message: `Budget for ${periodLabel} removed. Refill history is kept.${refreshed ? '' : ' Refresh to reload spending.'}` });
+      } catch {
+        if (stillCurrent()) setFormNotice({ variant: 'error', message: 'Could not remove your budget. Please try again.' });
+      } finally { saveInFlight.current = false; if (mounted.current) setSaving(false); }
+    };
+    if (Platform.OS === 'web') setRemovalRequest({ label: periodLabel, confirm: remove });
+    else Alert.alert('Remove budget', `Remove the ${periodLabel} budget? Recorded refills will be kept.`, [
+      { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: remove },
     ]);
   };
 
   /**
-   * Opens the editor seeded with the SELECTED month's saved values.
+   * Opens the editor seeded with the SELECTED period's saved values.
    *
    * `limit`/`threshold` are already seeded by `load`, so opening only needs to
    * re-seed defensively and clear stale validation from a previous visit.
@@ -395,6 +435,9 @@ export default function BudgetScreen() {
    * discarded edits cannot leak into a later save.
    */
   const openEditor = () => {
+    if (!editorReady || error || saveInFlight.current) return;
+    editorOrigin.current = { frequency, view, year, month, weekStart };
+    setRemovalRequest(null);
     setLimit(String(overview?.budget?.limit_amount ?? ''));
     setThreshold(String(overview?.budget?.alert_threshold_percent ?? DEFAULT_THRESHOLD_PERCENT));
     setLimitError(null);
@@ -405,7 +448,14 @@ export default function BudgetScreen() {
 
   /** Discards unsaved edits by closing; the seeded values are re-derived on open. */
   const closeEditor = () => {
+    if (saveInFlight.current) return;
     setEditorOpen(false);
+    const origin = editorOrigin.current; editorOrigin.current = null;
+    if (origin) {
+      currentSelection.current = `${user?.id}:${origin.frequency}:${origin.frequency === 'weekly' ? origin.weekStart : `${origin.year}-${origin.month}`}`;
+      setFrequency(origin.frequency); setView(origin.view); setYear(origin.year); setMonth(origin.month); setWeekStart(origin.weekStart);
+    }
+    setRemovalRequest(null);
     setFormNotice(null);
     setLimitError(null);
     setThresholdError(null);
@@ -414,80 +464,53 @@ export default function BudgetScreen() {
   const spent = overview?.actualRefillSpend ?? 0;
   const limitAmount = overview?.limitAmount ?? 0;
   const hasBudget = Boolean(overview?.budget);
-  const statusMeta = STATUS_META[overview?.status ?? 'unset'];
-  const percent = overview ? Math.round(overview.progress * 100) : 0;
+  const statusMeta = hasBudget && spent === limitAmount
+    ? { label: 'Budget reached', color: palette.warning } : STATUS_META[overview?.status ?? 'unset'];
+  const percent = hasBudget && limitAmount > 0 ? Math.round(spent / limitAmount * 100) : 0;
   // Never rendered as a negative "remaining": the label switches to "Over budget".
-  const isOver = (overview?.overBy ?? 0) > 0;
+  const isOver = hasBudget && (overview?.overBy ?? 0) > 0;
   const headroom = isOver ? (overview?.overBy ?? 0) : (overview?.remaining ?? 0);
 
-  /**
-   * Time context for the SELECTED month, as a label rather than a count.
-   *
-   * Deliberately not a bare number. A finished month must never read "0 days
-   * remaining", and a future month must not read as though it were underway:
-   *
-   *   'current' -> "10 days remaining this month" (real count, 0 => last day)
-   *   'past'    -> "Month completed"               (no countdown at all)
-   *   'future'  -> "Month not started yet"         (no pacing claim)
-   *
-   * Returning a label rather than a number means the hero line and the pace
-   * insight cannot accidentally imply progress for a month that has none.
-   */
-  const timeContext = useMemo<{
-    kind: 'current' | 'past' | 'future';
-    daysRemaining: number | null;
-  }>(() => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth() + 1;
-    const isCurrent = year === currentYear && month === currentMonth;
-    if (isCurrent) {
-      const daysInMonth = new Date(year, month, 0).getDate();
-      return {
-        kind: 'current',
-        daysRemaining: Math.max(daysInMonth - now.getDate(), 0),
-      };
-    }
-    // Ordering by (year, month) rather than by Date comparison keeps this
-    // independent of any time-of-day edge on the 1st.
-    const isPast = year < currentYear || (year === currentYear && month < currentMonth);
-    return { kind: isPast ? 'past' : 'future', daysRemaining: null };
-  }, [year, month]);
+  // Both periods use UTC refill dates, including completion and pacing labels.
+  const timeContext = isWeekly ? weeklyTimeContext(weekStart) : monthlyTimeContext(year, month);
 
-  /** Vehicles with any activity this month, for the By vehicle section. */
+  /** Vehicles with any activity in the selected period, for the By vehicle section. */
   const vehicleRows = useMemo<BudgetAnalytics | null>(() => {
-    if (!analytics) return null;
+    if (!analytics || error) return null;
     return { ...analytics, vehicles: activeVehicles(analytics.vehicles) };
-  }, [analytics]);
+  }, [analytics, error]);
 
   /**
    * Logged travel with no vehicle attached.
    *
-   * The month totals include trips whose `vehicle_id` is null, but the
+   * The period totals include trips whose `vehicle_id` is null, but the
    * per-vehicle rows cannot, so the two legitimately differ. Rendering the
    * difference is what stops the page looking like it dropped trips.
    */
   const unassigned = useMemo(() => {
-    if (!analytics) return null;
+    if (!analytics || error) return null;
     const value = unassignedLoggedTravel(analytics);
     return value.tripCount > 0 ? value : null;
-  }, [analytics]);
+  }, [analytics, error]);
 
   /** Deterministic, traceable insights. Never freeform. */
   const insights = useMemo<BudgetInsight[]>(() => {
-    if (!analytics) return [];
+    if (!analytics || error) return [];
     return buildBudgetInsights({
       analytics,
+      periodLabel: periodWord,
       actualSpend: spent,
       // The estimate is informational and is never folded into actualSpend.
       estimatedTripCost: analytics.estimatedTripCost,
       budgetUsedPercent: hasBudget ? percent : null,
-      // Pacing is only meaningful for a month that is actually underway. A past
-      // or future month passes null here, which suppresses the pace insight
+      alertThresholdPercent: overview?.thresholdPercent,
+      isCurrentPeriod: timeContext.kind === 'current',
+      // Pacing is only meaningful for a period that is actually underway. A past
+      // or future period passes null here, which suppresses the pace insight
       // entirely rather than wording it awkwardly.
       daysRemaining: timeContext.kind === 'current' ? timeContext.daysRemaining : null,
     });
-  }, [analytics, spent, hasBudget, percent, timeContext]);
+  }, [analytics, spent, hasBudget, percent, timeContext.kind, timeContext.daysRemaining, periodWord, error, overview?.thresholdPercent]);
 
   if (!authLoading && !user) {
     return (
@@ -512,18 +535,19 @@ export default function BudgetScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => load('refresh')}
+            onRefresh={() => { void load('refresh'); }}
             tintColor={GasTaColors.forest}
           />
         }>
         {!isSupabaseConfigured ? <SupabaseSetupBanner /> : null}
 
         <View style={styles.header}>
-          <ScreenHeader eyebrow="Keep it balanced" title="Fuel budget" subtitle="A clearer view of your monthly spending."
+          <ScreenHeader compact title="Fuel budget"
             action={
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel="Edit this month's budget"
+              disabled={saving || loading || loadedKey !== selectionKey || !!error}
+              accessibilityLabel={`Edit this ${periodWord}'s budget`}
               accessibilityHint="Opens the budget editor"
               hitSlop={8}
               pressScale={0.96}
@@ -537,9 +561,32 @@ export default function BudgetScreen() {
             }
           />
 
-          <View style={styles.monthNav}>
+          <SegmentedToggle compact accessibilityLabel="Budget period" disabled={saving}
+            options={[{ value: 'monthly', label: 'Monthly' }, { value: 'weekly', label: 'Weekly' }]}
+            value={frequency} onChange={(next: BudgetFrequency) => selectFrequency(next)} />
+          {isWeekly ? <>
+            <View style={styles.monthNav}>
+              <AnimatedPressable accessibilityRole="button" hitSlop={4} accessibilityLabel="Previous week"
+                disabled={saving || !validWeekStart(shiftWeek(weekStart, -1))}
+                style={styles.monthBtn} onPress={() => selectWeek(shiftWeek(weekStart, -1))}>
+                <Ionicons name="chevron-back" size={18} color={GasTaColors.forestDark} />
+              </AnimatedPressable>
+              <View style={styles.weekHeading}><Text style={styles.weekLabel}>{periodLabel}</Text>
+                <AnimatedPressable accessibilityRole="button" accessibilityLabel="Go to current week" disabled={saving}
+                  onPress={() => selectWeek(weekStartFor(new Date()))}>
+                  <Text style={styles.helperText}>Mon–Sun · UTC · This week</Text>
+                </AnimatedPressable>
+              </View>
+              <AnimatedPressable accessibilityRole="button" hitSlop={4} accessibilityLabel="Next week"
+                disabled={saving || !validWeekStart(shiftWeek(weekStart, 1))}
+                style={styles.monthBtn} onPress={() => selectWeek(shiftWeek(weekStart, 1))}>
+                <Ionicons name="chevron-forward" size={18} color={GasTaColors.forestDark} />
+              </AnimatedPressable>
+            </View>
+          </> : <View style={styles.monthNav}>
             <AnimatedPressable
               accessibilityRole="button"
+              disabled={saving || !validBudgetMonth(shiftMonth(year, month, -1).year, shiftMonth(year, month, -1).month)}
               accessibilityLabel="Previous month"
               hitSlop={8}
               pressScale={0.9}
@@ -547,14 +594,14 @@ export default function BudgetScreen() {
               onPress={() => {
                 setFormNotice(null);
                 const next = shiftMonth(year, month, -1);
-                setYear(next.year);
-                setMonth(next.month);
+                selectMonth(next.year, next.month);
               }}>
               <Ionicons name="chevron-back" size={18} color={GasTaColors.forestDark} />
             </AnimatedPressable>
 
             <AnimatedPressable
               accessibilityRole="button"
+              disabled={saving}
               accessibilityLabel={`Select month. Currently ${MONTHS[month - 1]} ${year}`}
               accessibilityHint="Opens a month and year picker"
               pressScale={0.97}
@@ -568,6 +615,7 @@ export default function BudgetScreen() {
 
             <AnimatedPressable
               accessibilityRole="button"
+              disabled={saving || !validBudgetMonth(shiftMonth(year, month, 1).year, shiftMonth(year, month, 1).month)}
               accessibilityLabel="Next month"
               hitSlop={8}
               pressScale={0.9}
@@ -575,37 +623,44 @@ export default function BudgetScreen() {
               onPress={() => {
                 setFormNotice(null);
                 const next = shiftMonth(year, month, 1);
-                setYear(next.year);
-                setMonth(next.month);
+                selectMonth(next.year, next.month);
               }}>
               <Ionicons name="chevron-forward" size={18} color={GasTaColors.forestDark} />
             </AnimatedPressable>
-          </View>
+          </View>}
         </View>
 
-        <SegmentedToggle options={[{ value: 'overview', label: 'Overview' }, { value: 'history', label: 'Fuel history' }]}
-          value={view} onChange={setView} />
+        <SegmentedToggle compact accessibilityLabel="Budget view" disabled={saving} options={[{ value: 'overview', label: 'Overview' }, { value: 'history', label: 'Fuel history' }]}
+          value={view} onChange={(next: 'overview' | 'history') => {
+            if (saveInFlight.current) return;
+            setFormNotice(null); setView(next);
+          }} />
+
+        {!editorOpen && formNotice ? <View accessibilityRole="alert"
+          style={[styles.formNotice, formNotice.variant === 'success' ? styles.formNoticeOk : styles.formNoticeError]}>
+          <Text style={styles.formNoticeText}>{formNotice.message}</Text>
+        </View> : null}
 
         {view === 'history' ? (
-          loading || !user ? <LoadingState message="Loading fuel history…" /> : (
-            <FuelInsightsPanel userId={user.id} year={year} month={month} mode="history"
+          authLoading || !user ? <LoadingState message="Loading fuel history…" /> : (
+            <FuelInsightsPanel userId={user.id} year={year} month={month} frequency={frequency} weekStart={weekStart} mode="history"
+              onSelectWeek={start => { selectWeek(start); setView('overview'); }}
               refreshKey={historyRevision} onSelectMonth={(selectedYear, selectedMonth) => {
-                setFormNotice(null); setYear(selectedYear); setMonth(selectedMonth); setView('overview');
+                selectMonth(selectedYear, selectedMonth); setView('overview');
               }} />
           )
-        ) : loading ? (
+        ) : authLoading || loading || loadedKey !== selectionKey ? (
           <LoadingState />
         ) : (
           <>
 
             <View style={styles.summary}>
-              <Text style={styles.summaryLabel}>Spent this month</Text>
+              <Text style={styles.summaryLabel}>{timeContext.kind === 'current' ? `Spent this ${periodWord}` : `Spent in selected ${periodWord}`}</Text>
               <Text style={styles.summaryAmount}>
                 {error ? '—' : formatPeso(spent)}
               </Text>
               <Text style={styles.summaryHint}>
-                Accepted portions of vehicle refills assigned to you. Only amounts you accepted
-                count here.
+                Your accepted refill shares.
               </Text>
 
               {error ? (
@@ -646,11 +701,15 @@ export default function BudgetScreen() {
                         </Text>
                       </View>
                       <View style={styles.trackWrap}>
-                        <View style={styles.track}>
+                        <View style={styles.track} accessibilityRole="progressbar"
+                          accessibilityLabel="Budget used"
+                          aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(percent, 100)}
+                          aria-valuetext={`${percent}% of budget used`}
+                          accessibilityValue={{ min: 0, max: 100, now: Math.min(percent, 100), text: `${percent}% of budget used` }}>
                           <View
                             style={[
                               styles.fill,
-                              { width: `${percent}%`, backgroundColor: statusMeta.color },
+                              { width: `${Math.min(percent, 100)}%`, backgroundColor: statusMeta.color },
                             ]}
                           />
                         </View>
@@ -678,7 +737,7 @@ export default function BudgetScreen() {
                     </>
                   ) : (
                     <Text style={styles.noBudgetHint}>
-                      No monthly budget set for {MONTHS[month - 1]}. The actual spending above is
+                      No {isWeekly ? 'weekly' : 'monthly'} budget set for {periodLabel}. The actual spending above is
                       still counted.
                     </Text>
                   )}
@@ -698,7 +757,7 @@ export default function BudgetScreen() {
                             ? styles.metaValuePositive
                             : styles.metaValueMuted,
                       ]}>
-                      {formatPeso(headroom)}
+                      {hasBudget ? formatPeso(headroom) : '—'}
                     </Text>
                   </View>
 
@@ -719,14 +778,14 @@ export default function BudgetScreen() {
                   {timeContext.kind === 'current' ? (
                     <Text style={styles.daysRemaining}>
                       {timeContext.daysRemaining === 0
-                        ? 'Last day of this month'
+                        ? `Last day of this ${periodWord}`
                         : `${timeContext.daysRemaining} ${
                             timeContext.daysRemaining === 1 ? 'day' : 'days'
-                          } remaining this month`}
+                          } remaining this ${periodWord}`}
                     </Text>
                   ) : (
                     <Text style={styles.daysRemaining}>
-                      {timeContext.kind === 'past' ? 'Month completed' : 'Month not started yet'}
+                      {timeContext.kind === 'past' ? `${isWeekly ? 'Week' : 'Month'} completed` : `${isWeekly ? 'Week' : 'Month'} not started yet`}
                     </Text>
                   )}
                 </>
@@ -740,7 +799,7 @@ export default function BudgetScreen() {
 
                 Pending is still excluded from `spent` and from the progress bar —
                 exactly as before. It stays tappable to Vehicles. */}
-            <View style={styles.infoBlock}>
+            {pendingCount > 0 ? <View style={styles.infoBlock}>
               {pendingCount > 0 ? (
                 <AnimatedPressable
                   accessibilityRole="button"
@@ -751,7 +810,7 @@ export default function BudgetScreen() {
                     <Ionicons name="hourglass-outline" size={16} color={GasTaColors.forest} />
                   </View>
                   <View style={styles.infoText}>
-                    <Text style={styles.infoTitle}>Pending responsibility</Text>
+                    <Text style={styles.infoTitle}>Pending requests · all dates</Text>
                     <Text style={styles.infoHint}>
                       Awaiting your response · {pendingCount}{' '}
                       {pendingCount === 1 ? 'refill request' : 'refill requests'} not counted yet
@@ -762,9 +821,7 @@ export default function BudgetScreen() {
                 </AnimatedPressable>
               ) : null}
 
-              {pendingCount > 0 ? <View style={styles.infoDivider} /> : null}
-
-            </View>
+            </View> : null}
 
             {/* The budget editor no longer lives here. It moved into a modal
                 opened from the header action, so this page reads as a dashboard
@@ -796,11 +853,11 @@ export default function BudgetScreen() {
                   <View style={styles.compareText}>
                     <Text style={styles.compareLabel}>Logged-trip estimate</Text>
                     <Text style={styles.compareHint}>
-                      Estimated from logged trips only · informational
+                      Saved own-vehicle recommendations only
                     </Text>
                   </View>
                   <Text style={styles.compareValueMuted}>
-                    {formatPeso(analytics?.estimatedTripCost ?? 0)}
+                    {analytics ? formatPeso(analytics.estimatedTripCost) : '—'}
                   </Text>
                 </View>
                 {/*
@@ -810,7 +867,7 @@ export default function BudgetScreen() {
                 */}
                 <View style={styles.compareFooter}>
                   <Text style={styles.compareFooterText}>
-                    Trip estimates are informational and are not added to your actual spending.
+                    One recommended vehicle per saved comparison. Unmatched older comparisons are excluded. Estimates are not added to actual spending.
                   </Text>
                 </View>
               </View>
@@ -829,7 +886,7 @@ export default function BudgetScreen() {
             <View style={styles.section}>
               <View style={styles.sectionRailRow}>
                 <View style={[styles.sectionRail, { backgroundColor: RAIL_BLUE }]} />
-                <Text style={styles.sectionLabel}>Travel this month</Text>
+                <Text style={styles.sectionLabel}>{timeContext.kind === 'current' ? `Travel this ${periodWord}` : `Travel for selected ${periodWord}`}</Text>
               </View>
               {/*
                 Two equal tiles rather than one tall card. The rail already
@@ -842,14 +899,14 @@ export default function BudgetScreen() {
                   <Ionicons name="map-outline" size={15} color={ACCENT_BLUE} />
                   <Text style={styles.travelTileLabel}>Logged trips</Text>
                   <Text style={styles.travelTileValue}>
-                    {analyticsError ? '—' : (analytics?.loggedTripCount ?? 0)}
+                    {analytics ? analytics.loggedTripCount : '—'}
                   </Text>
                 </View>
                 <View style={styles.travelTile}>
                   <Ionicons name="navigate-outline" size={15} color={ACCENT_BLUE} />
                   <Text style={styles.travelTileLabel}>Logged distance</Text>
                   <Text style={styles.travelTileValue}>
-                    {analyticsError
+                    {!analytics
                       ? '—'
                       : `${(analytics?.loggedDistanceKm ?? 0).toFixed(1)} km`}
                   </Text>
@@ -1060,31 +1117,44 @@ export default function BudgetScreen() {
               </View>
             ) : null}
 
+            {otherBudgetsError ? <Text style={styles.helperText}>Other budgets could not be loaded. Pull down to retry.</Text> : null}
+            {isWeekly && weeks.some(item => item.weekStart !== weekStart) ? <>
+              <Text style={styles.sectionTitle}>Your other weeks</Text>
+              <View style={styles.monthList}>{weeks.filter(item => item.weekStart !== weekStart).map(item => (
+                <Pressable key={item.weekStart} accessibilityRole="button" style={styles.monthRow}
+                  onPress={() => selectWeek(item.weekStart)}>
+                  <Text style={styles.monthRowTitle}>{weekLabel(item.weekStart)}</Text>
+                  <Text style={[styles.monthRowValue, { color: item.status ? STATUS_META[item.status].color : GasTaColors.textSoft }]}>
+                    {item.actualRefillSpend == null ? 'Unavailable' : formatPeso(item.actualRefillSpend)} / {formatPeso(item.limitAmount)}
+                  </Text>
+                </Pressable>
+              ))}</View>
+            </> : null}
+
             {/* ----------------------------------- other months list
                 Same list, same filtering, same tap-to-switch behaviour. */}
-            {months.length > 1 ? (
+            {!isWeekly && months.some(item => item.year !== year || item.month !== month) ? (
               <>
                 <Text style={styles.sectionTitle}>Your other months</Text>
                 <View style={styles.monthList}>
                   {months
                     .filter((m) => !(m.year === year && m.month === month))
                     .map((m) => {
-                      const meta = STATUS_META[m.status];
+                      const meta = m.status ? STATUS_META[m.status] : STATUS_META.unset;
                       return (
                         <Pressable
                           key={`${m.year}-${m.month}`}
                           accessibilityRole="button"
                           onPress={() => {
                             setFormNotice(null);
-                            setYear(m.year);
-                            setMonth(m.month);
+                            selectMonth(m.year, m.month);
                           }}
                           style={styles.monthRow}>
                           <Text style={styles.monthRowTitle}>
                             {MONTHS[m.month - 1]} {m.year}
                           </Text>
                           <Text style={[styles.monthRowValue, { color: meta.color }]}>
-                            {formatPeso(m.actualRefillSpend)} / {formatPeso(m.limitAmount)}
+                            {m.actualRefillSpend == null ? 'Unavailable' : formatPeso(m.actualRefillSpend)} / {formatPeso(m.limitAmount)}
                           </Text>
                         </Pressable>
                       );
@@ -1094,31 +1164,21 @@ export default function BudgetScreen() {
             ) : null}
           </>
         )}
-        {/* ------------------------------------------- budget editor
-            Moved out of the page body into a sheet, so the main screen reads as
-            a dashboard rather than a form.
-
-            This is a RELOCATION, not a rewrite: it renders the same
-            `LabeledInput`s, the same `formNotice`, the same `limitError` /
-            `thresholdError` validation, and calls the same `handleSave` and
-            `handleDelete`. No save logic or validation was duplicated.
-
-            `openEditor` re-seeds the draft from the saved budget each time, so
-            cancelling discards unsaved edits instead of leaking them into a
-            later save. `KeyboardAvoidingView` keeps the fields above the
-            keyboard at every screen width. */}
+        {/* One editor for both periods. Switching methods reloads that limit;
+            saving and deletion stay blocked until the selected budget loads. */}
         <Modal
           animationType="fade"
           transparent
-          visible={editorOpen}
+          visible={editorOpen && !!user && !authLoading}
           onRequestClose={closeEditor}>
+          <KeyboardAvoidingView style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <Pressable style={styles.editorBackdrop} onPress={closeEditor}>
             <Pressable style={styles.editorSheet} onPress={() => {}}>
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+              <ScrollView style={styles.editorScroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.editorHead}>
                   <Text style={styles.editorTitle}>
-                    {hasBudget ? 'Edit budget' : 'Set monthly budget'}
+                    {editorReady && hasBudget ? 'Edit budget' : 'Set budget'}
                   </Text>
                   <AnimatedPressable
                     accessibilityRole="button"
@@ -1131,11 +1191,30 @@ export default function BudgetScreen() {
                   </AnimatedPressable>
                 </View>
 
+                <Text style={styles.editorPeriodLabel}>Budget period</Text>
+                <SegmentedToggle compact accessibilityLabel="Budget period" disabled={saving}
+                  options={[{ value: 'monthly', label: 'Monthly' }, { value: 'weekly', label: 'Weekly' }]}
+                  value={frequency}
+                  onChange={selectEditorPeriod}
+                />
                 <Text style={styles.editorMonthLabel}>
-                  {MONTHS[month - 1]} {year}
+                  {periodLabel}{isWeekly ? ' · Monday–Sunday (UTC)' : ''}
                 </Text>
 
-                {formNotice ? (
+                {!editorReady ? <Text accessibilityRole="alert" style={styles.helperText}>
+                  Loading your {isWeekly ? 'weekly' : 'monthly'} budget…
+                </Text> : error ? <View>
+                  <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text>
+                  <PrimaryButton label="Retry budget" variant="secondary" size="sm" onPress={() => load('refresh')} />
+                </View> : null}
+
+                {removalRequest ? <View accessibilityRole="alert" style={styles.editorField}>
+                  <Text style={styles.helperText}>Remove the budget for {removalRequest.label}? Recorded refills will be kept.</Text>
+                  <PrimaryButton label="Keep budget" variant="secondary" onPress={() => setRemovalRequest(null)} />
+                  <PrimaryButton label="Confirm removal" onPress={removalRequest.confirm} disabled={saving} />
+                </View> : null}
+
+                {formNotice?.variant === 'error' ? (
                   <View
                     accessibilityRole="alert"
                     style={[
@@ -1170,7 +1249,8 @@ export default function BudgetScreen() {
 
                 <View style={styles.editorField}>
                   <LabeledInput
-                    label="Monthly budget (₱)"
+                    label={isWeekly ? 'Weekly budget (₱)' : 'Monthly budget (₱)'}
+                    editable={editorReady && !saving && !error && !removalRequest}
                     value={limit}
                     onChangeText={(next) => {
                       setLimit(next);
@@ -1189,6 +1269,7 @@ export default function BudgetScreen() {
                 <View style={styles.editorField}>
                   <LabeledInput
                     label="Alert at (%)"
+                    editable={editorReady && !saving && !error && !removalRequest}
                     value={threshold}
                     onChangeText={(next) => {
                       setThreshold(next);
@@ -1212,14 +1293,15 @@ export default function BudgetScreen() {
                 <PrimaryButton
                   label={saving ? 'Saving…' : 'Save budget'}
                   onPress={handleSave}
-                  disabled={saving}
+                  disabled={saving || loading || loadedKey !== selectionKey || !!error || !!removalRequest}
                   style={styles.saveBtn}
                 />
 
-                {hasBudget ? (
+                {editorReady && !error && hasBudget ? (
                   <View style={styles.dangerWrap}>
                     <AnimatedPressable
                       accessibilityRole="button"
+                      disabled={saving}
                       accessibilityLabel="Remove budget"
                       pressScale={0.96}
                       style={styles.removeBtn}
@@ -1229,9 +1311,10 @@ export default function BudgetScreen() {
                     </AnimatedPressable>
                   </View>
                 ) : null}
-              </KeyboardAvoidingView>
+              </ScrollView>
             </Pressable>
           </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* ------------------------------------------- month picker
@@ -1254,6 +1337,7 @@ export default function BudgetScreen() {
               <View style={styles.pickerYearRow}>
                 <Pressable
                   accessibilityRole="button"
+                  disabled={pickerYear <= 2020}
                   accessibilityLabel="Previous year"
                   hitSlop={8}
                   style={styles.pickerYearBtn}
@@ -1263,6 +1347,7 @@ export default function BudgetScreen() {
                 <Text style={styles.pickerYear}>{pickerYear}</Text>
                 <Pressable
                   accessibilityRole="button"
+                  disabled={pickerYear >= 2100}
                   accessibilityLabel="Next year"
                   hitSlop={8}
                   style={styles.pickerYearBtn}
@@ -1287,8 +1372,7 @@ export default function BudgetScreen() {
                         setPickerYear(pickerYear);
                         setFormNotice(null);
                         setPickerOpen(false);
-                        setYear(pickerYear);
-                        setMonth(value);
+                        selectMonth(pickerYear, value);
                       }}>
                       <Text style={[styles.pickerCellText, selected && styles.pickerCellTextSelected]}>
                         {label}
@@ -1320,8 +1404,8 @@ const styles = StyleSheet.create({
   // Transparent: the cream canvas comes from `TabCanvas` in the tab layout.
   flex: { flex: 1 },
   content: {
-    paddingHorizontal: GasTaSpacing.lg,
-    paddingTop: GasTaSpacing.lg,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     // `sceneStyle` already reserves room for the floating tab bar; this is the
     // breathing room between the last control and that reserved area.
     paddingBottom: GasTaSpacing.xxl,
@@ -1329,6 +1413,8 @@ const styles = StyleSheet.create({
 
   // ---- month selector, now centred inside the dark header -------------------
 
+  weekHeading: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
+  weekLabel: { fontSize: 13, lineHeight: 19, fontWeight: '600', textAlign: 'center', color: GasTaColors.forestDark },
   monthNav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1340,15 +1426,15 @@ const styles = StyleSheet.create({
     borderColor: GasTaColors.glassBorderSubtle,
   },
   monthBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
     backgroundColor: GasTaColors.cream,
   },
   monthLabel: {
-    ...typeScale.body,
+    fontSize: 14, lineHeight: 20,
     fontWeight: '700',
     color: GasTaColors.textPrimary,
   },
@@ -1359,7 +1445,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 8,
   },
 
@@ -1450,27 +1536,27 @@ const styles = StyleSheet.create({
   summary: {
     marginTop: 0,
     backgroundColor: GasTaColors.white,
-    borderRadius: GasTaRadius.lg,
-    padding: GasTaSpacing.lg,
+    borderRadius: 18,
+    padding: 16,
     borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
-    marginBottom: GasTaSpacing.lg,
+    marginBottom: 16,
     shadowColor: GasTaColors.forestDark,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
     elevation: 2,
   },
   summaryLabel: {
-    ...typeScale.label,
+    fontSize: 11, lineHeight: 16, fontWeight: '600',
     color: GasTaColors.textSoft,
     textTransform: 'uppercase',
   },
   summaryAmount: {
-    fontSize: 38,
-    lineHeight: 44,
-    fontWeight: '800',
-    letterSpacing: -1,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.7,
     color: GasTaColors.forestDark,
     marginTop: GasTaSpacing.xs,
   },
@@ -1483,7 +1569,7 @@ const styles = StyleSheet.create({
   summaryDivider: {
     height: 1,
     backgroundColor: GasTaColors.glassBorderSubtle,
-    marginVertical: GasTaSpacing.md,
+    marginVertical: 10,
   },
 
   // Budget / Remaining rows. Values sit a step lighter than the labels, and the
@@ -1495,12 +1581,12 @@ const styles = StyleSheet.create({
     minHeight: 26,
   },
   metaLabel: {
-    ...typeScale.body,
+    fontSize: 14, lineHeight: 20,
     fontWeight: '600',
     color: GasTaColors.textPrimary,
   },
   metaValue: {
-    ...typeScale.body,
+    fontSize: 14, lineHeight: 20,
     fontWeight: '700',
     color: GasTaColors.textPrimary,
   },
@@ -1512,7 +1598,7 @@ const styles = StyleSheet.create({
   metaValueOver: { color: palette.danger },
   // The one number coloured by budget-consumption status.
   usedPercent: {
-    ...typeScale.body,
+    fontSize: 14, lineHeight: 20,
     fontWeight: '800',
   },
   noBudgetHint: {
@@ -1532,7 +1618,7 @@ const styles = StyleSheet.create({
    */
   trackWrap: {
     position: 'relative',
-    marginTop: GasTaSpacing.md,
+    marginTop: 10,
   },
   track: {
     height: 8,
@@ -1636,7 +1722,7 @@ const styles = StyleSheet.create({
   // ---- header -------------------------------------------------------------
 
   header: {
-    marginBottom: GasTaSpacing.lg,
+    marginBottom: 10,
   },
 
   headerAction: {
@@ -2008,6 +2094,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   editorSheet: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    maxHeight: '95%',
     backgroundColor: GasTaColors.creamLight,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -2015,6 +2105,7 @@ const styles = StyleSheet.create({
     paddingTop: GasTaSpacing.md,
     paddingBottom: GasTaSpacing.xl,
   },
+  editorScroll: { flexGrow: 0 },
   editorHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2040,6 +2131,13 @@ const styles = StyleSheet.create({
     color: GasTaColors.forestMuted,
     marginTop: 2,
     marginBottom: GasTaSpacing.md,
+  },
+  editorPeriodLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: GasTaColors.forestDark,
+    marginTop: GasTaSpacing.md,
+    marginBottom: GasTaSpacing.sm,
   },
   editorField: { marginBottom: GasTaSpacing.xs },
 

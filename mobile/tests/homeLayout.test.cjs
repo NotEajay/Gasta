@@ -23,7 +23,7 @@ const vehicle = { id: 'car', nickname: 'Daily drive', brand: 'Toyota', model: 'V
   fuel_type_id: 'gas', fuel_efficiency_km_per_liter: 14, last_refill_price: 65.5, last_refill_at: '2026-11-05T10:00:00Z' };
 function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], trips = [], desktop = false,
   platform = 'ios', fetchNews = async () => [], fetchPrice = async () => price,
-  storage = new Map(), initialUser = user } = {}) {
+  storage = new Map(), initialUser = user, location = async () => null } = {}) {
   const pushed = [], navigated = [], opened = [];
   const router = { push: value => pushed.push(value), navigate: value => navigated.push(value) };
   let currentUser = initialUser;
@@ -56,7 +56,7 @@ function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], t
     '@/lib/services/dashboard': { DASHBOARD_REGION: 'NCR', DASHBOARD_FUEL_TYPE: 'RON_91', DASHBOARD_RECO_FILL_LITERS: 40,
       fetchDashboardBudgetSummary: async () => budget, fetchDashboardPendingSummary: async () => ({ count: 1, total: 250 }),
       fetchDashboardPriceSummary: fetchPrice, fetchRecentUserReports: async () => [], resolveVehicleFuelCode: async () => 'RON_91' },
-    '@/lib/services/location': { resolveCurrentPlace: async () => null },
+    '@/lib/services/location': { getCachedLocation: () => null, requestInitialLocationPermission: async () => {}, resolveCurrentPlace: location },
     '@/lib/services/trips': { fetchRecentTrips: async () => trips },
     '@/lib/services/vehicles': { fetchVehicles: async () => vehicles },
   }, platform, {
@@ -72,13 +72,14 @@ function setup({ budget = baseBudget, price = basePrice, vehicles = [vehicle], t
 const text = node => Array.isArray(node) ? node.map(text).join(' ') : typeof node === 'string' ? node : typeof node === 'function' ? text(node({ pressed: false })) : node && typeof node === 'object' ? text(node.props?.children) : '';
 const byLabel = (h, label) => find(h.tree, node => node.props?.accessibilityLabel === label);
 
-test('phone Home uses the full viewport with one gutter and puts fuel prices and two primary actions before spending', async () => {
+test('phone Home uses the full viewport with one gutter and prioritizes price and spending summaries before quick actions', async () => {
   const env = setup(); await env.ready();
   assert.equal(env.h.tree.type, 'ScrollView');
   const content = env.h.tree.props.contentContainerStyle;
   assert.equal(content.at(-1).maxWidth, 390); assert.equal(content.at(-1).paddingHorizontal, 20);
-  const body = text(env.h.tree); assert(body.indexOf('FUEL PRICE WATCH') < body.indexOf('Plan a trip'));
-  assert(body.indexOf('Log refill') < body.indexOf('Your spending'));
+  const body = text(env.h.tree); assert(body.indexOf('Fuel price watch') < body.indexOf('Plan a trip'));
+  assert(body.indexOf('Your spending') < body.indexOf('Plan a trip'));
+  assert(body.indexOf('Quick actions') < body.indexOf('Your garage'));
   const actions = find(env.h.tree, node => node.props?.testID === 'home-quick-actions');
   assert.equal(actions.props.children.length, 2);
   assert(body.includes('₱1,250')); assert(body.includes('₱3,750')); assert(!body.includes('99,999'));
@@ -87,7 +88,13 @@ test('phone Home uses the full viewport with one gutter and puts fuel prices and
 test('all main shortcuts, profile, pending shares and price actions keep their routes', async () => {
   const env = setup(); await env.ready();
   for (const [label, route] of [['Log refill', '/(tabs)/vehicles'], ['Plan a trip', '/(tabs)/trip'], ['View budget', '/(tabs)/budget'], ['Review pending refill responsibility', '/(tabs)/vehicles'], ['See all fuel prices', '/(tabs)/prices']]) {
-    byLabel(env.h, label).props.onPress(); assert.equal(env.pushed.at(-1), route);
+    byLabel(env.h, label).props.onPress();
+    const pushed = env.pushed.at(-1);
+    assert.equal(typeof pushed === 'string' ? pushed : pushed.pathname, route);
+    if (label === 'View budget') {
+      assert.equal(pushed.params.frequency, 'monthly'); assert.equal(pushed.params.view, 'overview');
+      assert.equal(pushed.params.month, String(new Date().getUTCMonth() + 1));
+    }
   }
   byLabel(env.h, 'Open your profile').props.onPress(); assert.equal(env.navigated.at(-1), '/(tabs)/profile');
 });
@@ -105,8 +112,13 @@ test('unavailable spending never becomes a displayed zero; missing prices and ve
   byLabel(env.h, 'Add your first vehicle').props.onPress(); assert.equal(env.pushed.at(-1), '/(tabs)/vehicles');
 });
 test('fuel price preview keeps source, date freshness and fallback qualifiers', async () => {
-  const env = setup(); await env.ready(); const body = text(env.h.tree);
+  const env = setup(); await env.ready();
+  assert(!text(env.h.tree).includes('Older bulletin'));
+  byLabel(env.h, 'Show price details').props.onPress();await env.h.flush();
+  const body = text(env.h.tree);
   for (const expected of ['DOE bulletin estimate', 'Older bulletin', 'reference', "not your vehicle's fuel", '₱65.50']) assert(body.includes(expected));
+  byLabel(env.h, 'Hide price details').props.onPress();await env.h.flush();
+  assert(!text(env.h.tree).includes('Older bulletin'));
   const community = setup({ price: { ...basePrice, source: 'community', bulletinDate: null, isFuelFallback: false, isRegionFallback: false, isNearbyRecommended: true, distanceKm: 0.8 } });
   await community.ready(); assert(text(community.h.tree).includes('Verified community price')); assert.match(text(community.h.tree), /800 m\s+away/);
 });
@@ -119,6 +131,20 @@ test('recent activity still expands and collapses after the layout change', asyn
   byLabel(env.h, 'Show fewer activities').props.onPress(); await env.h.flush(); assert(!text(env.h.tree).includes('Start 0'));
 });
 
+
+test('dashboard buttons stay available while GPS is pending and on return to Home', async () => {
+  const env = setup({ location: () => new Promise(() => {}) });
+  await env.ready();
+  assert.equal(env.h.tree.type, 'ScrollView');
+  byLabel(env.h, 'Plan a trip').props.onPress();
+  assert.equal(env.pushed.at(-1), '/(tabs)/trip');
+  env.h.blur(); env.h.focus(); await env.h.flush();
+  assert.equal(env.h.tree.type, 'ScrollView');
+  byLabel(env.h, 'Log refill').props.onPress();
+  assert.equal(env.pushed.at(-1), '/(tabs)/vehicles');
+  env.h.unmount();
+});
+
 const story = (id, hoursAgo = 0) => ({
   id, headline: `Fuel price update ${id}`, publisher: 'The Philippine Star',
   canonicalUrl: `https://www.philstar.com/business/${id}`, publishedAt: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
@@ -128,7 +154,7 @@ const modal = env => find(env.h.tree, node => node.type === 'Modal');
 const newsSection = env => find(env.h.tree, node => node.props?.testID === 'home-fuel-news');
 const pressModal = (env, label) => find(modal(env), node => node.type === 'Pressable' && text(node).trim() === label).props.onPress();
 
-test('web Home shows only the latest story in Fuel news and retains the Price Watch rollback highlight', async t => {
+test('Home places the latest news story above the price card without embedding news in the price card', async t => {
   const item = { ...story('one', 2.5), imageUrl: 'https://news.example/preview.jpg' };
   const next = story('two', 3);
   const third = story('three', 4);
@@ -139,7 +165,7 @@ test('web Home shows only the latest story in Fuel news and retains the Price Wa
   const list = newsSection(env).props.children[1];
   assert(list.props.style.padding > 0);
   assert.match(text(newsSection(env)), /Fuel price update one +The Philippine Star . 2h ago/);
-  assert.match(text(env.h.tree), /Alex .*Fuel news.*FUEL PRICE WATCH/);
+  assert.match(text(env.h.tree), /Alex .*Fuel news.*Fuel price watch/);
   {
     const article = item;
     const link = find(newsSection(env), node => node.props?.href === article.canonicalUrl);
@@ -162,8 +188,8 @@ test('web Home shows only the latest story in Fuel news and retains the Price Wa
     assert.equal(text(card).includes('Price news'), article.isRollback);
   }
   const banner = find(env.h.tree, node => node.props?.testID === 'home-fuel-feature');
-  assert.match(text(banner), /Fuel rollback reported · Read story/);
-  assert.ok(find(banner, node => node.props?.href === rollback.canonicalUrl));
+  assert.doesNotMatch(text(banner), /Fuel rollback reported|Read story|Fuel news/);
+  assert.equal(find(banner, node => node.props?.href === rollback.canonicalUrl), null);
   for (const article of [next, third, rollback]) {
     assert.equal(find(newsSection(env), node => node.props?.href === article.canonicalUrl), null);
   }
@@ -225,11 +251,11 @@ test('mobile Home shows news and its popup while the dashboard is still loading'
   await env.ready();
   assert.match(text(newsSection(env)), /Fuel price update entry +The Philippine Star/);
   assert.match(text(modal(env)), /Fuel price update entry/);
-  assert.equal(byLabel(env.h, 'Log refill'), null);
+  assert.ok(byLabel(env.h, 'Log refill'));
   pressModal(env, 'Dismiss');
   finishPrice(basePrice);
   await env.ready();
-  assert.match(text(env.h.tree), /Fuel news.*FUEL PRICE WATCH/);
+  assert.match(text(env.h.tree), /Fuel news.*Fuel price watch/);
   assert.ok(byLabel(env.h, 'Log refill'));
   assert.equal(modal(env), null);
 });
@@ -276,7 +302,7 @@ test('pops up only for recent dated headlines; failures do not hide Home', async
   assert.equal(modal(env), null);
   assert.match(text(newsSection(env)), /Fuel price update old/);
   items = []; env.h.focus(); await env.ready();
-  assert.match(text(newsSection(env)), /No fuel news yet/);
+  assert.match(text(newsSection(env)), /No fuel-price hike or rollback news yet/);
   items = null; env.h.focus(); await env.ready();
   assert.match(text(newsSection(env)), /Fuel news unavailable/);
   assert.match(text(env.h.tree), /Log refill/);

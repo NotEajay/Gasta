@@ -1,0 +1,1096 @@
+{
+  "reviewed_on": "2026-12-01",
+  "scope": "Manufacturer-listed PH fuel-powered and non-plug-in hybrid model identities. Existing catalog specifications are retained; new references require actual year, fuel and efficiency. Pure EV and PHEV additions are excluded because electricity is not part of the trip cost model.",
+  "models": [
+    {
+      "brand": "Toyota",
+      "model": "Wigo",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Vios",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Camry",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Corolla Altis",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Raize",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Veloz",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Yaris Cross",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Corolla Cross",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "RAV4",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Rush",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Fortuner",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Land Cruiser",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Land Cruiser Prado",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Avanza",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Innova",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Zenix",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Hiace",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Commuter Deluxe",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Super Grandia",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "GL Grandia",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "GL Grandia Tourer",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Coaster",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Alphard",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Hilux",
+      "source_url": "https://toyota.com.ph/showroom/Vios"
+    },
+    {
+      "brand": "Honda",
+      "model": "Brio",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "City",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "City Hatchback",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "Civic",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "Prelude",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "BR-V",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "HR-V",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "CR-V",
+      "source_url": "https://www.hondaphil.com/price-guide"
+    },
+    {
+      "brand": "Honda",
+      "model": "NAVi",
+      "source_url": "https://www.hondaph.com/motorcycle/list"
+    },
+    {
+      "brand": "Honda",
+      "model": "BeAT Playful",
+      "source_url": "https://www.hondaph.com/motorcycle/list"
+    },
+    {
+      "brand": "Honda",
+      "model": "BeAT Premium",
+      "source_url": "https://www.hondaph.com/motorcycle/list"
+    },
+    {
+      "brand": "Honda",
+      "model": "Click125 Standard",
+      "source_url": "https://www.hondaph.com/motorcycle/list"
+    },
+    {
+      "brand": "Honda",
+      "model": "Click125 Street",
+      "source_url": "https://www.hondaph.com/motorcycle/list"
+    },
+    {
+      "brand": "Honda",
+      "model": "Click125 Smart Edition",
+      "source_url": "https://www.hondaph.com/motorcycle/list"
+    },
+    {
+      "brand": "Honda",
+      "model": "ADV160 ABS",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "ADV160 RoadSync",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "ADV350",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "CBR150R",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "Click160",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "Giorno+",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "PCX160 RoadSync",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "PCX160 Standard",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "Wave RSX Drum",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=2"
+    },
+    {
+      "brand": "Honda",
+      "model": "XRM125 DS",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "XRM125 DSX",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "XRM125 Motard",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "TMX Supremo",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "TMX125 Alpha",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "Wave RSX Disc",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "Winner X ABS Premium",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "Winner X ABS Racing",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "Winner X Standard",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=3"
+    },
+    {
+      "brand": "Honda",
+      "model": "CRF150L",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "CRF250RX",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "CRF250R",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "CRF300 Rally",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "CRF300L",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "CRF450R",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "RS125",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Honda",
+      "model": "XR150L",
+      "source_url": "https://www.hondaph.com/motorcycle/list?page=4"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Mirage",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Mirage G4",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Xforce",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Xpander",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Xpander Cross",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Destinator",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Montero Sport",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Triton",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "L300",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Versa Van",
+      "source_url": "https://www.mitsubishi-motors.com.ph/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio Aerox",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio Fazzio",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio Gear",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio Gravis",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio i125",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio Sporty",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "MT-07",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "MT-09 SP",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "MT-10 SP",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "NMAX Tech MAX",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "PG-1",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Sniper 155",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Super Tenere ES",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Tenere 700",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Tracer 9 GT",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "WR155R",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "XMAX",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "XSR700",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "XSR900",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "YTX125",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "YZF-R15M",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "YZF-R1M",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "YZF-R7",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "YZF-R3",
+      "source_url": "https://aftersales.yamaha-motor.com.ph/discover-your-oil-copy/"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Mio Gear S",
+      "source_url": "https://www.yamaha-motor.com.ph/news/news-overview/gen-z-approved-startyouniqueness-with-the-newest-yamaha-mio-fazzio"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Lexi",
+      "source_url": "https://www.yamaha-motor.com.ph/news/news-overview/gen-z-approved-startyouniqueness-with-the-newest-yamaha-mio-fazzio"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Aerox",
+      "source_url": "https://www.yamaha-motor.com.ph/news/news-overview/gen-z-approved-startyouniqueness-with-the-newest-yamaha-mio-fazzio"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "NMAX Standard",
+      "source_url": "https://salesactivity.yamaha-motor.com.ph/files/TERMS%20AND%20CONDITIONS.pdf"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Aerox Standard",
+      "source_url": "https://salesactivity.yamaha-motor.com.ph/files/TERMS%20AND%20CONDITIONS.pdf"
+    },
+    {
+      "brand": "Yamaha",
+      "model": "Sniper 155 Standard",
+      "source_url": "https://salesactivity.yamaha-motor.com.ph/files/TERMS%20AND%20CONDITIONS.pdf"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Fronx",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "S-Presso",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Dzire Hybrid",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Ertiga Hybrid",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "XL7 Hybrid",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Jimny",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Jimny 5-Door",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "APV",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Carry",
+      "source_url": "https://auto.suzuki.com.ph/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Burgman Street",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Burgman 15",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Access Ride Connect Edition",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Access",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Avenis",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Burgman Street 125 EX",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Skydrive Sport",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Raider R150",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Raider PRO",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Smash Fi",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Smash Carb",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Raider J Crossover",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GN160",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "V-Strom 160",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "DR160",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Gixxer 155",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Gixxer SF 155",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "V-Strom 250 SX",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Gixxer 250",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Gixxer SF 250",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "DR-Z4S",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "DR-Z4SM",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-8T",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-8TT",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-8R",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-S1000GX",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-8S",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "V-Strom 800DE",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "V-Strom 1050DE",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-S1000GT",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-S1000",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "SV650",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Burgman 400",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Hayabusa",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "GSX-R1000R",
+      "source_url": "https://mc.suzuki.com.ph/motorcycles-price-list/"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "Rouser NS125 FI",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "Barako II",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "Barako III",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "CT100",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "CT100B",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "CT125",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "CT150",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "Dominar 400 UG2",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "Pulsar N250",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Kawasaki",
+      "model": "Brusky 125",
+      "source_url": "https://kawasaki.ph/search"
+    },
+    {
+      "brand": "Ford",
+      "model": "Everest",
+      "source_url": "https://www.ford.com.ph/support/how-tos/support-search-only/vehicle-index/what-is-fords-current-vehicle-range"
+    },
+    {
+      "brand": "Ford",
+      "model": "Ranger",
+      "source_url": "https://www.ford.com.ph/support/how-tos/support-search-only/vehicle-index/what-is-fords-current-vehicle-range"
+    },
+    {
+      "brand": "Ford",
+      "model": "Raptor",
+      "source_url": "https://www.ford.com.ph/support/how-tos/support-search-only/vehicle-index/what-is-fords-current-vehicle-range"
+    },
+    {
+      "brand": "Ford",
+      "model": "Mustang",
+      "source_url": "https://www.ford.com.ph/support/how-tos/support-search-only/vehicle-index/what-is-fords-current-vehicle-range"
+    },
+    {
+      "brand": "Ford",
+      "model": "Bronco",
+      "source_url": "https://www.ford.com.ph/support/how-tos/support-search-only/vehicle-index/what-is-fords-current-vehicle-range"
+    },
+    {
+      "brand": "Ford",
+      "model": "Territory Hybrid",
+      "source_url": "https://www.ford.com.ph/support/how-tos/support-search-only/vehicle-index/what-is-fords-current-vehicle-range"
+    },
+    {
+      "brand": "Isuzu",
+      "model": "D-MAX",
+      "source_url": "https://www.isuzuphil.com/price-list"
+    },
+    {
+      "brand": "Isuzu",
+      "model": "mu-X",
+      "source_url": "https://www.isuzuphil.com/price-list"
+    },
+    {
+      "brand": "Isuzu",
+      "model": "Traviz",
+      "source_url": "https://www.isuzuphil.com/price-list"
+    },
+    {
+      "brand": "Nissan",
+      "model": "X-Trail e-POWER",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Kicks e-POWER",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Patrol",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Navara",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Terra",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Urvan",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Almera",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Livina",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Z",
+      "source_url": "https://www.nissan.ph/vehicles/new.html"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Elantra",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Elantra N",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Palisade Hybrid",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Santa Fe",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Kona Hybrid",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Creta",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Tucson",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Venue",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Staria Hybrid",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Custin",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Stargazer",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Staria",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "H-100",
+      "source_url": "https://www.hyundai.com/ph/en/build-a-car/price-list"
+    },
+    {
+      "brand": "Kia",
+      "model": "Sorento",
+      "source_url": "https://www.kia.com/ph/showroom/cars-bar-menu.html"
+    },
+    {
+      "brand": "Kia",
+      "model": "Carnival",
+      "source_url": "https://www.kia.com/ph/showroom/cars-bar-menu.html"
+    },
+    {
+      "brand": "Kia",
+      "model": "Sonet",
+      "source_url": "https://www.kia.com/ph/showroom/cars-bar-menu.html"
+    },
+    {
+      "brand": "Kia",
+      "model": "Soluto",
+      "source_url": "https://www.kia.com/ph/showroom/cars-bar-menu.html"
+    },
+    {
+      "brand": "Kia",
+      "model": "Seltos",
+      "source_url": "https://www.kia.com/ph/showroom/cars-bar-menu.html"
+    },
+    {
+      "brand": "Kia",
+      "model": "K2500",
+      "source_url": "https://www.kia.com/ph/showroom/cars-bar-menu.html"
+    },
+    {
+      "brand": "Mazda",
+      "model": "Mazda2",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "Mazda3",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "MX-5 Soft Top",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "MX-5 RF",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "CX-30",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "CX-5",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "CX-8",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "CX-60",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "CX-80",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "CX-90",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Mazda",
+      "model": "BT-50",
+      "source_url": "https://www.mazda.ph/vehicles"
+    },
+    {
+      "brand": "Geely",
+      "model": "Coolray",
+      "source_url": "https://www.geelyph.com/"
+    },
+    {
+      "brand": "Geely",
+      "model": "GX3 Pro",
+      "source_url": "https://www.geelyph.com/"
+    },
+    {
+      "brand": "Geely",
+      "model": "Okavango Elite",
+      "source_url": "https://www.geelyph.com/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG 3",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG 5",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG GT",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG 5 Prestige",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG HS Hybrid+",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG ZS Hybrid+",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG ONE",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG G50 Plus",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    },
+    {
+      "brand": "MG",
+      "model": "MG TRQ L",
+      "source_url": "https://mgmotor.com.ph/pricelist/"
+    }
+  ]
+}

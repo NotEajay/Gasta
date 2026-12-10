@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -16,6 +17,7 @@ type AuthButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   fontSize?: number;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
 };
 
 const HOVER_DURATION = 180;
@@ -27,6 +29,7 @@ export default function AuthButton({
   loading = false,
   disabled = false,
   fontSize = 16,
+  icon,
 }: AuthButtonProps) {
   const isPrimary = variant === 'primary';
   const isSecondary = variant === 'secondary';
@@ -71,6 +74,8 @@ export default function AuthButton({
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: loading, disabled: disabled || loading }}
       disabled={disabled || loading}
       hoverScale={1.01}
       pressScale={0.975}
@@ -100,6 +105,8 @@ export default function AuthButton({
         {loading ? (
           <ActivityIndicator color={isPrimary ? GasTaColors.textOnForest : GasTaColors.forest} />
         ) : (
+          <>
+          {icon ? <Ionicons name={icon} size={18} color={isPrimary ? GasTaColors.white : GasTaColors.textPrimary} /> : null}
           <Text
             style={[
               styles.label,
@@ -110,6 +117,7 @@ export default function AuthButton({
             ]}>
             {label}
           </Text>
+          </>
         )}
       </View>
     </AnimatedPressable>
@@ -120,7 +128,7 @@ const styles = StyleSheet.create({
   base: {
     width: '100%',
     borderRadius: GasTaRadius.sm,
-    minHeight: 52,
+    minHeight: 48,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -128,7 +136,10 @@ const styles = StyleSheet.create({
     borderRadius: GasTaRadius.sm,
   },
   content: {
-    paddingVertical: 15,
+    minHeight: 48,
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -143,7 +154,7 @@ const styles = StyleSheet.create({
   secondary: {
     backgroundColor: GasTaColors.white,
     borderWidth: 1,
-    borderColor: GasTaColors.forestBorder,
+    borderColor: GasTaColors.glassBorderSubtle,
   },
   ghost: {
     backgroundColor: 'transparent',
@@ -152,8 +163,8 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   label: {
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   primaryLabel: {
     color: GasTaColors.textOnForest,

@@ -51,6 +51,9 @@ export interface VerifiedCommunityPrice {
   fuel_type_id: string;
   reported_price: number;
   verified_at: string;
+  reported_at?: string;
+  expires_at?: string;
+  google_place_id?: string | null;
   station_name: string;
   oil_company_id: string;
   region_id: string;
@@ -70,6 +73,7 @@ export interface PendingCommunityReport {
   created_at: string;
   /** Null until the report reaches `verified`; then set by the confirm RPC. */
   verified_at: string | null;
+  expires_at?: string | null;
   notes: string | null;
   reported_by: string;
   station: {
@@ -128,21 +132,27 @@ export function communityReportMatchesRecency(
 
 /**
  * Monitoring label gate: a verified report is "historical" once it is older
- * than the recommendation freshness window (7 days after verification) — the
- * same window `fresh_verified_community_prices` uses.
+ * than the recommendation window (7 days from observation, or a newer DOE
+ * week for the same region and fuel) used by `fresh_verified_community_prices`.
  *
  * Historical rows stay readable for monitoring/history, but must never be
  * labelled *Verified Community Price*, because that wording implies the row
  * is still a current recommendation input. Use *Verified Community Report ·
  * Historical* plus its actual date/relative age instead.
  */
+export function isExpiredCommunityReport(report: { created_at: string; expires_at?: string | null }, now = new Date()): boolean {
+  const observed = Date.parse(report.created_at);
+  const expires = report.expires_at ? Date.parse(report.expires_at) : observed + 7 * RECENCY_DAY_MS;
+  return !Number.isFinite(observed) || !Number.isFinite(expires) || now.getTime() >= Math.min(expires, observed + 7 * RECENCY_DAY_MS);
+}
+
 export function isHistoricalCommunityReport(
-  report: { status: string; verified_at?: string | null; created_at: string },
+  report: { status: string; verified_at?: string | null; created_at: string; expires_at?: string | null },
   now = new Date()
 ): boolean {
   if (report.status !== 'verified') return false;
   const verifiedAt = report.verified_at ?? report.created_at;
-  return now.getTime() - new Date(verifiedAt).getTime() > 7 * RECENCY_DAY_MS;
+  return isExpiredCommunityReport(report, now) || now.getTime() - new Date(verifiedAt).getTime() > 7 * RECENCY_DAY_MS;
 }
 
 function unwrapOne<T>(value: T | T[] | null | undefined): T | null {
@@ -259,14 +269,20 @@ export async function getIndependentCompanyId(): Promise<string> {
   throw new Error('Independent station type is not set up. Run migration 007 in Supabase.');
 }
 
-export async function fetchOilCompanies(): Promise<{ id: string; name: string; slug: string }[]> {
-  const { data, error } = await supabase
-    .from('oil_companies')
-    .select('id, name, slug')
-    .neq('slug', 'independent')
-    .order('name');
-  if (error) throw error;
-  return data ?? [];
+type ReportCompany = { id: string; name: string; slug: string };
+let companyCache: { rows: ReportCompany[]; until: number } | null = null;
+let companyRead: Promise<ReportCompany[]> | null = null;
+export function fetchOilCompanies(): Promise<ReportCompany[]> {
+  if (companyCache && companyCache.until > Date.now()) return Promise.resolve(companyCache.rows);
+  if (companyRead) return companyRead;
+  companyRead = (async () => {
+    const { data, error } = await supabase.from('oil_companies').select('id, name, slug').neq('slug', 'independent').order('name');
+    if (error) throw error;
+    const rows = data ?? [];
+    companyCache = { rows, until: Date.now() + 5 * 60_000 };
+    return rows;
+  })().finally(() => { companyRead = null; });
+  return companyRead;
 }
 
 export async function createFuelStation(input: {
@@ -277,8 +293,17 @@ export async function createFuelStation(input: {
   longitude: number;
   address?: string;
   brandLabel?: string | null;
+  googlePlaceId?: string;
 }): Promise<string> {
   const regionId = await resolveRegionId(input.regionCode);
+  if (input.googlePlaceId) {
+    const { data, error } = await supabase.rpc('get_or_create_google_fuel_station', {
+      p_google_place_id: input.googlePlaceId, p_name: input.name, p_oil_company_id: input.oilCompanyId,
+      p_region_id: regionId, p_latitude: input.latitude, p_longitude: input.longitude, p_address: input.address ?? '',
+    });
+    if (error) throw error;
+    return data as string;
+  }
   const { data, error } = await supabase.rpc('create_fuel_station', {
     p_name: input.name,
     p_oil_company_id: input.oilCompanyId,
@@ -371,6 +396,7 @@ export async function fetchPendingReports(
       status,
       created_at,
       verified_at,
+      expires_at:community_report_expires_at,
       notes,
       reported_by,
       station_id,
@@ -387,6 +413,7 @@ export async function fetchPendingReports(
     `
     )
     .eq('status', 'pending')
+    .gt('community_report_expires_at', new Date().toISOString())
     .order('created_at', { ascending: false })
     .limit(limit);
 
@@ -411,6 +438,7 @@ export async function fetchPendingReports(
     status: string;
     created_at: string;
     verified_at: string | null;
+    expires_at?: string | null;
     notes: string | null;
     reported_by: string;
     station:
@@ -442,6 +470,7 @@ export async function fetchPendingReports(
       status: row.status,
       created_at: row.created_at,
       verified_at: row.verified_at ?? null,
+      expires_at: row.expires_at ?? null,
       notes: row.notes,
       reported_by: row.reported_by,
       station: station
@@ -483,6 +512,7 @@ export async function fetchCommunityReports(
       status,
       created_at,
       verified_at,
+      expires_at:community_report_expires_at,
       notes,
       reported_by,
       station_id,
@@ -535,6 +565,7 @@ export async function fetchCommunityReports(
     status: string;
     created_at: string;
     verified_at: string | null;
+    expires_at?: string | null;
     notes: string | null;
     reported_by: string;
     station:
@@ -566,6 +597,7 @@ export async function fetchCommunityReports(
       status: row.status,
       created_at: row.created_at,
       verified_at: row.verified_at ?? null,
+      expires_at: row.expires_at ?? null,
       notes: row.notes,
       reported_by: row.reported_by,
       station: station
@@ -632,9 +664,10 @@ async function fetchPendingReportsFallback(
   let query = supabase
     .from('community_fuel_reports')
     .select(
-      'id, reported_price, confirmation_count, status, created_at, verified_at, notes, reported_by, station_id, fuel_type_id'
+      'id, reported_price, confirmation_count, status, created_at, verified_at, expires_at:community_report_expires_at, notes, reported_by, station_id, fuel_type_id'
     )
     .eq('status', 'pending')
+    .gt('community_report_expires_at', new Date().toISOString())
     .order('created_at', { ascending: false })
     .limit(limit);
 
@@ -643,7 +676,7 @@ async function fetchPendingReportsFallback(
 
   const { data: reports, error } = await query;
   if (error) throw error;
-  const rows = reports ?? [];
+  const rows = (reports ?? []) as unknown as Array<Pick<PendingCommunityReport, 'id' | 'reported_price' | 'confirmation_count' | 'status' | 'created_at' | 'verified_at' | 'expires_at' | 'notes' | 'reported_by'> & { station_id: string; fuel_type_id: string }>;
   if (rows.length === 0) return [];
 
   const reportStationIds = [...new Set(rows.map((r) => r.station_id))];
@@ -705,6 +738,7 @@ async function fetchPendingReportsFallback(
     status: row.status,
     created_at: row.created_at,
     verified_at: row.verified_at ?? null,
+    expires_at: row.expires_at ?? null,
     notes: row.notes,
     reported_by: row.reported_by,
     station: stationsById.get(row.station_id) ?? null,
@@ -754,14 +788,8 @@ export async function confirmCommunityReport(reportId: string, observedPrice?: n
 }
 
 /**
- * Reports submitted by the signed-in user, newest first.
- *
- * No extra RLS is needed to read these: `community_fuel_reports_select_pending`
- * already exposes every pending report, and `..._select_own_private` exposes the
- * author's own `rejected` / `needs_review` rows. Verified rows are readable only
- * while they are still fresh (7 days) or already public, so an older verified
- * report of the user's simply does not come back -- that is the correct
- * behaviour, not a bug, and it is why the UI only offers deletion for `pending`.
+ * Own reports, newest first, including expired/rejected observations retained
+ * for history. Only pending reports may be withdrawn; RLS enforces ownership.
  */
 export async function fetchMyCommunityReports(userId: string): Promise<PendingCommunityReport[]> {
   let query = supabase
@@ -774,6 +802,7 @@ export async function fetchMyCommunityReports(userId: string): Promise<PendingCo
       status,
       created_at,
       verified_at,
+      expires_at:community_report_expires_at,
       notes,
       reported_by,
       station_id,

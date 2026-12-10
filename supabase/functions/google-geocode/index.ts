@@ -287,7 +287,9 @@ Deno.serve(async (request) => {
   const parsed = parseRequest(body as GeocodeRequestBody);
   if (!parsed) return errorResponse("invalid_request", 400);
 
-  const key = Deno.env.get("GOOGLE_MAPS_API_KEY")?.trim();
+  const key = Deno.env.get("GOOGLE_GEOCODING_API_KEY")?.trim()
+    || Deno.env.get("GOOGLE_MAPS_API_KEY")?.trim()
+    || Deno.env.get("GOOGLE_PLACES_API_KEY")?.trim();
   if (!key)
     return errorResponse("missing_key", statusForErrorCode("missing_key"));
 

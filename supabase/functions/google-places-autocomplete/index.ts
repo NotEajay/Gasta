@@ -25,6 +25,7 @@ type AutocompleteRequestBody = {
   stationBrand?: unknown;
   latitude?: unknown;
   longitude?: unknown;
+  pageToken?: unknown;
 };
 
 type ParsedRequest =
@@ -35,7 +36,7 @@ type ParsedRequest =
       longitude?: number;
     }
   | { mode: "details"; placeId: string }
-  | { mode: "stations"; stationBrand: string; latitude: number; longitude: number };
+  | { mode: "stations"; stationBrand: string; latitude: number; longitude: number; pageToken?: string };
 
 type GooglePlacePrediction = {
   place?: unknown;
@@ -183,9 +184,12 @@ function parseRequest(value: AutocompleteRequestBody): ParsedRequest | null {
 
   if (value.stationBrand !== undefined) {
     const brand = optionalString(value.stationBrand), latitude = optionalNumber(value.latitude), longitude = optionalNumber(value.longitude);
+    const pageToken = optionalString(value.pageToken);
+    if (value.pageToken !== undefined && (!pageToken || pageToken.length > 4096)) return null;
     if (!brand || !Object.prototype.hasOwnProperty.call(STATION_BRANDS, brand) || value.query !== undefined || value.placeId !== undefined || latitude === undefined || longitude === undefined || latitude < 4 || latitude > 22.5 || longitude < 116 || longitude > 127) return null;
-    return { mode: "stations", stationBrand: brand, latitude, longitude };
+    return { mode: "stations", stationBrand: brand, latitude, longitude, ...(pageToken ? { pageToken } : {}) };
   }
+  if (value.pageToken !== undefined) return null;
 
   const placeId = normalizePlaceId(value.placeId);
   if (placeId) {
@@ -405,7 +409,8 @@ Deno.serve(async (request) => {
   const parsed = parseRequest(body as AutocompleteRequestBody);
   if (!parsed) return errorResponse("invalid_request", 400);
 
-  const key = Deno.env.get("GOOGLE_MAPS_API_KEY")?.trim();
+  const key = Deno.env.get("GOOGLE_PLACES_API_KEY")?.trim()
+    || Deno.env.get("GOOGLE_MAPS_API_KEY")?.trim();
   if (!key)
     return errorResponse("missing_key", statusForErrorCode("missing_key"));
 
@@ -455,9 +460,9 @@ Deno.serve(async (request) => {
       response = await fetch(`${PLACES_ENDPOINT}/places:searchText`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json", "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.types,places.businessStatus,places.attributions" },
+          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.types,places.businessStatus,places.attributions,nextPageToken" },
         body: JSON.stringify({ textQuery: parsed.stationBrand === "all" ? "gas stations" : `${STATION_BRANDS[parsed.stationBrand]} gas station`, includedType: "gas_station", strictTypeFiltering: true,
-          regionCode: "PH", languageCode: "en", pageSize: 20, rankPreference: "DISTANCE",
+          regionCode: "PH", languageCode: "en", pageSize: 20, rankPreference: "DISTANCE", ...(parsed.pageToken ? { pageToken: parsed.pageToken } : {}),
           locationBias: { circle: { center: { latitude: parsed.latitude, longitude: parsed.longitude }, radius: STATION_RADIUS_KM * 1000 } } }),
         signal: controller.signal,
       });
@@ -489,7 +494,8 @@ Deno.serve(async (request) => {
           if (!v || seen.has(v.placeId)) return false;
           seen.add(v.placeId); return true;
         }).sort((a, b) => a.distanceKm - b.distanceKm);
-      return jsonResponse({ stations });
+      const nextPageToken = optionalString(payload.nextPageToken);
+      return jsonResponse({ stations, ...(nextPageToken ? { nextPageToken } : {}) });
     }
 
     if (parsed.mode === "autocomplete") {

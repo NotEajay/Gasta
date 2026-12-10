@@ -1,7 +1,9 @@
+import { searchVehicleCatalog, catalogVehicleLabel, catalogEfficiencyLabel } from '@/lib/vehicleCatalog';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Text } from '@/components/Themed';
 import AuthPrompt from '@/components/AuthPrompt';
@@ -9,15 +11,14 @@ import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
 import VehicleSharePanel from '@/components/VehicleSharePanel';
 import VehicleRefillPanel from '@/components/vehicle/VehicleRefillPanel';
 import HideWhenBlurred from '@/components/navigation/HideWhenBlurred';
-import ChipSelect from '@/components/ui/ChipSelect';
+import SelectField from '@/components/ui/SelectField';
 import EmptyState from '@/components/ui/EmptyState';
 import LabeledInput from '@/components/ui/LabeledInput';
 import LoadingState from '@/components/ui/LoadingState';
 import PrimaryButton from '@/components/ui/PrimaryButton';
+import SuccessMessage from '@/components/ui/SuccessMessage';
 import { DOE_FUEL_TYPES, type DoeFuelTypeCode } from '@/constants/fuelTypes';
 import { getFuelTypePresentation } from '@/constants/fuelTypePresentation';
-// NOTE: Vehicles now uses the GasTa cream/forest palette, matching Sign In,
-// Profile and Budget. `HomeColors` is no longer imported here.
 import {
   GasTaColors,
   GasTaRadius,
@@ -27,6 +28,7 @@ import {
 } from '@/constants/Theme';
 import { useAuth } from '@/context/AuthProvider';
 import { useTabBarScrollHandler } from '@/context/TabBarVisibility';
+import { useResponsive } from '@/hooks/useResponsive';
 import { formatCurrency, formatDate } from '@/lib/format';
 import {
   archiveVehicle,
@@ -34,6 +36,7 @@ import {
   deleteVehicle,
   fetchArchivedVehicles,
   fetchFuelTypeIdByCode,
+  fetchFuelTypeCodeById,
   fetchSharedVehicles,
   fetchVehicleCatalog,
   fetchVehicles,
@@ -44,26 +47,39 @@ import {
   type VehicleHistoryState,
 } from '@/lib/services/vehicles';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { completeTripVehicleDraft, consumeTripVehicleDraft } from '@/lib/services/tripVehicleDraft';
 import type { SharedVehicle, Vehicle, VehicleCatalogEntry } from '@/types';
 
 export default function VehiclesScreen() {
   const router = useRouter();
+  const { isDesktop, horizontalPadding } = useResponsive();
   const { user, loading: authLoading } = useAuth();
   const tabBarScrollHandler = useTabBarScrollHandler();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // The add/edit form is collapsed by default so saved vehicles lead the page.
   const [formOpen, setFormOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [refillExpanded, setRefillExpanded] = useState(false);
+  const fromTrip = useRef(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [archivedVehicles, setArchivedVehicles] = useState<Vehicle[]>([]);
   const [sharedVehicles, setSharedVehicles] = useState<SharedVehicle[]>([]);
   const [catalog, setCatalog] = useState<VehicleCatalogEntry[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const screenActive = useRef(true);
+  const [saveFeedback, setSaveFeedback] = useState<{ title: string; name: string; message: string } | null>(null);
+  const saveInFlight = useRef(false);
+  const [fuelTypeLoading, setFuelTypeLoading] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [destructiveBusy, setDestructiveBusy] = useState(false);
 
   const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
+  const [catalogLimit, setCatalogLimit] = useState(12);
+  useEffect(() => setCatalogLimit(12), [catalogSearchQuery]);
   const [selectedCatalogEntry, setSelectedCatalogEntry] = useState<VehicleCatalogEntry | null>(
     null,
   );
@@ -71,11 +87,32 @@ export default function VehiclesScreen() {
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState('');
-  const [fuelType, setFuelType] = useState<DoeFuelTypeCode>('RON_91');
+  const [fuelType, setFuelType] = useState<DoeFuelTypeCode | ''>('RON_91');
   const [efficiency, setEfficiency] = useState('');
   const [lastRefillPrice, setLastRefillPrice] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!user) return;
+    const draft = consumeTripVehicleDraft(user.id);
+    if (!draft) return;
+    fromTrip.current = true;
+    setEditingVehicle(null);
+    setSelectedCatalogEntry(draft.catalog);
+    setVehicleName(draft.catalog ? `${draft.catalog.brand} ${draft.catalog.model}` : '');
+    setBrand(draft.catalog?.brand ?? '');
+    setModel(draft.catalog?.model ?? '');
+    setYear(draft.catalog?.year == null ? '' : String(draft.catalog.year));
+    const code = draft.catalog?.fuel_type?.code;
+    setFuelType(DOE_FUEL_TYPES.some(fuel => fuel.code === code) ? code as DoeFuelTypeCode : '');
+    setEfficiency(draft.efficiency);
+    setLastRefillPrice('');
+    setCatalogSearchQuery('');
+    setCatalogOpen(false);
+    setFieldErrors({});
+    setFormOpen(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [user]));
 
   const [editingVehicleId, setEditingVehicleId] = useState<string | null>(null);
   const [editLastRefillPrice, setEditLastRefillPrice] = useState('');
@@ -183,7 +220,10 @@ export default function VehiclesScreen() {
   // in-flight probe. Vehicle data and form state are intentionally kept.
   useFocusEffect(
     useCallback(() => {
+      screenActive.current = true;
       return () => {
+        screenActive.current = false;
+        setSaveFeedback(null);
         menuProbeSeq.current += 1;
         menuForRef.current = null;
         setMenuVisible(false);
@@ -195,15 +235,12 @@ export default function VehiclesScreen() {
   );
 
   const searchResults = useMemo(() => {
-    if (!catalogSearchQuery.trim() || selectedCatalogEntry) {
+    if (!catalogSearchQuery.trim()) {
       return [];
     }
 
-    const query = catalogSearchQuery.toLowerCase();
-    return catalog.filter(
-      (c) => c.brand.toLowerCase().includes(query) || c.model.toLowerCase().includes(query),
-    );
-  }, [catalog, catalogSearchQuery, selectedCatalogEntry]);
+    return searchVehicleCatalog(catalog, catalogSearchQuery);
+  }, [catalog, catalogSearchQuery]);
 
   const load = useCallback(async () => {
     if (!user || !isSupabaseConfigured) {
@@ -211,26 +248,13 @@ export default function VehiclesScreen() {
       return;
     }
     try {
-      const [vehicleList, catalogList] = await Promise.all([
-        fetchVehicles(user.id),
-        fetchVehicleCatalog(),
-      ]);
+      const vehicleList = await fetchVehicles(user.id);
       setVehicles(vehicleList);
-      setCatalog(catalogList);
 
       // Archived section is best-effort: it only exists after the archive
       // migration is applied, and must never block the active list.
-      try {
-        setArchivedVehicles(await fetchArchivedVehicles(user.id));
-      } catch {
-        setArchivedVehicles([]);
-      }
-
-      try {
-        setSharedVehicles(await fetchSharedVehicles(user.id));
-      } catch {
-        setSharedVehicles([]);
-      }
+      void fetchArchivedVehicles(user.id).then(setArchivedVehicles).catch(() => setArchivedVehicles([]));
+      void fetchSharedVehicles(user.id).then(setSharedVehicles).catch(() => setSharedVehicles([]));
     } finally {
       setLoading(false);
     }
@@ -239,28 +263,37 @@ export default function VehiclesScreen() {
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    if (!formOpen || catalog.length) return;
+    let cancelled = false;
+    setCatalogStatus('loading');
+    void fetchVehicleCatalog().then(rows => { if (!cancelled) { setCatalog(rows); setCatalogStatus('idle'); } })
+      .catch(() => { if (!cancelled) setCatalogStatus('error'); });
+    return () => { cancelled = true; };
+  }, [formOpen, catalog.length, catalogAttempt]);
 
   const handleSelectCatalogEntry = (entry: VehicleCatalogEntry) => {
+    Keyboard.dismiss();
     setSelectedCatalogEntry(entry);
     setBrand(entry.brand);
     setModel(entry.model);
-    setYear(String(entry.year));
-    setEfficiency(String(entry.fuel_efficiency_km_per_liter));
-    if (entry.fuel_type?.code) {
-      setFuelType(entry.fuel_type.code as DoeFuelTypeCode);
-    }
+    setYear(entry.year == null ? '' : String(entry.year));
+    setEfficiency(entry.fuel_efficiency_km_per_liter == null ? '' : String(entry.fuel_efficiency_km_per_liter));
+    setFuelType(DOE_FUEL_TYPES.some(fuel => fuel.code === entry.fuel_type?.code) ? entry.fuel_type!.code as DoeFuelTypeCode : '');
     setCatalogSearchQuery('');
+    setCatalogOpen(false);
+    if (!vehicleName.trim()) setVehicleName(catalogVehicleLabel(entry));
+    setFieldErrors({});
   };
 
-  const handleClearSelection = () => {
+  const usingCatalog = catalogOpen || selectedCatalogEntry !== null;
+
+  const handleManualEntry = () => {
+    Keyboard.dismiss();
+    setCatalogOpen(false);
     setSelectedCatalogEntry(null);
-    setBrand('');
-    setModel('');
-    setYear('');
-    setEfficiency('');
-    setFuelType('RON_91');
-    setVehicleName('');
-    setFieldErrors({});
+    setCatalogSearchQuery('');
+    // Keep the current details so changing the entry method never erases a draft.
   };
 
   const clearFieldError = (fieldName: string) => {
@@ -278,14 +311,25 @@ export default function VehiclesScreen() {
   }, []);
 
   const handleOpenAdd = useCallback(() => {
+    fromTrip.current = false;
+    setVehicleName(''); setBrand(''); setModel(''); setYear(''); setEfficiency('');
+    setFuelType('RON_91'); setLastRefillPrice(''); setCatalogSearchQuery('');
+    setSelectedCatalogEntry(null); setFieldErrors({});
     setEditingVehicle(null);
+    setCatalogOpen(false);
+    setRefillExpanded(false);
     revealForm();
   }, [revealForm]);
 
   const handleEditVehicle = (vehicle: Vehicle) => {
     // Dismissing the menu first, so the form it opens is never behind it.
     closeMenu();
+    setFuelType('');
     setEditingVehicle(vehicle);
+    setSelectedCatalogEntry(null);
+    setCatalogSearchQuery('');
+    setCatalogOpen(false);
+    setRefillExpanded(Boolean(vehicle.last_refill_price));
     setVehicleName(vehicle.nickname || '');
     setBrand(vehicle.brand);
     setModel(vehicle.model);
@@ -296,7 +340,24 @@ export default function VehiclesScreen() {
     revealForm();
   };
 
+  useEffect(() => {
+    if (!editingVehicle) { setFuelTypeLoading(false); return; }
+    let cancelled = false;
+    setFuelTypeLoading(true);
+    void fetchFuelTypeCodeById(editingVehicle.fuel_type_id).then(code => {
+      if (cancelled) return;
+      if (DOE_FUEL_TYPES.some(fuel => fuel.code === code)) setFuelType(code as DoeFuelTypeCode);
+      else setFieldErrors(previous => ({ ...previous, fuelType: 'Choose the fuel used by this vehicle.' }));
+    }).catch(() => {
+      if (!cancelled) setFieldErrors(previous => ({ ...previous, fuelType: 'Choose the fuel used by this vehicle.' }));
+    }).finally(() => { if (!cancelled) setFuelTypeLoading(false); });
+    return () => { cancelled = true; };
+  }, [editingVehicle]);
+
   const handleCancelEdit = () => {
+    if (saveInFlight.current) return;
+    Keyboard.dismiss();
+    fromTrip.current = false;
     setEditingVehicle(null);
     setVehicleName('');
     setBrand('');
@@ -308,10 +369,12 @@ export default function VehiclesScreen() {
     setSelectedCatalogEntry(null);
     setFieldErrors({});
     setFormOpen(false);
+    setCatalogOpen(false);
+    setRefillExpanded(false);
   };
 
   const handleAdd = async () => {
-    if (!user) return;
+    if (!user || saveInFlight.current || fuelTypeLoading) return;
 
     const errors: Record<string, string> = {};
     if (!vehicleName.trim()) errors.vehicleName = 'This field is required';
@@ -319,14 +382,19 @@ export default function VehiclesScreen() {
     if (!model.trim()) errors.model = 'This field is required';
     if (!year.trim()) errors.year = 'This field is required';
     if (!efficiency.trim()) errors.efficiency = 'This field is required';
-    if (!lastRefillPrice.trim()) errors.lastRefillPrice = 'This field is required';
     if (!fuelType) errors.fuelType = 'This field is required';
+    if (year.trim() && (!/^\d{4}$/.test(year.trim()) || Number(year) < 1980 || Number(year) > new Date().getFullYear() + 1)) errors.year = 'Enter a valid model year';
+    if (efficiency.trim() && (!Number.isFinite(Number(efficiency)) || Number(efficiency) <= 0)) errors.efficiency = 'Enter efficiency greater than zero';
+    if (lastRefillPrice.trim() && (!Number.isFinite(Number(lastRefillPrice)) || Number(lastRefillPrice) <= 0)) errors.lastRefillPrice = 'Enter a price greater than zero, or leave it empty';
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
+      if (errors.lastRefillPrice) setRefillExpanded(true);
       return;
     }
 
+    Keyboard.dismiss();
+    saveInFlight.current = true;
     const yearNum = parseInt(year, 10);
     const eff = parseFloat(efficiency);
     const refill = parseFloat(lastRefillPrice);
@@ -348,9 +416,9 @@ export default function VehiclesScreen() {
           lastRefillPrice: Number.isFinite(refill) && refill > 0 ? refill : undefined,
         });
       } else {
-        await createVehicle({
+        const created = await createVehicle({
           userId: user.id,
-          catalogId: null,
+          catalogId: selectedCatalogEntry?.brand === brand.trim() && selectedCatalogEntry.model === model.trim() && (selectedCatalogEntry.year == null || selectedCatalogEntry.year === yearNum) ? selectedCatalogEntry.id : null,
           brand,
           model,
           year: yearNum,
@@ -359,6 +427,7 @@ export default function VehiclesScreen() {
           nickname: vehicleName,
           lastRefillPrice: Number.isFinite(refill) && refill > 0 ? refill : undefined,
         });
+        if (fromTrip.current) completeTripVehicleDraft(user.id, created);
       }
       setBrand('');
       setModel('');
@@ -370,13 +439,20 @@ export default function VehiclesScreen() {
       setEditingVehicle(null);
       setFormOpen(false);
       await load();
-      Alert.alert(
-        'Saved',
-        editingVehicle ? 'Vehicle updated successfully.' : 'Vehicle added to your profile.',
-      );
+      if (fromTrip.current) {
+        fromTrip.current = false;
+        router.navigate('/(tabs)/trip');
+        return;
+      }
+      if (screenActive.current) setSaveFeedback({
+        title: editingVehicle ? 'Vehicle updated' : 'Vehicle added',
+        name: vehicleName.trim(),
+        message: editingVehicle ? 'Your vehicle details have been saved.' : 'Your vehicle is ready in your garage. Use it for trip estimates and refill tracking.',
+      });
     } catch (e) {
       Alert.alert('Error', e instanceof Error ? e.message : 'Failed to save vehicle');
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   };
@@ -567,172 +643,108 @@ export default function VehiclesScreen() {
     // `app/(tabs)/_layout.tsx`, which sits above this scene's safe-area and
     // tab-bar insets, so the cream reaches the physical top and bottom edges.
     <HideWhenBlurred>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} enabled={formOpen}>
     <ScrollView
       ref={scrollRef}
       onScroll={tabBarScrollHandler}
       scrollEventThrottle={16}
       style={styles.flex}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, isDesktop && { paddingHorizontal: horizontalPadding }]}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Vehicles</Text>
-        <Text style={styles.headerSubtitle}>Manage your vehicles and fuel details.</Text>
-      </View>
+      {!formOpen ? <View style={styles.header}>
+        <View style={styles.pageHeading}>
+          <View style={styles.pageIcon}><Ionicons name="car-outline" size={22} color={GasTaColors.forestDark} /></View>
+          <View style={styles.vehicleCardTitles}>
+            <Text accessibilityRole="header" style={styles.headerTitle}>Vehicles</Text>
+            <Text style={styles.headerSubtitle}>Your garage, refills and shared expenses.</Text>
+          </View>
+        </View>
+        <View style={styles.connectionNote}>
+          <Ionicons name="link-outline" size={16} color={GasTaColors.forest} />
+          <Text style={styles.connectionCopy}>Vehicle details support trip estimates. Accepted refill shares appear in Budget.</Text>
+        </View>
+      </View> : null}
 
       {formOpen ? (
-        <View style={styles.formCard}>
+        <View style={styles.formCard} testID="vehicle-form">
           <View style={styles.formCardHead}>
-            <Text style={styles.formCardTitle}>
-              {editingVehicle ? 'Edit vehicle' : 'Add vehicle'}
-            </Text>
-            <Pressable
-              accessibilityLabel="Close"
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={handleCancelEdit}
-              style={styles.formClose}>
-              <Ionicons name="close" size={18} color={GasTaColors.textSoft} />
+            <View style={styles.formHeroIcon}><Ionicons name="car-outline" size={22} color={GasTaColors.forestDark} /></View>
+            <View style={styles.formHeroCopy}>
+              <Text style={styles.formEyebrow}>{fromTrip.current ? 'FROM YOUR TRIP' : 'YOUR GARAGE'}</Text>
+              <Text accessibilityRole="header" style={styles.formCardTitle}>{editingVehicle ? 'Edit vehicle' : 'Add vehicle'}</Text>
+              <Text style={styles.formIntro}>A few details for more accurate trips.</Text>
+            </View>
+            <Pressable accessibilityLabel="Close vehicle form" accessibilityRole="button" hitSlop={6} disabled={saving} onPress={handleCancelEdit} style={styles.formClose}>
+              <Ionicons name="close" size={20} color={GasTaColors.white} />
             </Pressable>
           </View>
 
-          <LabeledInput
-            label="Vehicle name"
-            value={vehicleName}
-            onChangeText={(text) => {
-              setVehicleName(text);
-              clearFieldError('vehicleName');
-            }}
-            placeholder="e.g. My Car"
-            style={fieldErrors.vehicleName ? { borderColor: palette.danger } : undefined}
-          />
-          {fieldErrors.vehicleName && (
-            <Text style={styles.errorText}>{fieldErrors.vehicleName}</Text>
-          )}
-
-          <LabeledInput
-            label="Search vehicle catalog"
-            value={catalogSearchQuery}
-            onChangeText={setCatalogSearchQuery}
-            placeholder="Type brand or model to search..."
-            editable={!selectedCatalogEntry}
-          />
-          {selectedCatalogEntry && (
-            <View style={[styles.selectedVehicleChip, { backgroundColor: GasTaColors.forest }]}>
-              <Text style={styles.selectedVehicleText}>
-                {selectedCatalogEntry.brand} {selectedCatalogEntry.model} (
-                {selectedCatalogEntry.year})
-              </Text>
-              <Pressable onPress={handleClearSelection} style={styles.clearButton}>
-                <Ionicons name="close" size={16} color={GasTaColors.textOnForest} />
+          <View style={styles.formSection}>
+            <View style={styles.formSectionHead}><Text style={styles.formNumber}>01</Text><Text style={styles.formSectionTitle}>Choose how to add</Text></View>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Vehicle entry method" style={styles.entryMethods}>
+              <Pressable accessibilityRole="radio" accessibilityLabel="Find a model in the catalog" accessibilityState={{ checked: usingCatalog, disabled: saving }} aria-checked={usingCatalog}
+                disabled={saving} onPress={() => setCatalogOpen(true)} style={[styles.entryMethod, usingCatalog && styles.entryMethodSelected]}>
+                <View style={styles.entryMethodTop}><Ionicons name="search-outline" size={18} color={GasTaColors.forest} /><Ionicons name={usingCatalog ? 'radio-button-on' : 'radio-button-off'} size={16} color={GasTaColors.forest} /></View>
+                <Text style={styles.entryMethodTitle}>Find a model</Text><Text style={styles.formHint}>Search brand or model</Text>
+              </Pressable>
+              <Pressable accessibilityRole="radio" accessibilityLabel="Enter vehicle details manually" accessibilityState={{ checked: !usingCatalog, disabled: saving }} aria-checked={!usingCatalog}
+                disabled={saving} onPress={handleManualEntry} style={[styles.entryMethod, !usingCatalog && styles.entryMethodSelected]}>
+                <View style={styles.entryMethodTop}><Ionicons name="create-outline" size={18} color={GasTaColors.forest} /><Ionicons name={!usingCatalog ? 'radio-button-on' : 'radio-button-off'} size={16} color={GasTaColors.forest} /></View>
+                <Text style={styles.entryMethodTitle}>Enter manually</Text><Text style={styles.formHint}>Fill in your own details</Text>
               </Pressable>
             </View>
-          )}
-          {searchResults.length > 0 && (
-            <View style={styles.searchResults}>
-              {searchResults.map((entry) => (
-                <Pressable
-                  key={entry.id}
-                  style={[styles.searchResultItem, { backgroundColor: TINT_BG }]}
-                  onPress={() => handleSelectCatalogEntry(entry)}>
-                  <Text style={styles.searchResultText}>
-                    {entry.brand} {entry.model} ({entry.year})
-                  </Text>
-                  <Text style={styles.searchResultSubtext}>
-                    {entry.fuel_efficiency_km_per_liter} km/L
-                  </Text>
-                </Pressable>
-              ))}
+            {selectedCatalogEntry ? <View style={styles.catalogSelection} testID="vehicle-selected-model">
+              <Ionicons name="checkmark-circle-outline" size={21} color={GasTaColors.forest} />
+              <View style={styles.formHeroCopy}><Text style={styles.catalogSelectionName}>{catalogVehicleLabel(selectedCatalogEntry)}</Text><Text style={styles.formHint}>Model selected. Review the details below.</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Change catalog model" disabled={saving} onPress={() => { setCatalogSearchQuery(''); setCatalogOpen(true); }} style={styles.formTextAction}><Text style={styles.formLink}>Change</Text></Pressable>
+            </View> : !catalogOpen ? <Text style={styles.formHint}>Enter your vehicle’s details below. Model search is optional.</Text> : null}
+            {catalogOpen ? <View style={styles.catalogLookup} testID="vehicle-model-search">
+              <Text style={styles.catalogHelp}>Select a model to fill its available details below. Review them before saving.</Text>
+              <LabeledInput label="Search vehicle catalog" value={catalogSearchQuery} onChangeText={setCatalogSearchQuery} placeholder="Search brand or model" autoCorrect={false} editable={!saving} style={styles.vehicleFormInput} />
+              {catalogStatus === 'loading' ? <Text style={styles.formHint}>Loading vehicle models…</Text> : null}
+              {catalogStatus === 'error' ? <View><Text style={styles.formHint}>Catalog unavailable. You can enter the details below.</Text><Pressable accessibilityRole="button" accessibilityLabel="Retry vehicle catalog" onPress={() => setCatalogAttempt(value => value + 1)} style={styles.formTextAction}><Text style={styles.formLink}>Try again</Text></Pressable></View> : null}
+              {searchResults.length ? <View style={styles.searchResults}>
+                {searchResults.slice(0, catalogLimit).map(entry => <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Use ${catalogVehicleLabel(entry)}`} onPress={() => handleSelectCatalogEntry(entry)} style={({ pressed }) => [styles.searchResultItem, pressed && styles.catalogResultPressed]}>
+                  <View style={styles.formHeroCopy}><Text style={styles.searchResultText}>{catalogVehicleLabel(entry)}</Text><Text style={styles.searchResultSubtext}>{catalogEfficiencyLabel(entry)}</Text></View><Text style={styles.formLink}>Use model</Text>
+                </Pressable>)}
+                {searchResults.length > catalogLimit ? <Pressable accessibilityRole="button" accessibilityLabel="Show more vehicle models" onPress={() => setCatalogLimit(value => value + 12)} style={styles.formTextAction}><Text style={styles.formLink}>Show more ({searchResults.length - catalogLimit})</Text></Pressable> : null}
+              </View> : catalogSearchQuery.trim() && catalogStatus === 'idle' ? <Text style={styles.formHint}>No matching model. Choose Enter manually to continue.</Text> : null}
+            </View> : null}
+          </View>
+
+          <View style={styles.formSection} testID="vehicle-detail-fields">
+            <View style={styles.formSectionHead}><Text style={styles.formNumber}>02</Text><Text style={styles.formSectionTitle}>Vehicle details</Text></View>
+            <LabeledInput label="Vehicle name" value={vehicleName} error={fieldErrors.vehicleName} onChangeText={text => { setVehicleName(text); clearFieldError('vehicleName'); }} placeholder="Give it a name" autoCapitalize="words" editable={!saving} style={styles.vehicleFormInput} />
+            <LabeledInput label="Brand" value={brand} error={fieldErrors.brand} onChangeText={text => { setBrand(text); clearFieldError('brand'); if (selectedCatalogEntry && text.trim() !== selectedCatalogEntry.brand) { setSelectedCatalogEntry(null); setCatalogOpen(false); setCatalogSearchQuery(''); } }} placeholder="Enter brand" autoCapitalize="words" editable={!saving} style={styles.vehicleFormInput} />
+            <View style={styles.formFieldRow}>
+              <View style={styles.modelField}><LabeledInput label="Model" value={model} error={fieldErrors.model} onChangeText={text => { setModel(text); clearFieldError('model'); if (selectedCatalogEntry && text.trim() !== selectedCatalogEntry.model) { setSelectedCatalogEntry(null); setCatalogOpen(false); setCatalogSearchQuery(''); } }} placeholder="Enter model" autoCapitalize="words" editable={!saving} style={styles.vehicleFormInput} /></View>
+              <View style={styles.yearField}><LabeledInput label="Year" value={year} error={fieldErrors.year} onChangeText={text => { setYear(text); clearFieldError('year'); }} keyboardType="number-pad" maxLength={4} placeholder="YYYY" editable={!saving} style={styles.vehicleFormInput} /></View>
             </View>
-          )}
-          <ChipSelect
-            label="Fuel type"
-            options={DOE_FUEL_TYPES.map((f) => { const fuel = getFuelTypePresentation(f.code); return { value: f.code, label: fuel.primaryLabel, subtitle: fuel.subtitle }; })}
-            value={fuelType}
-            onChange={(value) => {
-              setFuelType(value);
-              clearFieldError('fuelType');
-            }}
-            module="vehicles"
-          />
-          {fieldErrors.fuelType && <Text style={styles.errorText}>{fieldErrors.fuelType}</Text>}
-          <LabeledInput
-            label="Brand"
-            value={brand}
-            onChangeText={(text) => {
-              setBrand(text);
-              clearFieldError('brand');
-            }}
-            placeholder="e.g. Toyota"
-            style={fieldErrors.brand ? { borderColor: palette.danger } : undefined}
-          />
-          {fieldErrors.brand && <Text style={styles.errorText}>{fieldErrors.brand}</Text>}
+          </View>
 
-          <LabeledInput
-            label="Model"
-            value={model}
-            onChangeText={(text) => {
-              setModel(text);
-              clearFieldError('model');
-            }}
-            placeholder="e.g. Vios"
-            style={fieldErrors.model ? { borderColor: palette.danger } : undefined}
-          />
-          {fieldErrors.model && <Text style={styles.errorText}>{fieldErrors.model}</Text>}
+          <View style={styles.formSection}>
+            <View style={styles.formSectionHead}><Text style={styles.formNumber}>03</Text><Text style={styles.formSectionTitle}>Fuel & efficiency</Text></View>
+            <SelectField label="Fuel type" value={fuelType} options={DOE_FUEL_TYPES.map(f => { const fuel = getFuelTypePresentation(f.code); return { value: f.code, label: `${fuel.primaryLabel}${fuel.subtitle ? ` · ${fuel.subtitle}` : ''}` }; })} onChange={value => { setFuelType(value); clearFieldError('fuelType'); }} placeholder="Choose fuel type" error={fieldErrors.fuelType} loading={fuelTypeLoading} disabled={saving} appearance="standard" />
+            <LabeledInput label="Fuel efficiency (km/L)" value={efficiency} error={fieldErrors.efficiency} onChangeText={text => { setEfficiency(text); clearFieldError('efficiency'); }} keyboardType="decimal-pad" placeholder="Enter km/L" editable={!saving} style={styles.vehicleFormInput} />
+            <Text style={styles.formHint}>How far your vehicle travels on one liter of fuel.</Text>
+          </View>
 
-          <LabeledInput
-            label="Year"
-            value={year}
-            onChangeText={(text) => {
-              setYear(text);
-              clearFieldError('year');
-            }}
-            keyboardType="number-pad"
-            placeholder="e.g. 2022"
-            style={fieldErrors.year ? { borderColor: palette.danger } : undefined}
-          />
-          {fieldErrors.year && <Text style={styles.errorText}>{fieldErrors.year}</Text>}
+          <View style={styles.formSection}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Last refill details" accessibilityState={{ expanded: refillExpanded }} disabled={saving} onPress={() => setRefillExpanded(value => !value)} style={styles.refillToggle}>
+              <Ionicons name="receipt-outline" size={18} color={GasTaColors.forestMuted} /><Text style={styles.refillTitle}>Last refill price</Text><Text style={styles.optionalTag}>Optional</Text><Ionicons name={refillExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={GasTaColors.forestMuted} />
+            </Pressable>
+            <View style={!refillExpanded && styles.hiddenFormSection}>
+              <LabeledInput label="Last refill price (₱/L, optional)" value={lastRefillPrice} error={fieldErrors.lastRefillPrice} onChangeText={text => { setLastRefillPrice(text); clearFieldError('lastRefillPrice'); }} keyboardType="decimal-pad" placeholder="Enter price per liter" editable={!saving} style={styles.vehicleFormInput} />
+              <Text style={styles.formHint}>A price reference for Trip. Log actual fuel purchases in Refills.</Text>
+            </View>
+          </View>
 
-          <LabeledInput
-            label="Fuel efficiency (km/L)"
-            value={efficiency}
-            onChangeText={(text) => {
-              setEfficiency(text);
-              clearFieldError('efficiency');
-            }}
-            keyboardType="decimal-pad"
-            placeholder="e.g. 14"
-            style={fieldErrors.efficiency ? { borderColor: palette.danger } : undefined}
-          />
-          {fieldErrors.efficiency && <Text style={styles.errorText}>{fieldErrors.efficiency}</Text>}
-
-          <LabeledInput
-            label="Last refill price (₱/L)"
-            value={lastRefillPrice}
-            onChangeText={(text) => {
-              setLastRefillPrice(text);
-              clearFieldError('lastRefillPrice');
-            }}
-            keyboardType="decimal-pad"
-            placeholder="e.g. 65.50"
-            style={fieldErrors.lastRefillPrice ? { borderColor: palette.danger } : undefined}
-          />
-          {fieldErrors.lastRefillPrice && (
-            <Text style={styles.errorText}>{fieldErrors.lastRefillPrice}</Text>
-          )}
-
-          <PrimaryButton
-            label={saving ? 'Saving…' : editingVehicle ? 'Update vehicle' : 'Add vehicle'}
-            onPress={handleAdd}
-            disabled={saving}
-          />
-          {editingVehicle ? (
-            <PrimaryButton
-              label="Cancel"
-              variant="secondary"
-              onPress={handleCancelEdit}
-              style={styles.cancelEditBtn}
-            />
-          ) : null}
+          <View style={styles.formActions}>
+            <PrimaryButton label="Cancel" variant="secondary" onPress={handleCancelEdit} disabled={saving} style={styles.formCancelButton} />
+            <PrimaryButton label={saving ? 'Saving…' : editingVehicle ? 'Update vehicle' : 'Add vehicle'} onPress={handleAdd} disabled={saving || fuelTypeLoading} style={styles.formSaveButton} />
+          </View>
+          {fromTrip.current ? <Text style={styles.tripReturnNote}>Save this vehicle to return to your trip.</Text> : null}
         </View>
       ) : (
         <Pressable
@@ -744,10 +756,11 @@ export default function VehiclesScreen() {
             <Ionicons name="add" size={20} color={GasTaColors.forest} />
           </View>
           <Text style={styles.addActionLabel}>Add vehicle</Text>
-          <Ionicons name="chevron-forward" size={16} color={GasTaColors.forest} />
+          <Ionicons name="arrow-forward" size={17} color={GasTaColors.white} />
         </Pressable>
       )}
 
+      {!formOpen ? <>
       {vehicles.length === 0 ? (
         <EmptyState
           variant="canonical"
@@ -757,24 +770,24 @@ export default function VehiclesScreen() {
         />
       ) : (
         <>
-          <Text style={styles.sectionLabel}>Saved vehicles</Text>
+          <View style={styles.sectionHead}><Text accessibilityRole="header" style={styles.sectionLabel}>Saved vehicles</Text><Text style={styles.sectionCount}>{vehicles.length}</Text></View>
           {vehicles.map((v) => {
             const hasRefill = v.last_refill_price != null;
             const showRefillForm = editingVehicleId === v.id;
             const isEditingThis = editingVehicle?.id === v.id;
 
             return (
-              <View key={v.id} style={styles.vehicleCard}>
+              <View key={v.id} style={styles.vehicleCard} testID={`vehicle-card-${v.id}`}>
                 <View style={styles.vehicleCardHead}>
                   <View style={styles.vehicleIcon}>
-                    <Ionicons name="car-outline" size={18} color={GasTaColors.forest} />
+                    <Ionicons name="car-outline" size={20} color={GasTaColors.forestDark} />
                   </View>
                   <View style={styles.vehicleCardTitles}>
-                    <Text numberOfLines={1} style={styles.vehicleName}>
+                    <Text numberOfLines={2} style={styles.vehicleName}>
                       {v.nickname ?? `${v.brand} ${v.model}`}
                     </Text>
-                    <Text numberOfLines={1} style={styles.vehicleMeta}>
-                      {v.brand} {v.model} · {v.year} · {v.fuel_efficiency_km_per_liter} km/L
+                    <Text numberOfLines={2} style={styles.vehicleMeta}>
+                      {v.brand} {v.model} · {v.year}
                     </Text>
                   </View>
 
@@ -827,22 +840,20 @@ export default function VehiclesScreen() {
 
                 <View style={styles.cardDivider} />
 
-                {hasRefill ? (
-                  <View style={styles.refillRow}>
-                    <Text style={styles.refillLabel}>Last refill</Text>
-                    <Text numberOfLines={1} style={styles.refillValue}>
-                      {formatCurrency(v.last_refill_price as number)}/L
-                      {v.last_refill_at ? ` · ${formatDate(v.last_refill_at)}` : ''}
-                    </Text>
+                <View style={styles.vehicleMetrics}>
+                  <View style={styles.metricCell}>
+                    <Text style={styles.refillLabel}>Fuel efficiency</Text>
+                    <Text style={styles.refillValue}>{v.fuel_efficiency_km_per_liter} <Text style={styles.metricUnit}>km/L</Text></Text>
+                    <Text style={styles.metricCaption}>Used for trip estimates</Text>
                   </View>
-                ) : (
-                  <View style={styles.refillRow}>
-                    <Text style={styles.refillLabel}>Last refill</Text>
-                    <Text numberOfLines={1} style={styles.missingRefill}>
-                      No refill price yet
-                    </Text>
+                  <View style={[styles.metricCell, styles.metricCellLast]}>
+                    <Text style={styles.refillLabel}>Last refill price</Text>
+                    {hasRefill ? <>
+                      <Text style={styles.refillValue}>{formatCurrency(v.last_refill_price as number)}<Text style={styles.metricUnit}>/L</Text></Text>
+                      {v.last_refill_at ? <Text style={styles.metricCaption}>{formatDate(v.last_refill_at)}</Text> : null}
+                    </> : <Text style={styles.missingRefill}>Not recorded</Text>}
                   </View>
-                )}
+                </View>
 
                 {showRefillForm ? (
                   <View style={styles.inlineForm}>
@@ -909,14 +920,15 @@ export default function VehiclesScreen() {
         </>
       )}
 
-      <Text style={styles.sectionLabel}>Shared with me</Text>
+      <View style={styles.sectionHead}><Text accessibilityRole="header" style={styles.sectionLabel}>Shared with me</Text><Text style={styles.sectionCount}>{sharedVehicles.length}</Text></View>
       {sharedVehicles.length === 0 ? (
-        <EmptyState
-          variant="canonical"
-          icon="people-outline"
-          title="Nothing shared yet"
-          message="Vehicles shared with you will appear here."
-        />
+        <View style={styles.sharedEmpty}>
+          <View style={styles.vehicleIcon}><Ionicons name="people-outline" size={20} color={GasTaColors.forestDark} /></View>
+          <View style={styles.vehicleCardTitles}>
+            <Text style={styles.vehicleName}>Nothing shared yet</Text>
+            <Text style={styles.vehicleMeta}>Vehicles shared with you will appear here.</Text>
+          </View>
+        </View>
       ) : (
         sharedVehicles.map((sharedVehicle) => (
           <View key={sharedVehicle.vehicleId} style={styles.sharedRow}>
@@ -932,7 +944,7 @@ export default function VehiclesScreen() {
               }
               style={({ pressed }) => [styles.sharedRowMain, pressed && styles.pressedRow]}>
               <View style={styles.vehicleCardTitles}>
-                <Text numberOfLines={1} style={styles.vehicleName}>
+                <Text numberOfLines={2} style={styles.vehicleName}>
                   {sharedVehicle.brand} {sharedVehicle.model}
                 </Text>
                 {/* Role as a chip rather than trailing metadata. The role string
@@ -1138,10 +1150,10 @@ export default function VehiclesScreen() {
             ? archivedVehicles.map((v) => (
                 <View key={v.id} style={styles.archivedCard}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={styles.vehicleName}>
+                    <Text numberOfLines={2} style={styles.vehicleName}>
                       {v.nickname ?? `${v.brand} ${v.model}`}
                     </Text>
-                    <Text numberOfLines={1} style={styles.vehicleMeta}>
+                    <Text numberOfLines={2} style={styles.vehicleMeta}>
                       {v.brand} {v.model} · {v.year}
                       {v.archived_at ? ` · archived ${formatDate(v.archived_at)}` : ''}
                     </Text>
@@ -1165,7 +1177,11 @@ export default function VehiclesScreen() {
         </View>
       ) : null}
 
+      </> : null}
     </ScrollView>
+    </KeyboardAvoidingView>
+    <SuccessMessage visible={saveFeedback !== null} title={saveFeedback?.title ?? ''} detail={saveFeedback?.name}
+      message={saveFeedback?.message ?? ''} onClose={() => setSaveFeedback(null)} />
     </HideWhenBlurred>
   );
 }
@@ -1177,7 +1193,7 @@ export default function VehiclesScreen() {
 const TINT_BG = 'rgba(1, 68, 33, 0.06)';
 
 /** Layout rhythm. Matches the Home screen so both tabs read as one app. */
-const SECTION_GAP = 28;
+const SECTION_GAP = 24;
 const SURFACE_PAD = 18;
 
 /** Fixed menu width, so the anchor math can right-align it under the ellipsis. */
@@ -1186,38 +1202,35 @@ const MENU_WIDTH = 200;
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: {
-    paddingHorizontal: GasTaSpacing.lg,
+    width: '100%',
+    maxWidth: 920,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
     paddingBottom: GasTaSpacing.xl,
   },
   header: {
-    marginTop: GasTaSpacing.xl,
-    marginBottom: SECTION_GAP,
+    marginTop: 20,
+    marginBottom: 18,
   },
-  headerTitle: {
-    ...typeScale.pageTitle,
-    color: GasTaColors.forestDark,
-  },
-  headerSubtitle: {
-    ...typeScale.body,
-    color: GasTaColors.textMuted,
-    marginTop: GasTaSpacing.xs,
-  },
-  sectionLabel: {
-    ...typeScale.label,
-    color: GasTaColors.textSoft,
-    textTransform: 'uppercase',
-    marginTop: SECTION_GAP,
-    marginBottom: GasTaSpacing.sm,
-  },
+  pageHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pageIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: GasTaColors.accent, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: GasTaColors.forestDark, fontSize: 26, lineHeight: 34, fontWeight: '700', letterSpacing: -0.5 },
+  headerSubtitle: { color: GasTaColors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 2 },
+  connectionNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, padding: 12, backgroundColor: GasTaColors.forestGlow, borderRadius: 12 },
+  connectionCopy: { flex: 1, color: GasTaColors.textMuted, fontSize: 12, lineHeight: 18 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SECTION_GAP, marginBottom: 12 },
+  sectionLabel: { color: GasTaColors.forestDark, fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  sectionCount: { color: GasTaColors.textMuted, fontSize: 12, lineHeight: 18, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: GasTaColors.creamDark },
 
   // Single primary action, replacing the always-visible form.
   addAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: GasTaSpacing.md,
-    paddingVertical: GasTaSpacing.md,
-    paddingHorizontal: SURFACE_PAD,
-    borderRadius: GasTaRadius.md,
+    minHeight: 52,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 14,
     backgroundColor: GasTaColors.forest,
   },
   addActionPressed: {
@@ -1229,7 +1242,7 @@ const styles = StyleSheet.create({
     borderRadius: GasTaRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: GasTaColors.white,
+    backgroundColor: GasTaColors.forestGlow,
   },
   addActionLabel: {
     flex: 1,
@@ -1239,32 +1252,42 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Collapsible add/edit form. Flat surface — no blur, no gradient.
-  formCard: {
-    padding: SURFACE_PAD,
-    borderRadius: GasTaRadius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: GasTaColors.glassBorderSubtle,
-    backgroundColor: GasTaColors.white,
-  },
-  formCardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: GasTaSpacing.md,
-  },
-  formCardTitle: {
-    color: GasTaColors.forestDark,
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '700',
-  },
-  formClose: {
-    padding: 2,
-  },
-  cancelEditBtn: {
-    marginTop: GasTaSpacing.sm,
-  },
+  // Focused vehicle setup; the garage remains visible after Save or Cancel.
+  formCard: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: 16, paddingTop: 18, paddingBottom: 24 },
+  formCardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: GasTaColors.forestDark, borderRadius: 20, padding: 18 },
+  formHeroIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: GasTaColors.accent },
+  formHeroCopy: { flex: 1, minWidth: 0 },
+  formEyebrow: { color: GasTaColors.accent, fontSize: 9, lineHeight: 14, fontWeight: '700', letterSpacing: 1.2, marginBottom: 5 },
+  formCardTitle: { color: GasTaColors.white, fontSize: 23, lineHeight: 29, letterSpacing: -0.4, fontWeight: '700' },
+  formIntro: { color: GasTaColors.creamDark, fontSize: 12, lineHeight: 18, marginTop: 6 },
+  formSection: { backgroundColor: GasTaColors.white, borderRadius: 18, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, padding: 16 },
+  formSectionHead: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 18 },
+  formNumber: { color: GasTaColors.forest, backgroundColor: GasTaColors.forestGlow, fontSize: 10, lineHeight: 18, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 7 },
+  formSectionTitle: { color: GasTaColors.forestDark, fontSize: 15, lineHeight: 21, fontWeight: '700' },
+  formHint: { color: GasTaColors.textMuted, fontSize: 11, lineHeight: 17 },
+  vehicleFormInput: { borderRadius: 12, minHeight: 48, fontSize: 14 },
+  formFieldRow: { flexDirection: 'row', gap: 12 }, modelField: { flex: 2, minWidth: 0 }, yearField: { flex: 1, minWidth: 0 },
+  entryMethods: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  entryMethod: { flex: 1, minWidth: 0, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, backgroundColor: GasTaColors.white },
+  entryMethodSelected: { borderColor: GasTaColors.forest, backgroundColor: GasTaColors.forestGlow },
+  entryMethodTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  entryMethodTitle: { color: GasTaColors.forestDark, fontSize: 12, lineHeight: 18, fontWeight: '700', marginBottom: 3 },
+  catalogHelp: { color: GasTaColors.textMuted, fontSize: 11, lineHeight: 17, marginBottom: 12 },
+  catalogLookup: { marginTop: 10 },
+  catalogSelection: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 12, backgroundColor: GasTaColors.forestGlow, marginBottom: 4 },
+  catalogSelectionName: { color: GasTaColors.forestDark, fontSize: 13, lineHeight: 19, fontWeight: '700' },
+  formTextAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  formLink: { color: GasTaColors.forest, fontSize: 12, fontWeight: '600' },
+  catalogResultPressed: { backgroundColor: GasTaColors.forestGlow },
+  refillToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  refillTitle: { flex: 1, color: GasTaColors.forestDark, fontSize: 13, fontWeight: '600' },
+  optionalTag: { color: GasTaColors.textMuted, fontSize: 10, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 7, backgroundColor: GasTaColors.cream },
+  hiddenFormSection: { display: 'none' },
+  formActions: { flexDirection: 'row', gap: 12 },
+  formCancelButton: { flex: 1, borderRadius: 13, minHeight: 50 }, formSaveButton: { flex: 2, borderRadius: 13, minHeight: 50 },
+  tripReturnNote: { textAlign: 'center', color: GasTaColors.textMuted, fontSize: 11, lineHeight: 17 },
+  sharedEmpty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
+  formClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)' },
   errorText: {
     color: palette.danger,
     fontSize: 12,
@@ -1294,15 +1317,11 @@ const styles = StyleSheet.create({
   searchResults: {
     marginBottom: GasTaSpacing.md,
   },
-  searchResultItem: {
-    padding: GasTaSpacing.md,
-    borderRadius: GasTaRadius.sm,
-    marginBottom: GasTaSpacing.xs,
-  },
+  searchResultItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: GasTaColors.glassBorderSubtle },
   searchResultText: {
     color: GasTaColors.forestDark,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '600',
   },
   searchResultSubtext: {
@@ -1314,9 +1333,9 @@ const styles = StyleSheet.create({
 
   // Compact vehicle card — flat surface, hairline border, no shadow.
   vehicleCard: {
-    padding: SURFACE_PAD,
-    borderRadius: GasTaRadius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.white,
     marginBottom: GasTaSpacing.md,
@@ -1324,7 +1343,7 @@ const styles = StyleSheet.create({
   vehicleCardHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: GasTaSpacing.md,
+    gap: 10,
   },
   vehicleIcon: {
     width: 36,
@@ -1332,7 +1351,7 @@ const styles = StyleSheet.create({
     borderRadius: GasTaRadius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: TINT_BG,
+    backgroundColor: GasTaColors.accent,
   },
   vehicleCardTitles: {
     flex: 1,
@@ -1346,8 +1365,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   cardHeadBtn: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: GasTaRadius.sm,
@@ -1359,7 +1378,7 @@ const styles = StyleSheet.create({
   // ---- vehicle overflow menu ----------------------------------------------
   menuBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(1, 48, 25, 0.28)',
+    backgroundColor: 'rgba(25, 45, 66, 0.32)',
   },
   menu: {
     position: 'absolute',
@@ -1478,12 +1497,11 @@ const styles = StyleSheet.create({
     backgroundColor: GasTaColors.glassBorderSubtle,
     marginVertical: GasTaSpacing.md,
   },
-  refillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: GasTaSpacing.md,
-  },
+  vehicleMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, padding: 12, borderRadius: 12, backgroundColor: GasTaColors.cream },
+  metricCell: { flex: 1, minWidth: 92, gap: 4 },
+  metricCellLast: { borderLeftWidth: 1, borderLeftColor: GasTaColors.glassBorderSubtle, paddingLeft: 12 },
+  metricUnit: { color: GasTaColors.textMuted, fontSize: 12, fontWeight: '500' },
+  metricCaption: { color: GasTaColors.textMuted, fontSize: 11, lineHeight: 16 },
   // ---- role chip (presentation only; not a permission signal) -------------
   roleChip: {
     alignSelf: 'flex-start',
@@ -1516,13 +1534,13 @@ const styles = StyleSheet.create({
   refillValue: {
     flexShrink: 1,
     color: GasTaColors.forestDark,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 18,
+    lineHeight: 24,
     fontWeight: '700',
   },
   missingRefill: {
     flexShrink: 1,
-    color: palette.warning,
+    color: GasTaColors.textMuted,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '700',

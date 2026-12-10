@@ -1,8 +1,7 @@
 import { Image, View } from 'react-native';
 
-const logo = require('@/assets/images/gasta-wordmark.png');
-const IMAGE_WIDTH = 2172;
-const IMAGE_HEIGHT = 724;
+const wordmark = require('@/assets/images/gasta-wordmark-trimmed.png');
+const symbol = require('@/assets/images/gasta-symbol.png');
 
 // Crop only the export's transparent padding. The compact variant displays
 // the symbol from the same artwork so both placements keep identical colors.
@@ -19,22 +18,14 @@ export default function BrandWordmark({
   variant?: keyof typeof BOUNDS;
 }) {
   const bounds = BOUNDS[variant];
-  const scale = width / bounds.width;
-
   return (
-    <View style={{ width, height: bounds.height * scale, overflow: 'hidden', flexShrink: 0 }}>
+    <View style={{ width, height: width * bounds.height / bounds.width, flexShrink: 0 }}>
       <Image
         accessibilityLabel="GasTa"
         accessibilityRole="image"
         resizeMode="contain"
-        source={logo}
-        style={{
-          position: 'absolute',
-          width: IMAGE_WIDTH * scale,
-          height: IMAGE_HEIGHT * scale,
-          left: -bounds.x * scale,
-          top: -bounds.y * scale,
-        }}
+        source={variant === 'symbol' ? symbol : wordmark}
+        style={{ width: '100%', height: '100%' }}
       />
     </View>
   );

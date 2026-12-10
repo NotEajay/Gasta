@@ -7,7 +7,8 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const initialWebHref = typeof window !== 'undefined' ? window.location.href : null;
+const initialWebHref = Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+  ? window.location.href : null;
 const usedAuthCodes = new Set<string>();
 let oauthCompletion: Promise<AuthResult> | null = null;
 
@@ -39,7 +40,7 @@ function getNativeOAuthReturnUrl() {
  *   then the page immediately deep-links into Expo Go (iOS cannot finish on https alone).
  */
 export function getOAuthRedirectUrl() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
     return `${window.location.origin}/auth/callback`;
   }
 

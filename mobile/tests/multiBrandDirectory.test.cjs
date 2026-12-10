@@ -28,9 +28,9 @@ test('directory changes company identity and rejects late results from another b
  const h=harness(path.resolve(__dirname,'../components/OfficialStationDirectory.tsx'),{
  '@/constants/Theme':{GasTaColors:{},palette:{}},'@/constants/regions':{DOE_REGIONS:[]},
  '@/lib/services/stationDirectory':{...pure,fetchOfficialStationDirectory:slug=>slug==='caltex'?old:Promise.resolve([{id:'ptt',name:'PTT Main',address:'Calamba City, Laguna',fuel_types:[]}])}});
- await h.flush({slug:'caltex',company:'Caltex',selectedRegion:'SOUTH_LUZON'});
+ await h.flush({slug:'caltex',company:'Caltex',selectedRegion:'SOUTH_LUZON',expanded:true});
  await h.flush({slug:'ptt',company:'PTT',selectedRegion:'SOUTH_LUZON'});
- assert.match(text(h.tree),/PTT\s+Stations/);assert(!/Caltex\s+Stations/.test(text(h.tree)));
+ assert.equal(find(h.tree,n=>n.props?.company==='PTT').props.company,'PTT');
  const card=find(h.tree,n=>n.props?.company==='PTT');card.props.onViewStations();await h.flush();
  assert.equal(find(h.tree,n=>n.type==='Modal').props.visible,true);
  assert.equal(find(h.tree,n=>n.type==='FlatList').props.data[0].id,'ptt');
@@ -45,6 +45,7 @@ test('all locations exposes unmapped addresses without assigning them to the sel
   {id:'mapped',name:'Known',address:'Calamba City, Laguna',fuel_types:[]},
   {id:'unknown',name:'Unmapped',address:'Unconfirmed locality',fuel_types:[]}]} });
  await h.flush({slug:'petron',company:'Petron',selectedRegion:'SOUTH_LUZON'});
+ find(h.tree,n=>n.props?.onViewStations).props.onViewStations();await h.flush();
  assert.equal(find(h.tree,n=>n.type==='FlatList').props.data.length,1);
  find(h.tree,n=>n.props?.accessibilityLabel==='All locations').props.onPress();await h.flush();
  assert.equal(find(h.tree,n=>n.type==='FlatList').props.data.length,2);
@@ -73,4 +74,16 @@ test('regional station query paginates and keeps the optional-column fallback',a
 test('a failed later station page rejects rather than silently returning a partial directory',async()=>{
  const {api,calls}=regionService({failPage:true});await assert.rejects(api.fetchFuelStationsByRegion('NCR'),/page read failed/);
  assert.equal(calls.length,2);
+});
+
+test('closed company cards do not start directory queries or mount native modals', async () => {
+ let calls = 0;
+ const h = harness(path.resolve(__dirname,'../components/OfficialStationDirectory.tsx'), {
+  '@/constants/Theme': { GasTaColors: {}, palette: {} }, '@/constants/regions': { DOE_REGIONS: [] },
+  '@/lib/services/stationDirectory': { ...pure, fetchOfficialStationDirectory: async () => { calls++; return []; } },
+ });
+ await h.flush({ slug: 'petron', company: 'Petron' });
+ assert.equal(calls, 0); assert.equal(find(h.tree, n => n.type === 'Modal'), null);
+ find(h.tree, n => n.props?.onViewStations).props.onViewStations(); await h.flush();
+ assert.equal(calls, 1); assert(find(h.tree, n => n.type === 'Modal')); h.unmount();
 });

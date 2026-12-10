@@ -1,3 +1,4 @@
+import { notifyBudgetChange } from '@/lib/budgetAlertEvents';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { supabase } from '@/lib/supabase';
@@ -98,6 +99,7 @@ export async function createVehicleRefill(input: CreateRefillInput): Promise<Veh
     .select('*')
     .single();
   if (error) throw error;
+  notifyBudgetChange();
   return data;
 }
 
@@ -128,6 +130,7 @@ export async function updateVehicleRefill(input: UpdateRefillInput): Promise<Veh
     .select('*')
     .single();
   if (error) throw error;
+  notifyBudgetChange();
   return data;
 }
 
@@ -139,6 +142,7 @@ export async function updateVehicleRefill(input: UpdateRefillInput): Promise<Veh
 export async function voidVehicleRefill(refillId: string): Promise<VehicleRefill> {
   const { data, error } = await db.rpc('void_vehicle_refill', { p_refill_id: refillId });
   if (error) throw error;
+  notifyBudgetChange();
   return data;
 }
 

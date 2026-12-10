@@ -847,3 +847,12 @@ def test_source_failure_isolated_from_other_feed() -> None:
     assert summary.successful_sources == 1
     assert [result.status for result in summary.sources] == ["error", "dry_run"]
     assert summary.sources[1].candidates_seen == 1
+
+
+def test_import_candidate_scope_matches_dashboard_hike_rollback_cases() -> None:
+    import json
+    from pathlib import Path
+
+    fixtures = Path(__file__).resolve().parents[2] / 'mobile/tests/fixtures/fuel-news-topics.json'
+    for sample in json.loads(fixtures.read_text()):
+        assert is_fuel_news_candidate(item(sample['headline'], sample.get('excerpt', ''))) is sample['expected'], sample['headline']

@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { floatingNavContentInset } from '@/app/(tabs)/_layout';
 import type { ComponentRef } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -6,6 +8,7 @@ import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pre
 
 import { Text } from '@/components/Themed';
 import BrandMark from '@/components/ui/BrandMark';
+import { readDirectoryReport } from '@/lib/services/directoryReportSelection';
 import { fetchReportStation, type ReportStation } from '@/lib/services/stationDirectory';
 import AuthPrompt from '@/components/AuthPrompt';
 import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
@@ -45,8 +48,10 @@ type SubmittedReport = {
 export default function ReportPriceScreen() {
   const router = useRouter();
   const { contentMaxWidth } = useResponsive();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     station_id?: string;
+    map_selection?: string;
     station_name?: string;
     station_address?: string;
     brand?: string;
@@ -72,6 +77,13 @@ export default function ReportPriceScreen() {
   const [stations, setStations] = useState<FuelStationOption[]>([]);
   const [companies, setCompanies] = useState<{ id: string; name: string; slug: string }[]>([]);
   const selectedStationId = typeof params.station_id === 'string' ? params.station_id : null;
+  const mapSelectionToken = typeof params.map_selection === 'string' ? params.map_selection : null;
+  const mapStation = mapSelectionToken ? readDirectoryReport(mapSelectionToken) : null;
+  const lockedStation = Boolean(selectedStationId || mapSelectionToken);
+  const createdMapStationId = useRef<string | null>(null);
+  useEffect(() => {
+    createdMapStationId.current = null;
+  }, [mapSelectionToken, selectedStationId]);
   const [selectedStation, setSelectedStation] = useState<ReportStation | null>(null);
   const [listedStationId, setListedStationId] = useState<string | null>(null);
   const [stationName, setStationName] = useState('');
@@ -128,43 +140,54 @@ export default function ReportPriceScreen() {
     else router.replace('/(tabs)/prices');
   };
 
+  const stationLoadVersion = useRef(0);
   const loadStations = useCallback(async () => {
+    const version = ++stationLoadVersion.current;
     if (!isSupabaseConfigured) {
       setLoading(false);
       return;
     }
     try {
       const [list, brands, picked] = await Promise.all([
-        selectedStationId ? Promise.resolve([] as FuelStationOption[]) : fetchFuelStationsByRegion(region),
+        lockedStation ? Promise.resolve([] as FuelStationOption[]) : fetchFuelStationsByRegion(region),
         fetchOilCompanies(),
         selectedStationId ? fetchReportStation(selectedStationId) : Promise.resolve(null),
       ]);
+      if (version !== stationLoadVersion.current) return;
       setStations(list);
       setCompanies(brands);
-      setSelectedStation(picked);
-      if (picked) {
-        setListedStationId(picked.id);
-        setStationName(picked.name);
-        setCompanyId(picked.company.id);
-        setStationType(picked.brand_label || picked.company.name);
+      const mapCompany = mapStation ? brands.find(company => company.slug === mapStation.companySlug) : null;
+      const identity: ReportStation | null = picked ?? (mapStation && mapCompany ? {
+        id: '', name: mapStation.name, address: mapStation.address, latitude: mapStation.latitude, longitude: mapStation.longitude,
+        company: mapCompany, fuel_types: [], operating_hours: null, source_url: null, last_synced_at: null,
+        source_type: 'community', brand_label: null,
+      } : null);
+      setSelectedStation(identity);
+      if (identity) {
+        setListedStationId(picked?.id ?? null);
+        setStationName(identity.name);
+        setCompanyId(identity.company.id);
+        setStationType(identity.brand_label || identity.company.name);
       } else {
         setListedStationId((prev) => (list.some((s) => s.id === prev) ? prev : null));
       }
       setFormError(null);
     } catch {
+      if (version !== stationLoadVersion.current) return;
       setFormError(selectedStationId ? "We couldn't load the selected station. Please choose the station again." : "We couldn't load stations. Please try again.");
     } finally {
-      setLoading(false);
+      if (version === stationLoadVersion.current) setLoading(false);
     }
-  }, [region, selectedStationId]);
+  }, [region, selectedStationId, mapSelectionToken]);
 
   useEffect(() => {
     setLoading(true);
-    loadStations();
+    void loadStations();
+    return () => { stationLoadVersion.current++; };
   }, [loadStations]);
 
   useEffect(() => {
-    if (selectedStationId) return;
+    if (lockedStation) return;
     if (typeof params.brand === 'string' && params.brand.trim() && !stationName) {
       const company = companies.find(
         (candidate) =>
@@ -192,7 +215,7 @@ export default function ReportPriceScreen() {
       return;
     }
 
-    if (selectedStationId && !selectedStation) {
+    if (lockedStation && !selectedStation) {
       setFormError("We couldn't load the selected station. Please choose the station again.");
       return;
     }
@@ -241,18 +264,18 @@ export default function ReportPriceScreen() {
       const match = stations.find(
         (s) => s.name.trim().toLowerCase() === name.toLowerCase()
       );
-      const stationId =
-        selectedStation?.id ??
-        listedStationId ??
-        match?.id ??
-        (await createFuelStation({
-          name,
-          oilCompanyId,
-          regionCode: region,
-          latitude: REGION_CENTROIDS[region].latitude,
-          longitude: REGION_CENTROIDS[region].longitude,
-          brandLabel,
-        }));
+      const stationId = mapStation
+        ? createdMapStationId.current ?? await createFuelStation({
+          // Persist exact Place ID so the next directory visit reuses this branch.
+          name: mapStation.name, googlePlaceId: mapStation.placeId,
+          oilCompanyId, regionCode: region, latitude: mapStation.latitude, longitude: mapStation.longitude,
+          address: mapStation.address, brandLabel,
+        })
+        : selectedStation?.id ?? listedStationId ?? match?.id ?? await createFuelStation({
+          name, oilCompanyId, regionCode: region, latitude: REGION_CENTROIDS[region].latitude,
+          longitude: REGION_CENTROIDS[region].longitude, brandLabel,
+        });
+      if (mapStation) createdMapStationId.current = stationId;
 
       await submitCommunityReport({
         stationId,
@@ -336,7 +359,7 @@ export default function ReportPriceScreen() {
       ? 'Enter a valid price per liter.'
       : undefined;
 
-  const StationContainer = selectedStationId ? View : FormSection;
+  const StationContainer = lockedStation ? View : FormSection;
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -348,24 +371,29 @@ export default function ReportPriceScreen() {
       contentContainerStyle={[
         styles.padding,
         {
-          maxWidth: Math.min(contentMaxWidth, 760),
+          maxWidth: Math.min(contentMaxWidth, 560),
+          paddingBottom: floatingNavContentInset(insets.bottom),
           alignSelf: 'center',
           width: '100%',
         },
       ]}>
       <SubPageHeader
         module="community"
-        title={selectedStationId ? "Report station price" : "Report a price"}
-        subtitle={selectedStationId ? "Share the price you observed at this station." : "Help drivers see more recent fuel prices."}
+        title={lockedStation ? "Report station price" : "Report a price"}
+        subtitle={lockedStation ? "Share the price you observed at this station." : "Help drivers see more recent fuel prices."}
       />
 
+      <View style={styles.steps}>
+        <View style={styles.step}><MaterialCommunityIcons name="map-marker-check-outline" size={16} color={GasTaColors.forest} /><Text style={styles.stepText}>Station</Text></View>
+        <View style={styles.stepRule} /><View style={styles.step}><View style={styles.stepNumber}><Text style={styles.stepNumberText}>2</Text></View><Text style={styles.stepText}>Pump price</Text></View>
+      </View>
       {/* WHERE */}
       {/*
         Section heads get a small fuel mark and a pale forest rule so the form
         reads as a fuel report rather than a generic form. `FormSection` is
         shared, so the identity is added around it instead of changing it.
       */}
-      {selectedStationId ? <Text style={styles.fieldLabel}>Selected station</Text> : <View style={styles.sectionHead}>
+      {lockedStation ? <Text style={styles.fieldLabel}>Selected station</Text> : <View style={styles.sectionHead}>
         <View style={styles.sectionIcon}>
           <MaterialCommunityIcons name="map-marker-outline" size={14} color={GasTaColors.forest} />
         </View>
@@ -376,8 +404,8 @@ export default function ReportPriceScreen() {
           </Text>
         </View>
       </View>}
-      <StationContainer style={selectedStationId ? styles.selectedCard : styles.formBlock}>
-        {selectedStationId ? (
+      <StationContainer style={lockedStation ? styles.selectedCard : styles.formBlock}>
+        {lockedStation ? (
           selectedStation ? <View style={styles.stationDetails}>
             <View style={styles.stationHeading}>
               <BrandMark brand={selectedStation.company.name} slug={selectedStation.company.slug} size="sm" />
@@ -387,7 +415,7 @@ export default function ReportPriceScreen() {
             {selectedStation.address ? <View style={styles.stationHeading}><MaterialCommunityIcons name="map-marker-outline" size={15} color={GasTaColors.forestMuted} /><Text style={styles.stationAddress}>{selectedStation.address}</Text></View> : null}
             <View style={styles.stationFooter}>
               <Text style={styles.sectionHint}>{DOE_REGIONS.find((item) => item.code === region)?.name}</Text>
-              {selectedStation.source_type === 'official_directory' ? <Text style={styles.provenance}>Official directory</Text> : null}
+              {mapStation ? <Text style={styles.provenance}>Google Maps location</Text> : selectedStation.source_type === 'official_directory' ? <Text style={styles.provenance}>Official directory</Text> : null}
             </View>
             <Pressable accessibilityRole="button" onPress={changeStation} style={styles.changeStation}><Text style={styles.changeStationText}>Change station</Text></Pressable>
           </View> : <View style={styles.stationDetails}>
@@ -461,7 +489,7 @@ export default function ReportPriceScreen() {
         <Text style={styles.expectText}>Your report will appear as Unverified until {VERIFY_CONFIRMATIONS_REQUIRED} other drivers confirm the price.</Text>
       </View>
 
-      <View>
+      <View style={styles.fuelSection}>
         <ChipSelect
           label="Fuel type"
           options={DOE_FUEL_TYPES.map((f) => { const fuel = getFuelTypePresentation(f.code); return { value: f.code, label: fuel.primaryLabel, subtitle: fuel.subtitle }; })}
@@ -483,6 +511,7 @@ export default function ReportPriceScreen() {
         {priceError ? <Text style={styles.fieldError}>{priceError}</Text> : null}
       </View>
 
+      <Text style={styles.expiryNote}>Reports expire after 7 days or when a newer DOE week arrives for this region and fuel. Your contribution stays in history.</Text>
       <View ref={notesFieldRef} collapsable={false}>
         <LabeledInput label="Notes (optional)" value={notes} onChangeText={setNotes}
           onFocus={() => revealField(notesFieldRef.current)} multiline
@@ -500,9 +529,9 @@ export default function ReportPriceScreen() {
       ) : null}
 
       <Pressable accessibilityRole="button" accessibilityLabel={submitting ? 'Submitting…' : 'Submit report'}
-        accessibilityState={{ disabled: submitting || (!!selectedStationId && !selectedStation), busy: submitting }}
-        onPress={handleSubmit} disabled={submitting || (!!selectedStationId && !selectedStation)}
-        style={({ pressed }) => [styles.submitButton, pressed && styles.submitPressed, (submitting || (!!selectedStationId && !selectedStation)) && styles.submitDisabled]}>
+        accessibilityState={{ disabled: submitting || (lockedStation && !selectedStation), busy: submitting }}
+        onPress={handleSubmit} disabled={submitting || (lockedStation && !selectedStation)}
+        style={({ pressed }) => [styles.submitButton, pressed && styles.submitPressed, (submitting || (lockedStation && !selectedStation)) && styles.submitDisabled]}>
         {submitting ? <ActivityIndicator color={GasTaColors.white} /> : <MaterialCommunityIcons name="send-outline" size={18} color={GasTaColors.white} />}
         <Text style={styles.submitLabel}>{submitting ? 'Submitting…' : 'Submit report'}</Text>
       </Pressable>
@@ -555,6 +584,14 @@ export default function ReportPriceScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: GasTaColors.cream },
+  steps: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 22 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepText: { fontSize: 12, fontWeight: '600', color: GasTaColors.forestDark },
+  stepRule: { height: 1, flex: 1, backgroundColor: GasTaColors.forestBorder },
+  stepNumber: { width: 22, height: 22, borderRadius: 11, backgroundColor: GasTaColors.forest, alignItems: 'center', justifyContent: 'center' },
+  stepNumberText: { fontSize: 11, color: GasTaColors.white, fontWeight: '700' },
+  fuelSection: { marginTop: 4 },
+  expiryNote: { fontSize: 11, lineHeight: 17, color: GasTaColors.forestMuted, marginBottom: 18 },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: GasTaColors.forestMuted, marginBottom: 8 },
   selectedCard: { backgroundColor: GasTaColors.glassFillStrong, borderColor: GasTaColors.forestBorder, borderWidth: 1, borderRadius: radii.md, padding: spacing.md, shadowColor: GasTaColors.forest, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6 },
   stationDetails: { gap: 10 },
@@ -563,7 +600,7 @@ const styles = StyleSheet.create({
   stationAddress: { flexShrink: 1, color: GasTaColors.forestMuted, fontSize: 12, lineHeight: 18 },
   stationFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   provenance: { backgroundColor: GasTaColors.forestGlow, color: GasTaColors.forest, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radii.pill, fontSize: 10 },
-  changeStation: { alignSelf: 'flex-start', paddingVertical: 4 },
+  changeStation: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: GasTaColors.forestGlow },
   changeStationText: { color: GasTaColors.forest, fontSize: 12, fontWeight: '600' },
   priceSection: { marginVertical: spacing.md },
   priceLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, color: GasTaColors.forestMuted, marginBottom: 8 },
@@ -670,7 +707,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(49, 91, 218, 0.35)',
+    backgroundColor: 'rgba(24, 43, 63, 0.4)',
     justifyContent: 'center',
     padding: spacing.lg,
   },

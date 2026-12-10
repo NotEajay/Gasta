@@ -1,0 +1,23 @@
+{
+  "001_profiles.sql": "20240811000001_profiles.sql",
+  "002_unique_profile_email.sql": "20240811000002_unique_profile_email.sql",
+  "003_google_profile_name.sql": "20240811000003_google_profile_name.sql",
+  "004_ensure_profile.sql": "20240811000004_ensure_profile.sql",
+  "017_add_profile_role.sql": "20240811000005_add_profile_role.sql",
+  "006_ensure_oil_company.sql": "20240812000028_ensure_oil_company.sql",
+  "007_region_scoped_stations.sql": "20240812000029_region_scoped_stations.sql",
+  "008_pending_community_prices_public.sql": "20240812000030_pending_community_prices_public.sql",
+  "009_fix_community_reports_public_read.sql": "20240812000031_fix_community_reports_public_read.sql",
+  "010_fuel_price_areas.sql": "20240812000032_fuel_price_areas.sql",
+  "011_fix_fuel_prices_unique.sql": "20240812000033_fix_fuel_prices_unique.sql",
+  "012_seed_named_stations.sql": "20240812000034_seed_named_stations.sql",
+  "013_seed_regional_stations.sql": "20240812000035_seed_regional_stations.sql",
+  "014_doe_etl_state.sql": "20240812000036_doe_etl_state.sql",
+  "015_doe_pending_downloads.sql": "20240812000037_doe_pending_downloads.sql",
+  "016_require_authenticated_reads.sql": "20240812000038_require_authenticated_reads.sql",
+  "018_admin_pending_downloads.sql": "20240812000039_admin_pending_downloads.sql",
+  "019_admin_users_rpc.sql": "20240812000040_admin_users_rpc.sql",
+  "020_admin_user_management.sql": "20240812000041_admin_user_management.sql",
+  "021_etl_run_history.sql": "20240812000042_etl_run_history.sql",
+  "20261210000000_fuel_news_run_history.sql": "20261211000000_fuel_news_run_history.sql"
+}

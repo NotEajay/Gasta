@@ -1,0 +1,35 @@
+name: App and Database Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - name: Install database test dependencies
+        run: npm ci --ignore-scripts
+      - name: Install app dependencies
+        run: npm ci --prefix mobile
+      - name: TypeScript
+        run: npm run typecheck --prefix mobile
+      - name: App regressions
+        run: node --test mobile/tests/*.test.cjs
+      - name: Database permissions, accounting and complete migration replay
+        run: npm run test:db
+      - name: Dependency advisories
+        run: npm audit --prefix mobile --audit-level=moderate

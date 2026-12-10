@@ -42,7 +42,7 @@ interface AutocompleteResponse {
   suggestions?: unknown;
 }
 
-interface StationsResponse { stations?: unknown; }
+interface StationsResponse { stations?: unknown; nextPageToken?: unknown; }
 
 interface DetailsResponse {
   result?: unknown;
@@ -180,7 +180,7 @@ async function errorFromFunction(
 
 async function invokePlaces(
   body: Record<string, unknown>,
-  responseKey: "suggestions" | "result" | "stations",
+  responseKey: "suggestions" | "result" | "stations" | "stationPage",
   signal?: AbortSignal,
 ): Promise<unknown> {
   try {
@@ -193,7 +193,7 @@ async function invokePlaces(
     });
 
     if (error) throw await errorFromFunction(error);
-    return isRecord(data) ? data[responseKey] : undefined;
+    return responseKey === 'stationPage' ? data : isRecord(data) ? data[responseKey] : undefined;
   } catch (error) {
     if (error instanceof PlacesAutocompleteError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
@@ -295,11 +295,7 @@ export function isStationBrand(value: string): value is StationBrand {
   return (STATION_BRANDS as readonly string[]).includes(value);
 }
 
-export async function searchNearbyFuelStations(brand: StationBrand, latitude: number, longitude: number, signal?: AbortSignal): Promise<NearbyFuelStation[]> {
-  if (!isStationBrand(brand) || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < 4 || latitude > 22.5 || longitude < 116 || longitude > 127) {
-    throw new PlacesAutocompleteError('invalid_request', 'Nearby station search is available within the Philippines.');
-  }
-  const value = await invokePlaces({ stationBrand: brand, latitude, longitude }, 'stations', signal);
+function stationRows(value: unknown): NearbyFuelStation[] {
   if (!Array.isArray(value) || !value.every((row) => isRecord(row) && typeof row.placeId === 'string' && row.placeId.length > 0
     && typeof row.name === 'string' && row.name.length > 0 && typeof row.address === 'string' && row.address.length > 0
     && typeof row.latitude === 'number' && Number.isFinite(row.latitude) && row.latitude >= 4 && row.latitude <= 22.5
@@ -309,4 +305,50 @@ export async function searchNearbyFuelStations(brand: StationBrand, latitude: nu
     throw invalidResponse();
   }
   return value as NearbyFuelStation[];
+}
+
+function validateStationSearch(brand: StationBrand, latitude: number, longitude: number) {
+  if (!isStationBrand(brand) || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < 4 || latitude > 22.5 || longitude < 116 || longitude > 127) {
+    throw new PlacesAutocompleteError('invalid_request', 'Nearby station search is available within the Philippines.');
+  }
+}
+
+const stationPageCache = new Map<string, { expires: number; data: { stations: NearbyFuelStation[]; nextPageToken?: string } }>();
+async function readStationPage(body: Record<string, unknown>, signal?: AbortSignal) {
+  if (signal?.aborted) throw errorForCode('timeout');
+  const key = JSON.stringify(body);
+  const cached = stationPageCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.data;
+  const value = await invokePlaces(body, 'stationPage', signal);
+  if (!isRecord(value)) throw invalidResponse();
+  const rows = stationRows(value.stations);
+  if (value.nextPageToken !== undefined && (typeof value.nextPageToken !== 'string' || value.nextPageToken.length > 4096)) throw invalidResponse();
+  const data = { stations: rows, nextPageToken: value.nextPageToken as string | undefined };
+  if (stationPageCache.size >= 80) stationPageCache.delete(stationPageCache.keys().next().value!);
+  stationPageCache.set(key, { expires: Date.now() + 2 * 60_000, data });
+  return data;
+}
+
+export async function searchNearbyFuelStations(brand: StationBrand, latitude: number, longitude: number, signal?: AbortSignal): Promise<NearbyFuelStation[]> {
+  validateStationSearch(brand, latitude, longitude);
+  return (await readStationPage({ stationBrand: brand, latitude, longitude }, signal)).stations;
+}
+
+/** Read every available page for this area, without changing nearby pickers. */
+export async function searchDirectoryFuelStations(brand: StationBrand, latitude: number, longitude: number, signal?: AbortSignal, onPage?: (stations: NearbyFuelStation[]) => void): Promise<NearbyFuelStation[]> {
+  validateStationSearch(brand, latitude, longitude);
+  const stations = new Map<string, NearbyFuelStation>();
+  const tokens = new Set<string>();
+  let pageToken: string | undefined;
+  for (let page = 0; page < 3; page++) {
+    const data = await readStationPage({ stationBrand: brand, latitude, longitude, ...(pageToken ? { pageToken } : {}) }, signal);
+    for (const station of data.stations) stations.set(station.placeId.replace(/^places\//, ''), station);
+    onPage?.([...stations.values()]);
+    if (data.nextPageToken === undefined || data.nextPageToken === '') break;
+    if (typeof data.nextPageToken !== 'string' || data.nextPageToken.length > 4096) throw invalidResponse();
+    if (tokens.has(data.nextPageToken)) break;
+    tokens.add(data.nextPageToken);
+    pageToken = data.nextPageToken;
+  }
+  return [...stations.values()].sort((a, b) => a.distanceKm - b.distanceKm);
 }

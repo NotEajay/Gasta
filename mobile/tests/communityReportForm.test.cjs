@@ -5,7 +5,7 @@ const path=require('node:path');
 const {harness,find}=require('./componentHarness.cjs');
 const theme={'@/constants/Theme':{GasTaColors:{},radii:{},spacing:{},palette:{}},'@/constants/regions':{DOE_REGIONS:[{code:'SOUTH_LUZON',name:'South Luzon'}]}};
 const reportFile=path.resolve(__dirname,'../app/(tabs)/prices/report.tsx');
-function setup({manual=false,stationError=false,fuelError=false,submitError=false,platform='ios',deferFuel=false,general=false}={}){
+function setup({manual=false,stationError=false,fuelError=false,submitError=false,platform='ios',deferFuel=false,general=false,map=false,mapExpired=false}= {}){
  const events={},submitted=[],created=[],navigation=[],scrolls=[];let fuelCalls=0,fuelResolve,keyboardVisible=false;
  const selected={id:'official-id',name:'Real database station',address:'CALAMBA CITY, LAGUNA',source_type:'official_directory',brand_label:null,company:{id:'company-id',name:'SEAOIL',slug:'seaoil'}};
  const fuelPending=new Promise(resolve=>fuelResolve=resolve);
@@ -13,12 +13,13 @@ function setup({manual=false,stationError=false,fuelError=false,submitError=fals
  const h=harness(reportFile,{...theme,
  '@/constants/Theme':{GasTaColors:{},radii:{},spacing:{md:16,sm:8,lg:24,xxl:48},palette:{}},
  'react-native':{Keyboard:keyboard},
- 'expo-router':{useRouter:()=>({canGoBack:()=>true,back:()=>navigation.push('back'),replace:route=>navigation.push(route),navigate:route=>navigation.push(route),push:()=>{}}),useLocalSearchParams:()=>manual?{region:'SOUTH_LUZON'}:{...(general?{source:'community-general',company_slug:'seaoil',area:'Calamba'}:{}),station_id:'official-id',station_name:'wrong route name',region:'SOUTH_LUZON',fuel_type:'RON_91'}},
+ 'expo-router':{useRouter:()=>({canGoBack:()=>true,back:()=>navigation.push('back'),replace:route=>navigation.push(route),navigate:route=>navigation.push(route),push:()=>{}}),useLocalSearchParams:()=>map?{map_selection:'map-token',region:'SOUTH_LUZON',fuel_type:'RON_91'}:manual?{region:'SOUTH_LUZON'}:{...(general?{source:'community-general',company_slug:'seaoil',area:'Calamba'}:{}),station_id:'official-id',station_name:'wrong route name',region:'SOUTH_LUZON',fuel_type:'RON_91'}},
  '@/constants/regions':{DOE_REGIONS:[{code:'SOUTH_LUZON',name:'South Luzon'}],REGION_CENTROIDS:{SOUTH_LUZON:{latitude:1,longitude:2}}},
  '@/constants/fuelTypes':{DOE_FUEL_TYPES:[{code:'RON_91',name:'RON 91'}]},
  '@/constants/communityReports':{VERIFY_CONFIRMATIONS_REQUIRED:3},
  '@/context/AuthProvider':{useAuth:()=>({user:{id:'user'},loading:false})},
  '@/lib/format':{formatCurrency:n=>`₱${n.toFixed(2)}`},
+ '@/lib/services/directoryReportSelection':{readDirectoryReport:()=>mapExpired?null:{placeId:'places/google-branch',name:'Google branch',address:'Naga City',latitude:13.62,longitude:123.19,companySlug:'seaoil'}},
  '@/lib/services/stationDirectory':{fetchReportStation:async()=>{if(stationError)throw Error('secret postgres row');return selected}},
  '@/lib/services/communityReports':{fetchFuelStationsByRegion:async()=>[],fetchOilCompanies:async()=>[selected.company],findOilCompanyByName:async()=>selected.company.id,createFuelStation:async args=>{created.push(args);return 'created-id'},submitCommunityReport:async args=>{if(submitError)throw Error('secret postgres details');submitted.push(args)}},
  '@/lib/supabase':{isSupabaseConfigured:true,supabase:{from:()=>({select(){return this},eq(){return this},single:async()=>{fuelCalls++;if(deferFuel)return fuelPending;return fuelError?{error:{message:'secret postgres details'}}:{data:{id:'fuel-id'},error:null}}})}},
@@ -68,4 +69,23 @@ for(const platform of ['ios','android'])test(`${platform} keyboard avoidance scr
 test('Change station from Community resumes company and geography selector',async()=>{
  const env=setup({general:true});await env.h.flush({});find(env.h.tree,n=>n.type==='Pressable'&&collectText(n).trim()==='Change station').props.onPress();
  const route=env.navigation[0];assert.equal(route.pathname,'/(tabs)/prices/community');assert.equal(route.params.report_flow,'community-general');assert.equal(route.params.report_company,'seaoil');assert.equal(route.params.report_region,'SOUTH_LUZON');assert.equal(route.params.report_area,'Calamba');assert(route.params.report_request);
+});
+
+test('Google-only map branch is locked, preserves coordinates, and creates a record only on submit',async()=>{
+ const env=setup({map:true});await env.h.flush({});
+ assert(collectText(env.h.tree).includes('Google branch'));assert(collectText(env.h.tree).includes('Naga City'));
+ assert(collectText(env.h.tree).includes('Google Maps location'));
+ assert(!find(env.h.tree,n=>n.props?.label==='Station'));assert.equal(env.created.length,0);
+ assert.equal(priceNode(env.h).props.value,'');
+ priceNode(env.h).props.onChangeText('71.25');await env.h.flush();await submitNode(env.h).props.onPress();await env.h.flush();
+ assert.equal(env.created.length,1);assert.equal(env.created[0].latitude,13.62);assert.equal(env.created[0].longitude,123.19);
+ assert.equal(env.created[0].address,'Naga City');assert.equal(env.created[0].googlePlaceId,'places/google-branch');assert(env.created[0].name.includes('Google branch'));
+ assert.equal(env.submitted[0].stationId,'created-id');assert.equal(env.submitted[0].price,71.25);
+ assert(collectText(env.h.tree).includes('Unverified'));
+});
+test('expired map handoff blocks submission instead of accepting editable route metadata',async()=>{
+ const env=setup({map:true,mapExpired:true});await env.h.flush({});
+ assert.equal(submitNode(env.h).props.disabled,true);
+ assert.equal(env.created.length,0);assert.equal(env.submitted.length,0);
+ assert(collectText(env.h.tree).includes("We couldn't load the selected station."));
 });

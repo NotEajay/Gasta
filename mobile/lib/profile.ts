@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 /**
  * Narrow client that types the one RPC the generated `Database` does not know.
  *
- * `ensure_profile()` is defined in migration 004_ensure_profile.sql (no
+ * `ensure_profile()` is defined in migration 20240811000004_ensure_profile.sql (no
  * parameters, returns public.profiles) and has been called from here all along,
  * but `types/database.ts` was generated before that function existed, so the
  * generated `Functions` union does not include it and `supabase.rpc` rejects the

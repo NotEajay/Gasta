@@ -21,3 +21,11 @@ test('null, undefined, NaN, infinity and strings are unavailable; zero-price lis
  const h=setup();const areaRows=[row('a',null),row('b',undefined),row('c',NaN),row('d',Infinity),row('e','70')];await h.flush({...props,areaRows});assert.deepEqual(cards(h.tree),[]);assert(text(h.tree).includes('No DOE prices available for this region'));assert(text(h.tree).includes('View supported companies (5)'));disclosure(h).props.onPress();await h.flush();assert.equal(cards(h.tree).length,5);for(const slug of ['a','b','c','d','e'])assert.equal(find(h.tree,n=>n.props?.slug===slug).props.doeSummary.price,null);
  await h.flush({...props,selectedArea:'Calamba',areaRows});assert(text(h.tree).includes('No DOE prices available for this area'));assert.deepEqual(cards(h.tree),[]);
 });
+
+test('an expanded company keeps the same keyed component when its price refreshes or becomes unavailable',async()=>{
+ const h=setup();await h.flush({...props,areaRows:[row('caltex',80),row('shell',90)]});
+ const initial=find(h.tree,n=>n.props?.slug==='shell');initial.props.onToggle();await h.flush();
+ await h.flush({...props,areaRows:[row('caltex',80),row('shell',null)]});
+ const retained=find(h.tree,n=>n.props?.slug==='shell');assert(retained);assert(retained.props.expanded);
+ assert.equal(retained.type,initial.type);h.unmount();
+});

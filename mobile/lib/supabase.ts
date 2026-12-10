@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import type { Database } from '@/types/database';
+import { fetchWithReadTimeout } from '@/lib/readFetch';
 
 const ExpoSupabaseStorage = {
   getItem: (key: string) => {
@@ -39,6 +40,7 @@ export const supabase = createClient<Database>(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
   {
+    global: { fetch: fetchWithReadTimeout },
     auth: {
       storage: ExpoSupabaseStorage,
       autoRefreshToken: true,

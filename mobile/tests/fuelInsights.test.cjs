@@ -16,7 +16,8 @@ function load(file, mocks = {}) {
   return exports;
 }
 const format = load('lib/format.ts');
-const model = load('lib/fuelInsights.ts', { '@/lib/format': format });
+const periods = load('lib/budgetPeriod.ts');
+const model = load('lib/fuelInsights.ts', { '@/lib/format': format, '@/lib/budgetPeriod': periods });
 const row = (amount = 600, label = 'Daily drive', count = 1) => ({
   vehicleId: label, label, brand: 'Toyota', model: 'Vios', year: 2024, actualSpend: amount,
   attributedLiters: null, relevantRefillCount: count, refillsWithLitersCount: 0,
@@ -106,6 +107,7 @@ function service({ failures = [], budgetFailure = false, noTotals = false, misma
     } } },
   });
   const api = load('lib/services/fuelInsights.ts', {
+    '@/lib/budgetPeriod': periods, '@/lib/services/weeklyBudgets': {},
     '@/lib/fuelInsights': model,
     '@/lib/services/budgetAnalytics': analytics,
     '@/lib/services/budgets': { fetchBudgets: async user => { assert.equal(user, 'me'); if (budgetFailure) throw Error('private'); return [budget]; } },
@@ -142,10 +144,10 @@ test('invalid service inputs make no backend calls', async () => {
 
 const theme = load('constants/Theme.ts');
 const text = node => Array.isArray(node) ? node.map(text).join(' ') : typeof node === 'string' ? node : node && typeof node === 'object' ? text(node.props?.children) : '';
-function panel(fetch) {
+function panel(fetch, fetchWeekly = fetch) {
   return harness(path.join(__dirname, '../components/insights/FuelInsightsPanel.tsx'), {
     '@/constants/Theme': theme, '@/lib/fuelInsights': model, '@/lib/format': format,
-    '@/lib/services/fuelInsights': { fetchFuelInsightHistory: fetch },
+    '@/lib/services/fuelInsights': { fetchFuelInsightHistory: fetch, fetchWeeklyFuelInsightHistory: fetchWeekly },
   });
 }
 test('panel links an insight to its actual period and hides old-account data while a new request is pending', async () => {
@@ -206,4 +208,71 @@ test('highlight can show a vehicle observation when completed-month comparison i
   await h.flush({ userId: 'one', year: 2026, month: 11, compact: true, highlight: true, onViewHistory() {} });
   assert(text(h.tree).includes('Daily drive'));
   assert(!text(h.tree).includes('% less')); assert(!text(h.tree).includes('Budget status'));
+});
+
+const week = (start, amount, extra = {}) => {
+  const date = new Date(start+'T00:00:00Z');
+  return { ...month(date.getUTCMonth()+1, amount), year: date.getUTCFullYear(), weekStart: start,
+    period: start === '2026-11-30' ? 'current' : 'complete', ...extra };
+};
+test('weekly insights compare completed weeks, retain the exact week identity, and use weekly budget wording', () => {
+  const weeks = [week('2026-11-30',900,{budget:{limit_amount:1000,alert_threshold_percent:90}}),week('2026-11-23',800),week('2026-11-16',1000)];
+  const spending = insight(weeks,'spending'); assert.equal(spending.title,'20.0% less recorded');
+  assert.equal(spending.weekStart,'2026-11-23'); assert(spending.period.includes('Nov 23, 2026'));
+  assert(!spending.period.includes('Nov 1–30'));
+  const empty = insight([week('2026-11-30',0)],'budget'); assert(empty.detail.includes('weekly budget'));
+  assert.equal(insight(weeks,'budget').title,'₱100 left in your budget');
+});
+function weeklyService({failures=[],budgetFailure=false,mismatch=false}={}) {
+  const calls=[], budgetCalls=[];
+  const analytics=load('lib/services/budgetAnalytics.ts',{'@/lib/supabase':{supabase:{rpc:async(name,args)=>{
+    calls.push({name,args});
+    if(failures.includes(args.p_week_start))return{data:null,error:{code:'42883',message:'private'}};
+    return{error:null,data:[{row_kind:'vehicle',vehicle_id:'car',nickname:'Car',actual_spend:400,relevant_refill_count:1},
+      {row_kind:'total',actual_spend:mismatch?800:400,relevant_refill_count:1,logged_trip_count:1,logged_distance_km:20,estimated_trip_cost:9999}]};
+  }}}});
+  const api=load('lib/services/fuelInsights.ts',{
+    '@/lib/budgetPeriod':periods,'@/lib/fuelInsights':model,'@/lib/services/budgetAnalytics':analytics,
+    '@/lib/services/budgets':{fetchBudgets:async()=>{throw Error('Weekly history must not read monthly budgets');}},
+    '@/lib/services/weeklyBudgets':{fetchWeeklyBudgets:async(...args)=>{budgetCalls.push(args);if(budgetFailure)throw Error('private');return[{week_start:'2026-11-30',limit_amount:500,alert_threshold_percent:80}];}},
+  });
+  return{...api,calls,budgetCalls};
+}
+test('weekly history is bounded to six UTC weeks and never mixes monthly limits or another user’s expenses',async()=>{
+  const env=weeklyService(), result=await env.fetchWeeklyFuelInsightHistory('me','2026-11-30',99,new Date('2026-12-01T00:01+08:00'));
+  assert.equal(result.length,6); assert.equal(env.calls.length,6); assert(env.calls.every(c=>c.name==='weekly_budget_analytics'));
+  assert(env.calls.every(c=>Object.keys(c.args).join(',')==='p_week_start'));
+  assert.deepEqual(env.budgetCalls[0],['me','2026-10-26','2026-11-30']);
+  assert.equal(result[0].period,'current'); assert.equal(result[0].actualSpend,400); assert.equal(result[0].budget.limit_amount,500);
+  assert.equal(result[1].budget,null); assert.equal(result[1].available,true);
+});
+test('weekly history distinguishes failed spending, failed limits, and inconsistent totals from recorded zeroes',async()=>{
+  const failure=await weeklyService({failures:['2026-11-23']}).fetchWeeklyFuelInsightHistory('me','2026-11-30',3);
+  assert.equal(failure[1].actualSpend,null);assert.equal(failure[1].available,false);assert.equal(failure[0].actualSpend,400);
+  const [budgetFailure]=await weeklyService({budgetFailure:true}).fetchWeeklyFuelInsightHistory('me','2026-11-30',1);
+  assert.equal(budgetFailure.actualSpend,400);assert.equal(budgetFailure.budgetAvailable,false);
+  const [mismatch]=await weeklyService({mismatch:true}).fetchWeeklyFuelInsightHistory('me','2026-11-30',1);
+  assert.equal(mismatch.available,false);assert.equal(mismatch.actualSpend,null);
+});
+test('weekly history rejects non-Monday route dates without any backend reads',async()=>{
+  const env=weeklyService(); await assert.rejects(env.fetchWeeklyFuelInsightHistory('me','2026-12-01'));
+  await assert.rejects(env.fetchWeeklyFuelInsightHistory('','2026-11-30')); assert.equal(env.calls.length,0);assert.equal(env.budgetCalls.length,0);
+});
+test('weekly history panel renders weekly ranges and drills into the original week across a year boundary',async()=>{
+  const selected=[];const h=panel(async()=>{throw Error('Monthly history must not load');},async()=>[
+    week('2026-12-28',600,{period:'current'}),week('2026-12-21',800),week('2026-12-14',1000),
+  ]);
+  await h.flush({userId:'one',year:2026,month:12,frequency:'weekly',weekStart:'2026-12-28',mode:'history',onSelectWeek:start=>selected.push(start)});
+  assert(text(h.tree).includes('Six weeks of recorded refill spending.')); assert(text(h.tree).includes('Weekly spending'));
+  assert(!text(h.tree).includes('Monthly spending'));
+  const first=find(h.tree,n=>n.props?.accessibilityLabel?.startsWith('View budget for Dec 28, 2026'));
+  assert(first);first.props.onPress();assert.deepEqual(selected,['2026-12-28']);h.unmount();
+});
+test('switching history frequency hides late responses from the previously selected method',async()=>{
+  let resolve;const pending=new Promise(r=>resolve=r);
+  const h=panel(()=>pending,async()=>[week('2026-11-30',400)]);
+  await h.flush({userId:'one',year:2026,month:11,mode:'history'});
+  await h.flush({userId:'one',year:2026,month:11,mode:'history',frequency:'weekly',weekStart:'2026-11-30'});
+  assert(text(h.tree).includes('Weekly spending'));resolve([month(11,9999)]);await h.flush();
+  assert(!text(h.tree).includes('₱9,999'));assert(text(h.tree).includes('₱400'));h.unmount();
 });

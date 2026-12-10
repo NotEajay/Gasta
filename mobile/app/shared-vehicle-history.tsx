@@ -30,8 +30,8 @@ function routeLabel(record: TripRecord): string {
   return `${record.distance_km} km`;
 }
 
-/** Faint forest tint, matching the vehicle card and the auth surfaces. */
-const TINT_BG = 'rgba(1, 68, 33, 0.06)';
+/** Shared blue tint for supporting vehicle surfaces. */
+const TINT_BG = GasTaColors.forestGlow;
 
 export default function SharedVehicleHistoryScreen() {
   const router = useRouter();
@@ -207,9 +207,12 @@ export default function SharedVehicleHistoryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GasTaColors.cream },
   content: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 20,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
+    width: '100%',
+    maxWidth: 920,
+    alignSelf: 'center',
   },
 
   header: { marginBottom: spacing.lg },
@@ -219,6 +222,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 2,
     paddingVertical: 4,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: GasTaColors.forestGlow,
   },
   backText: {
     color: GasTaColors.forest,
@@ -227,9 +234,9 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: GasTaColors.forestDark,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '800',
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: '700',
     letterSpacing: -0.3,
     marginTop: spacing.sm,
   },
@@ -243,11 +250,11 @@ const styles = StyleSheet.create({
   // Flat trip row: hairline border, no shadow, no blur, no gradient.
   card: {
     padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.white,
-    marginBottom: spacing.sm,
+    marginBottom: 12,
   },
   date: {
     color: GasTaColors.textSoft,
@@ -268,6 +275,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
     marginTop: spacing.sm,
+    flexWrap: 'wrap',
   },
   metaGroup: {
     flexDirection: 'row',
@@ -289,8 +297,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   fuelText: {
-    color: GasTaColors.forest,
-    fontSize: 12,
+    color: GasTaColors.forestDark,
+    fontSize: 14,
     lineHeight: 16,
     fontWeight: '700',
   },
@@ -323,6 +331,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radii.sm,
     backgroundColor: TINT_BG,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   retryText: {
     color: GasTaColors.forest,

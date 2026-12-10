@@ -9,7 +9,7 @@ const text = n => Array.isArray(n) ? n.map(text).join('') : typeof n === 'string
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022}}).outputText;
 function backend(options={}) {
   let handler; const calls=[];
-  const env={SUPABASE_URL:'https://example.test',SUPABASE_ANON_KEY:'public',GOOGLE_MAPS_API_KEY:'server-only-key'};
+  const env={SUPABASE_URL:'https://example.test',SUPABASE_ANON_KEY:'public',GOOGLE_MAPS_API_KEY:'server-only-key',...options.env};
   vm.runInNewContext(compile(path.join(root,'../supabase/functions/google-places-autocomplete/index.ts')), {
     exports:{}, require:()=>({createClient:()=>({auth:{getUser:async()=>({data:{user: options.invalidSession ? null : {id:'me'}},error:null})}})}),
     Deno:{env:{get:key=>env[key]},serve:fn=>handler=fn}, Request,Response,AbortController,setTimeout,clearTimeout,
@@ -44,18 +44,22 @@ test('existing autocomplete and place-details request contracts continue to work
   const details=backend({payload:{id:'a',formattedAddress:'Naga City',location:{latitude:13.6,longitude:123.2}}});
   assert.equal((await details.request({placeId:'a'})).status,200);assert(details.calls[0].url.endsWith('places/a'));
 });
+const regions={};vm.runInNewContext(compile(path.join(root,'constants/regions.ts')),{exports:regions});
 const station={placeId:'places/caltex-branch',name:'Caltex Magsaysay',address:'Magsaysay Avenue, Naga City',latitude:13.63,longitude:123.19,distanceKm:1.3,attributions:[]};
 function picker(options={}) {
+  const timers=new Map();let timerId=0;const overviewSearches=[],geocodeQueries=[];
   let closes=0;const published=[],navigated=[],searches=[]; let location=options.location??{latitude:13.62,longitude:123.18,city:'Naga City',regionCode:'SOUTH_LUZON'};
   class PlacesError extends Error {}
   const h=harness(path.join(root,'components/prices/NearbyStationPicker.tsx'),{
-    '@/constants/Theme':theme,'@/hooks/useReducedMotion':{useReducedMotion:()=>true},
+    '@/constants/Theme':theme,'@/constants/regions':regions,'@/hooks/useReducedMotion':{useReducedMotion:()=>true},
     'expo-router':{useRouter:()=>({navigate:value=>navigated.push(value)})},
-    '@/lib/services/location':{resolveCurrentPlace:async()=>options.denied?null:location},
-    '@/lib/services/googlePlacesAutocomplete':{STATION_BRANDS:['all','caltex','shell'],STATION_BRAND_LABELS:{all:'All companies',caltex:'Caltex',shell:'Shell'},PlacesAutocompleteError:PlacesError,searchNearbyFuelStations:async(...args)=>{searches.push(args);return options.search?options.search(...args):[station]}},
+    '@/lib/services/location':{haversineKm:(...args)=>options.distance?options.distance(...args):1.3,getLocationError:()=>options.locationError??null,regionFromCoordinates:(lat)=>lat<12?'VISAYAS':'SOUTH_LUZON',resolveCurrentPlace:async()=>options.resolveLocation?options.resolveLocation():options.denied?null:location},
+    '@/lib/services/googlePlacesAutocomplete':{STATION_BRANDS:['all','caltex','shell'],STATION_BRAND_LABELS:{all:'All companies',caltex:'Caltex',shell:'Shell'},PlacesAutocompleteError:PlacesError,searchNearbyFuelStations:async(...args)=>{overviewSearches.push(args);return [{...station,placeId:'overview-'+args[1],latitude:args[1],longitude:args[2]}]},searchDirectoryFuelStations:async(...args)=>{searches.push(args);return options.search?options.search(...args):[station]}},
+    '@/lib/services/googleGeocoding':{searchPlaces:async query=>{geocodeQueries.push(query);return options.geocode?options.geocode(query):[]}},
+    '@/lib/directoryStationMap':{DIRECTORY_OVERVIEW_AREAS:[{latitude:16.4,longitude:120.6},{latitude:7.1,longitude:125.6}]},
     '@/lib/services/routeSelection':{publishRouteSelection:value=>published.push(value)},
-  },'ios',{AbortController});
-  return {h,published,navigated,searches,get closes(){return closes}, async ready(){await h.flush({brand:'caltex',brandName:'Caltex',priceContext:'DOE estimate for Naga. Branch prices may differ.',priceContexts:options.priceContexts,onClose:()=>closes++});await h.flush();}};
+  },'ios',{AbortController,setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId},clearTimeout:id=>timers.delete(id)});
+  return {h,published,navigated,searches,overviewSearches,geocodeQueries,async expire(ms){for(const [id,t] of timers)if(t.ms===ms){timers.delete(id);t.fn();}await h.flush();await h.flush();},async settleViewport(){const pending=[...timers.values()];timers.clear();pending.forEach(t=>t.fn());await h.flush();await h.flush();},get closes(){return closes}, async ready(){await h.flush({brand:'caltex',brandName:'Caltex',priceContext:'DOE estimate for Naga. Branch prices may differ.',priceContexts:options.priceContexts,selectedRegion:options.selectedRegion,selectedArea:options.selectedArea,onChooseArea:options.onChooseArea,onClose:()=>closes++});await h.flush();}};
 }
 test('choosing a branch hands exact current and station coordinates to Trip without copying the card price',async()=>{
   const s=picker();await s.ready();find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.onSelect(station.placeId);await s.h.flush();find(s.h.tree,n=>n.props?.accessibilityLabel?.startsWith('Plan trip to Caltex')).props.onPress();
@@ -73,14 +77,14 @@ test('retry reruns station search and closing aborts pending requests',async()=>
 });
 test('station finder works from the lowest-price card and independently when no trusted price exists',async()=>{
   const s=currentLowest();await s.flush();find(s.card,n=>n.props?.testID==='price-find-station').props.onPress();await s.flush();
-  const modal=find(s.h.tree,n=>n.props?.brand==='shell'&&n.props?.brandName==='Shell');assert(modal);assert.match(modal.props.priceContext,/DOE estimate for National Capital Region/);s.h.unmount();
+  const modal=find(s.h.tree,n=>n.props?.brand==='shell'&&n.props?.brandName==='Shell');assert(modal);assert.match(modal.props.priceContext,/DOE estimate for National Capital Region/);assert.equal(modal.props.selectedRegion,'NCR');assert.equal(modal.props.selectedArea,'');modal.props.onChooseArea();await s.flush();assert.equal(find(s.h.tree,n=>n.props?.brand==='shell'&&n.props?.brandName==='Shell'),null);assert(find(s.h.tree,n=>n.props?.accessibilityLabel?.startsWith('Hide filters.')));s.h.unmount();
   const empty=currentLowest({prices:[]});await empty.flush();const button=find(empty.h.tree,n=>n.props?.testID==='price-find-station'); assert(button); button.props.onPress(); await empty.flush();
   const all=find(empty.h.tree,n=>n.props?.brand==='all'&&n.props?.brandName==='All companies');assert(all);assert.match(all.props.priceContext,/No DOE price is available/);assert.equal(empty.card,null);empty.h.unmount();
 });
 function clientService(data) {
   const exports={}, calls=[];
   vm.runInNewContext(compile(path.join(root,'lib/services/googlePlacesAutocomplete.ts')),{
-    exports, require:()=>({supabase:{functions:{invoke:async(name,options)=>{calls.push({name,options});return{data,error:null}}}}}),
+    exports, require:()=>({supabase:{functions:{invoke:async(name,options)=>{calls.push({name,options});return{data:typeof data==='function'?await data(calls.length,options):data,error:null}}}}}),
   });
   return {...exports,calls};
 }
@@ -114,7 +118,7 @@ test('switching companies searches that brand and updates the estimate instead o
   await s.ready(); find(s.h.tree,n=>n.props?.label==='Company').props.onChange('shell');await s.h.flush();await s.h.flush();
   assert.equal(s.searches.at(-1)[0],'shell');assert(text(s.h.tree).includes('Shell DOE estimate: ₱70.00/L'));assert(!text(s.h.tree).includes('DOE estimate for Naga. Branch prices may differ.'));
   find(s.h.tree,n=>n.props?.label==='Company').props.onChange('all');await s.h.flush();await s.h.flush();
-  assert.equal(s.searches.at(-1)[0],'all');assert(text(s.h.tree).includes('Stations near you'));assert(!text(s.h.tree).includes('₱70.00'));s.h.unmount();
+  assert.equal(s.searches.at(-1)[0],'all');assert(text(s.h.tree).includes('Fuel stations'));assert(!text(s.h.tree).includes('₱70.00'));s.h.unmount();
 });
 test('a company without a DOE price remains searchable and says price unavailable',async()=>{
   const s=picker();await s.ready();find(s.h.tree,n=>n.props?.label==='Company').props.onChange('shell');await s.h.flush();await s.h.flush();
@@ -127,4 +131,102 @@ test('late results from a previous company cannot replace the newly selected com
   finishOld([station]);await s.h.flush();
   const shown=find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.stations;assert.equal(shown[0].name,'Shell Naga');assert(!shown.some(r=>r.name==='Caltex Magsaysay'));
   assert.equal(s.searches[0][3].aborted,true);s.h.unmount();
+});
+
+test('directory station search reads all three pages, keeps identical area parameters, and deduplicates Place IDs',async()=>{
+ const service=clientService((page)=>({stations:[{...station,placeId:page===2?'places/one':'one',name:'Caltex '+page},{...station,placeId:'page-'+page}],...(page<3?{nextPageToken:'token-'+page}:{})}));
+ const rows=await service.searchDirectoryFuelStations('caltex',13.62,123.18);
+ assert.equal(service.calls.length,3);assert.equal(rows.length,4);
+ assert.equal(service.calls[0].options.body.pageToken,undefined);
+ assert.equal(service.calls[1].options.body.pageToken,'token-1');assert.equal(service.calls[2].options.body.pageToken,'token-2');
+ for(const call of service.calls){assert.equal(call.options.body.stationBrand,'caltex');assert.equal(call.options.body.latitude,13.62);assert.equal(call.options.body.longitude,123.18)}
+});
+test('pagination stops on missing/repeated tokens and rejects malformed pages',async()=>{
+ const repeated=clientService({stations:[station],nextPageToken:'same'});
+ assert.equal((await repeated.searchDirectoryFuelStations('caltex',13.62,123.18)).length,1);assert.equal(repeated.calls.length,2);
+ const bad=clientService({stations:[station],nextPageToken:123});await assert.rejects(bad.searchDirectoryFuelStations('caltex',13.62,123.18),/unreadable/);
+});
+test('station backend forwards page tokens and requests the next-page field without weakening auth or filters',async()=>{
+ const env=backend({payload:{places:[place('Near')],nextPageToken:'next-token'}});
+ const response=await env.request({...body,pageToken:'previous-token'});const data=await response.json();
+ assert.equal(data.nextPageToken,'next-token');assert.equal(data.stations.length,1);
+ assert.equal(JSON.parse(env.calls[0].init.body).pageToken,'previous-token');
+ assert(env.calls[0].init.headers['X-Goog-FieldMask'].includes('nextPageToken'));
+ for(const bad of [{...body,pageToken:123},{...body,pageToken:'x'.repeat(4097)},{query:'Naga',pageToken:'mixed-mode'}])assert.equal((await env.request(bad)).status,400);
+});
+
+test('Places calls use the dedicated backend key for suggestions, details and stations', async () => {
+  for (const request of [{query:'Naga City'}, {placeId:'naga'}, body]) {
+    const env = backend({ env: { GOOGLE_PLACES_API_KEY: 'places-only-key' } });
+    await env.request(request);
+    assert.equal(env.calls[0].init.headers['X-Goog-Api-Key'], 'places-only-key');
+  }
+});
+
+test('nearby finder explores new map areas without dropping stations already found',async()=>{
+ const s=picker({search:async(_brand,lat,lng)=>lat<10?[{...station,placeId:'davao',name:'Caltex Davao',latitude:lat,longitude:lng}]:[station]});
+ await s.ready();let map=find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect);
+ assert(map.props.nationwide);assert.equal(typeof map.props.onSearchArea,'function');
+ map.props.onSearchArea({latitude:7.1,longitude:125.6});await s.h.flush();await s.h.flush();
+ map=find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect);
+ assert(map.props.stations.some(row=>row.placeId===station.placeId));
+ assert(map.props.stations.some(row=>row.placeId==='davao'));
+ map.props.onViewportChange({latitude:12.5,longitude:122,zoom:6});await s.h.flush();await s.h.flush();
+ assert.equal(s.overviewSearches.length,1,'Already searched areas must not be fetched again');
+ assert(s.overviewSearches.every(args=>args[0]==='caltex'));
+ assert(find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.stations.some(row=>row.placeId==='overview-16.4'));
+ s.h.unmount();
+});
+test('successful station pages are reused across finder and paginated directory requests',async()=>{
+ const s=clientService({stations:[station]});
+ await s.searchNearbyFuelStations('caltex',13.62,123.18);
+ let progress=0;
+ const rows=await s.searchDirectoryFuelStations('caltex',13.62,123.18,undefined,()=>progress++);
+ assert.equal(rows.length,1);assert.equal(s.calls.length,1);assert.equal(progress,1);
+ await s.searchNearbyFuelStations('shell',13.62,123.18);assert.equal(s.calls.length,2,'Caches must be isolated by company');
+});
+
+test('exploring another area measures distance from the user rather than the new search center',async()=>{
+ const calls=[];const remote={...station,placeId:'remote',name:'Caltex Davao',latitude:7.1,longitude:125.6,distanceKm:1};
+ const s=picker({search:async(_brand,lat)=>lat<10?[remote]:[station],distance:(...args)=>{calls.push(args);return 800;}});await s.ready();
+ find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.onSearchArea({latitude:7.1,longitude:125.6});await s.h.flush();await s.h.flush();
+ find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.onSelect('remote');await s.h.flush();
+ assert(text(s.h.tree).includes('800.0 km'));assert.deepEqual(calls.at(-1),[13.62,123.18,7.1,125.6]);s.h.unmount();
+});
+
+
+test('GPS failure searches the selected region and labels its approximate center',async()=>{
+ const s=picker({denied:true,selectedRegion:'SOUTH_LUZON',locationError:'Could not get a location fix'});await s.ready();
+ assert.equal(s.searches.length,1);assert.equal(s.searches[0][1],regions.REGION_CENTROIDS.SOUTH_LUZON.latitude);
+ assert(text(s.h.tree).includes('South Luzon approximate center'));assert(!find(s.h.tree,n=>n.props?.accessibilityRole==='alert'));
+ assert(find(s.h.tree,n=>n.props?.accessibilityLabel==='Retry current location'));s.h.unmount();
+});
+test('selected city is geocoded for browsing when GPS is unavailable',async()=>{
+ const s=picker({denied:true,selectedRegion:'SOUTH_LUZON',selectedArea:'Naga',geocode:async()=>[{latitude:13.62,longitude:123.18}]});await s.ready();
+ assert.equal(s.geocodeQueries[0],'Naga, Philippines');assert.equal(s.searches[0][1],13.62);assert(text(s.h.tree).includes('Browsing Naga'));
+ find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.onSelect(station.placeId);await s.h.flush();
+ assert(text(s.h.tree).includes('from browsing center'));
+ find(s.h.tree,n=>n.props?.accessibilityLabel?.startsWith('Plan trip to Caltex')).props.onPress();
+ assert.equal(s.published[0].origin,null,'Approximate center must not become an actual trip origin');assert.equal(s.published[0].destination.directionsValue,'13.63,123.19');s.h.unmount();
+});
+test('ambiguous city in the wrong region or failed geocoding uses a labeled region center',async()=>{
+ for(const geocode of [async()=>[{latitude:10.3,longitude:123.8}],async()=>{throw Error('offline')}]){
+  const s=picker({denied:true,selectedRegion:'SOUTH_LUZON',selectedArea:'Naga',geocode});await s.ready();
+  assert.equal(s.searches[0][1],regions.REGION_CENTROIDS.SOUTH_LUZON.latitude);assert(text(s.h.tree).includes('South Luzon approximate center'));s.h.unmount();
+ }
+});
+test('a hung GPS request falls back after six seconds and ignores its late result',async()=>{
+ let finish;const s=picker({selectedRegion:'SOUTH_LUZON',resolveLocation:()=>new Promise(r=>finish=r)});await s.ready();
+ assert.equal(s.searches.length,0);await s.expire(6000);assert.equal(s.searches.length,1);
+ finish({latitude:7.1,longitude:125.6,regionCode:'MINDANAO',city:'Davao'});await s.h.flush();
+ assert.equal(s.searches.length,1);assert.equal(find(s.h.tree,n=>n.props?.stations&&n.props?.onSelect).props.origin.latitude,regions.REGION_CENTROIDS.SOUTH_LUZON.latitude);s.h.unmount();
+});
+test('hanging area geocoding is bounded and keeps region browsing available',async()=>{
+ const s=picker({denied:true,selectedRegion:'SOUTH_LUZON',selectedArea:'Naga',geocode:()=>new Promise(()=>{})});await s.ready();assert.equal(s.searches.length,0);
+ await s.expire(3000);assert.equal(s.searches.length,1);assert(text(s.h.tree).includes('approximate center'));s.h.unmount();
+});
+test('Use my location retries GPS instead of reusing the approximate origin',async()=>{
+ let fixes=0;const s=picker({selectedRegion:'SOUTH_LUZON',resolveLocation:async()=>++fixes===1?null:{latitude:13.62,longitude:123.18,regionCode:'SOUTH_LUZON',city:'Naga'}});await s.ready();
+ find(s.h.tree,n=>n.props?.accessibilityLabel==='Retry current location').props.onPress();await s.h.flush();await s.h.flush();
+ assert.equal(fixes,2);assert.equal(s.searches.at(-1)[1],13.62);assert(!text(s.h.tree).includes('approximate center'));s.h.unmount();
 });

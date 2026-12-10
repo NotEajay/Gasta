@@ -4,5 +4,12 @@
   "installCommand": "npm install --prefix mobile",
   "buildCommand": "npm run build:web --prefix mobile",
   "outputDirectory": "mobile/dist",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/oauth-bridge.html",
+      "destination": "/oauth-bridge",
+      "permanent": false
+    }
+  ]
 }

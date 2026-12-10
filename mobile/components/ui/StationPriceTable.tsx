@@ -87,7 +87,7 @@ export default function StationPriceTable({
   const availableRows = areaRows.filter(hasPrice);
   const unavailableRows = areaRows.filter((row) => !hasPrice(row));
   const [expandedCompany, setExpandedCompany] = useState<string | null>(null);
-  useEffect(() => { setExpandedCompany(null); }, [region, selectedArea, fuelType]);
+
   const [reportContext, setReportContext] = useState<ReportStationContext | null>(null);
   const reportFor = (params: Record<string, string>) => {
     router.push({
@@ -225,7 +225,9 @@ export default function StationPriceTable({
       {areaRows.length > 0 ? (
         <View style={styles.companySection}>
           {!availableRows.length ? <Text style={styles.noPrices}>No DOE prices available for this {selectedArea ? 'area' : 'region'}</Text> : null}
-          <View style={styles.companyStack}>{availableRows.map(renderCompany)}</View>
+          <View style={styles.companyStack}>
+            {[...availableRows, ...unavailableRows].map(row => hasPrice(row) || showUnavailable || expandedCompany === row.slug ? renderCompany(row) : null)}
+          </View>
           {unavailableRows.length ? <>
             <Pressable accessibilityRole="button"
               accessibilityLabel={showUnavailable ? 'Hide companies without available prices' : availableRows.length ? 'Show companies without available prices' : 'View supported companies'}
@@ -235,7 +237,7 @@ export default function StationPriceTable({
               <Text style={styles.disclosureText}>{showUnavailable ? 'Hide companies without available prices' : availableRows.length ? `Show companies without available prices (${unavailableRows.length})` : `View supported companies (${unavailableRows.length})`}</Text>
               <MaterialCommunityIcons name={showUnavailable ? 'chevron-up' : 'chevron-down'} size={18} color={GasTaColors.forest} />
             </Pressable>
-            {showUnavailable ? <View style={styles.companyStack}>{unavailableRows.map(renderCompany)}</View> : null}
+
           </> : null}
         </View>
       ) : null}

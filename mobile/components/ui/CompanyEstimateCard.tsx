@@ -76,7 +76,7 @@ export default function CompanyEstimateCard({
 
 const styles = StyleSheet.create({
   card: { backgroundColor: D.color.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: D.color.borderSubtle },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12, minHeight: 80 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, minHeight: 68 },
   copy: { flex: 1, minWidth: 0 },
   right: { alignItems: 'flex-end', gap: 4 },
   company: { ...D.type.bodyDense, fontSize: 15, lineHeight: 20, fontWeight: '600', color: D.color.textPrimary },

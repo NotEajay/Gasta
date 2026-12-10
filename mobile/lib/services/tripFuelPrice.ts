@@ -28,8 +28,8 @@ import { supabase } from '@/lib/supabase';
  * authoritative.
  *
  * Freshness is not re-implemented. That view already filters to
- * `status = 'verified' AND verified_at >= now() - 7 days`, so anything it
- * returns is verified and recent by definition.
+ * verified reports within seven days of observation and before a newer DOE
+ * week for that region/fuel, so an old observation is never renewed by a late confirmation.
  */
 
 export type TripFuelPriceSource = 'community_verified' | 'doe_area' | 'doe_region';

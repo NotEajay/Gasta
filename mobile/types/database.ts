@@ -150,27 +150,30 @@ export interface Database {
           id: string;
           brand: string;
           model: string;
-          year: number;
-          fuel_type_id: string;
-          fuel_efficiency_km_per_liter: number;
+          year: number | null;
+          fuel_type_id: string | null;
+          fuel_efficiency_km_per_liter: number | null;
+          source_url?: string | null;
           created_at: string;
         };
         Insert: {
           id?: string;
           brand: string;
           model: string;
-          year: number;
-          fuel_type_id: string;
-          fuel_efficiency_km_per_liter: number;
+          year: number | null;
+          fuel_type_id: string | null;
+          fuel_efficiency_km_per_liter: number | null;
+          source_url?: string | null;
           created_at?: string;
         };
         Update: {
           id?: string;
           brand?: string;
           model?: string;
-          year?: number;
-          fuel_type_id?: string;
-          fuel_efficiency_km_per_liter?: number;
+          year?: number | null;
+          fuel_type_id?: string | null;
+          fuel_efficiency_km_per_liter?: number | null;
+          source_url?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -421,6 +424,36 @@ export interface Database {
         };
         Relationships: [];
       };
+      weekly_fuel_budgets: {
+        Row: {
+          id: string;
+          user_id: string;
+          week_start: string;
+          limit_amount: number;
+          alert_threshold_percent: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          week_start: string;
+          limit_amount: number;
+          alert_threshold_percent?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          week_start?: string;
+          limit_amount?: number;
+          alert_threshold_percent?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       doe_etl_state: {
         Row: {
           id: number;
@@ -550,6 +583,7 @@ export interface Database {
       fuel_stations: {
         Row: {
           id: string;
+          google_place_id: string | null;
           name: string;
           address: string | null;
           region_id: string | null;
@@ -571,6 +605,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          google_place_id?: string | null;
           name: string;
           address?: string | null;
           region_id: string;
@@ -581,6 +616,7 @@ export interface Database {
         };
         Update: {
           id?: string;
+          google_place_id?: string | null;
           name?: string;
           address?: string | null;
           region_id?: string;
@@ -589,7 +625,13 @@ export interface Database {
           longitude?: number | null;
           created_at?: string;
         };
-        Relationships: [];
+        Relationships: [{
+          foreignKeyName: 'fuel_stations_region_id_fkey';
+          columns: ['region_id'];
+          isOneToOne: false;
+          referencedRelation: 'regions';
+          referencedColumns: ['id'];
+        }];
       };
       community_fuel_reports: {
         Row: {
@@ -642,10 +684,15 @@ export interface Database {
           fuel_type_id: string;
           reported_price: number;
           verified_at: string;
+          reported_at: string;
+          expires_at: string;
+          google_place_id: string | null;
           station_name: string;
           oil_company_id: string;
           region_id: string;
           address: string | null;
+          latitude: number | null;
+          longitude: number | null;
         };
         Relationships: [];
       };
@@ -663,6 +710,11 @@ export interface Database {
       };
     };
     Functions: {
+      get_or_create_google_fuel_station: {
+        Args: { p_google_place_id: string; p_name: string; p_oil_company_id: string; p_region_id: string; p_latitude: number; p_longitude: number; p_address: string };
+        Returns: string;
+      };
+
       save_doe_etl_run: {
         Args: {
           p_workflow: string;

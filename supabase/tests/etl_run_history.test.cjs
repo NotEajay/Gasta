@@ -55,7 +55,7 @@ for (const shape of ['live-legacy', 'migration-021']) {
             values ('failed', 'pending-retry', 3, 'original error');
         `);
       } else {
-        await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/021_etl_run_history.sql'), 'utf8'));
+        await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20240812000042_etl_run_history.sql'), 'utf8'));
         await db.exec(`insert into public.doe_etl_runs (workflow, status, regions_ok)
           values ('weekly', 'success', 5)`);
       }

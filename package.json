@@ -5,13 +5,22 @@
   "scripts": {
     "postinstall": "npm install --prefix mobile",
     "build": "npm run build:web --prefix mobile",
-    "build:web": "npm run build:web --prefix mobile"
+    "build:web": "npm run build:web --prefix mobile",
+    "test:db": "node --test supabase/tests/*.test.cjs"
   },
   "dependencies": {
-    "expo": "^58.0.23"
+    "expo": "~58.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.1": "^11.0.10",
+    "uuid@<11.1.1": "^11.1.1",
+    "diff@>=6 <8.0.3": "^8.0.3",
+    "ts-deepmerge@<8.0.0": "^8.0.0",
+    "glob@>=9 <=14.0.5": "^14.0.6"
   }
 }

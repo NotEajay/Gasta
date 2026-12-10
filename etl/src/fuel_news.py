@@ -641,6 +641,13 @@ _DIRECT_FUEL_PRICE_RE = re.compile(
     r"\b(?:fuel|pump|gasoline|diesel|kerosene|petrol)\s+prices?\b", re.I
 )
 _FUEL_ADJUSTMENT_RE = re.compile(r"\b(?:rollback|roll\s+back|hike|price\s+cut)\b", re.I)
+_FUEL_PRICE_MOVEMENT_RE = re.compile(
+    r"\b(?:rollback(?:s)?|roll(?:ed|s|ing)?\s+back|hike(?:d|s)?|"
+    r"increase(?:d|s)?|decrease(?:d|s)?|rise(?:s|n)?|rose|raise(?:d|s)?|raised|"
+    r"reduce(?:d|s)?|cut(?:s|ting)?|slash(?:ed|es)?|drop(?:ped|s)?|"
+    r"decline(?:d|s)?|fall(?:s|ing)?|fell|lower(?:ed|s)?|ease(?:d|s|ing)?|higher|up|down)\b",
+    re.I,
+)
 _OIL_PRICE_RE = re.compile(r"\boil\s+prices?\b", re.I)
 _PRICE_CONTEXT_RE = re.compile(
     r"(?:\bprices?\b|\bper\s+lit(?:er|re)\b|/\s*l(?:it(?:er|re))?\b|"
@@ -656,16 +663,32 @@ _LOCAL_ADJUSTMENT_RE = re.compile(
 
 
 def is_fuel_news_candidate(item: FeedItem) -> bool:
-    """Conservatively retain local retail-fuel price items, not generic oil news."""
+    """Retain retail-fuel hikes/rollbacks, not generic fuel or business news."""
     # A passing mention in the excerpt does not make fuel prices the story topic.
-    text = item.headline
+    return any(
+        _is_fuel_price_adjustment_clause(text)
+        for text in re.split(r"[,;:]|\b(?:but|while|despite|amid|as|although|whereas)\b", item.headline, flags=re.I)
+    )
+
+
+def _is_fuel_price_adjustment_clause(text: str) -> bool:
+    if not _FUEL_PRICE_MOVEMENT_RE.search(text):
+        return False
     has_price_context = bool(_PRICE_CONTEXT_RE.search(text))
     if _DIRECT_FUEL_PRICE_RE.search(text):
         return has_price_context
+    if re.search(r"\b(?:gasoline|petrol|diesel)\s+(?:engines?|vehicles?|cars?|trucks?|generators?)\b", text, re.I):
+        return False
     if _SPECIFIC_FUEL_RE.search(text):
-        return has_price_context or bool(_FUEL_ADJUSTMENT_RE.search(text))
+        return has_price_context or bool(_FUEL_ADJUSTMENT_RE.search(text)) or bool(
+            re.search(r"\b(?:gasoline|petrol|diesel|kerosene)\s+(?:up|down)\b", text, re.I)
+        )
+    if re.search(r"\boil\s+(?:firms?|companies)\b", text, re.I) and has_price_context:
+        return True
     if _OIL_PRICE_RE.search(text):
-        return bool(_LOCAL_ADJUSTMENT_RE.search(text))
+        return not re.search(r"\b(?:world|global|crude|brent|wti)\b", text, re.I) and bool(
+            re.search(r"\b(?:rollback|roll\s+back|hike|price\s+cut|pump|per\s+lit(?:er|re)|oil\s+(?:firms?|companies))\b", text, re.I)
+        )
     return False
 
 

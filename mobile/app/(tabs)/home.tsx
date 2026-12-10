@@ -1,24 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { User } from '@supabase/supabase-js';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { floatingNavContentInset } from '@/app/(tabs)/_layout';
+
+import { Alert } from '@/lib/alert';
+import { ExternalLink } from '@/components/ExternalLink';
+import FuelNewsThumbnail from '@/components/FuelNewsThumbnail';
+import { useHomeFuelNews } from '@/hooks/useHomeFuelNews';
 
 import { Text } from '@/components/Themed';
 import AuthPrompt from '@/components/AuthPrompt';
 import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
 import BrandWordmark from '@/components/ui/BrandWordmark';
 import LoadingState from '@/components/ui/LoadingState';
-import { ExternalLink } from '@/components/ExternalLink';
 import FuelInsightsPanel from '@/components/insights/FuelInsightsPanel';
-import FuelNewsThumbnail from '@/components/FuelNewsThumbnail';
 import { GasTaColors, palette, radii, spacing } from '@/constants/Theme';
 import { useAuth } from '@/context/AuthProvider';
 import { useTabBarScrollHandler } from '@/context/TabBarVisibility';
-import { useHomeFuelNews } from '@/hooks/useHomeFuelNews';
 import { useResponsive } from '@/hooks/useResponsive';
 import { getBulletinFreshness } from '@/lib/services/fuelPrices';
 import {
@@ -42,7 +44,7 @@ import {
   type DashboardPriceSummary,
   type DashboardReport,
 } from '@/lib/services/dashboard';
-import { resolveCurrentPlace } from '@/lib/services/location';
+import { getCachedLocation, requestInitialLocationPermission, resolveCurrentPlace } from '@/lib/services/location';
 import { fetchRecentTrips } from '@/lib/services/trips';
 import { fetchVehicles } from '@/lib/services/vehicles';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -53,15 +55,7 @@ import { DOE_REGIONS } from '@/constants/regions';
 import type { TripRecord } from '@/types/mcda';
 import type { Vehicle } from '@/types';
 
-const ROLLBACK_BANNER_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-
-/** Legible supporting text on the dark fuel feature. */
-const ON_FOREST = {
-  label: '#D7E1EC',
-  body: '#F3F6FA',
-  sub: '#C1CEDC',
-  over: '#FCA5A5',
-} as const;
+const onBrand = { primary: GasTaColors.white, secondary: '#E7EDF9' } as const;
 
 /** "NCR" -> "National Capital Region", from the shared region table. */
 function regionDisplayName(code: DoeRegionCode): string {
@@ -177,9 +171,7 @@ function reportStatusBadge(status: string): { label: string; tone: HomeActivityT
 export default function HomeScreen() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { preview: news, dismissAlert: dismissNewsAlert } = useHomeFuelNews(
-    isSupabaseConfigured && !authLoading ? user?.id : undefined,
-  );
+  const { preview: news, dismissAlert: dismissNewsAlert } = useHomeFuelNews(user?.id);
   const {
     contentMaxWidth,
     horizontalPadding,
@@ -206,74 +198,65 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   /** Local-only expansion of the already-loaded activity list. No query. */
   const [showAllRecent, setShowAllRecent] = useState(false);
+  const [showPriceDetails, setShowPriceDetails] = useState(false);
 
+  const loadedUser = useRef<string | null>(null);
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
+    const current = () => loadVersion.current === version;
     if (!user || !isSupabaseConfigured) {
       setLoading(false);
       return;
     }
-
-    setLoading(true);
+    if (loadedUser.current !== user.id) {
+      setLoading(true);
+      setPrice(null);
+    }
     const now = new Date();
-
-    /*
-     * Two phases, both internally parallel.
-     *
-     * Phase 1 is everything that does not depend on a resolved value: budget,
-     * trips, reports, vehicles, pending, and the location read. Phase 2
-     * is the price query, because it needs the region and fuel type that phase 1
-     * produces.
-     *
-     * Every call keeps its own `.catch()`, so one failing source degrades to an
-     * empty section instead of an error screen. There is still no N+1 and no
-     * per-vehicle refill query.
-     */
-    const [nextBudget, nextTrips, nextReports, nextVehicles, nextPending, place] =
-      await Promise.all([
-        fetchDashboardBudgetSummary(user.id, now.getFullYear(), now.getMonth() + 1).catch(
-          () => null
-        ),
-        fetchRecentTrips(user.id, 8).catch(() => [] as TripRecord[]),
-        fetchRecentUserReports(user.id, 8).catch(() => [] as DashboardReport[]),
-        fetchVehicles(user.id).catch(() => [] as Vehicle[]),
-        fetchDashboardPendingSummary(),
-        // Non-prompting: reads an existing grant, returns null otherwise.
-        resolveCurrentPlace({ requestIfNeeded: false }).catch(() => null),
-      ]);
-
+    // Location warms in parallel; the dashboard never waits for a GPS fix.
+    const location = (async () => {
+      if (Platform.OS !== 'web') await requestInitialLocationPermission();
+      return resolveCurrentPlace({ requestIfNeeded: false });
+    })().catch(() => null);
+    const [nextBudget, nextTrips, nextReports, nextVehicles, nextPending] = await Promise.all([
+      fetchDashboardBudgetSummary(user.id, now.getUTCFullYear(), now.getUTCMonth() + 1).catch(() => null),
+      fetchRecentTrips(user.id, 8).catch(() => [] as TripRecord[]),
+      fetchRecentUserReports(user.id, 8).catch(() => [] as DashboardReport[]),
+      fetchVehicles(user.id).catch(() => [] as Vehicle[]),
+      fetchDashboardPendingSummary().catch(() => null),
+    ]);
+    if (!current()) return;
     setBudget(nextBudget);
     setTrips(nextTrips);
     setReports(nextReports);
     setVehicles(nextVehicles);
     setPending(nextPending);
-
-    // The primary vehicle's own fuel type, resolved id -> DOE code. A failure
-    // resolves to null, which falls back to the labelled reference fuel.
-    const primaryVehicleFuel = nextVehicles[0]?.fuel_type_id ?? null;
-    const resolvedFuel = await resolveVehicleFuelCode(primaryVehicleFuel);
-
-    const effectiveRegion = place?.regionCode ?? DASHBOARD_REGION;
-    const effectiveFuel = resolvedFuel ?? DASHBOARD_FUEL_TYPE;
-
-    const nextPrice = await fetchDashboardPriceSummary(
-      effectiveRegion,
-      effectiveFuel,
-      place?.regionCode != null,
-      resolvedFuel != null,
-      place
-        ? { latitude: place.latitude, longitude: place.longitude }
-        : null
-    ).catch(() => null);
-
-    setPrice(nextPrice);
+    loadedUser.current = user.id;
     setLoading(false);
+
+    const resolvedFuel = await resolveVehicleFuelCode(nextVehicles[0]?.fuel_type_id ?? null).catch(() => null);
+    if (!current()) return;
+    const cached = getCachedLocation();
+    const fetchPrice = async (place: typeof cached) => {
+      const nextPrice = await fetchDashboardPriceSummary(
+        place?.regionCode ?? DASHBOARD_REGION, resolvedFuel ?? DASHBOARD_FUEL_TYPE,
+        place != null, resolvedFuel != null,
+        place ? { latitude: place.latitude, longitude: place.longitude } : null,
+      ).catch(() => null);
+      if (current()) setPrice(nextPrice);
+    };
+    await fetchPrice(cached);
+    const place = await location;
+    if (current() && place && (place.latitude !== cached?.latitude || place.longitude !== cached?.longitude)) {
+      await fetchPrice(place);
+    }
   }, [user]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useFocusEffect(useCallback(() => {
+    void load();
+    return () => { loadVersion.current++; };
+  }, [load]));
 
   const activities = useMemo<HomeActivity[]>(() => {
     const tripItems = trips.map((record) => ({
@@ -355,10 +338,16 @@ export default function HomeScreen() {
   // VehicleRefillPanel plus route params on the Vehicles screen, and that
   // plumbing is deliberately deferred so this pass adds no navigation state.
   const goToVehicles = useCallback(() => router.push('/(tabs)/vehicles'), [router]);
-  const goToBudget = useCallback(() => router.push('/(tabs)/budget'), [router]);
+  const goToBudget = useCallback(() => {
+    const now = new Date();
+    router.push({ pathname: '/(tabs)/budget', params: {
+      view: 'overview', frequency: 'monthly', year: String(now.getUTCFullYear()),
+      month: String(now.getUTCMonth() + 1), insight_request: String(Date.now()),
+    } });
+  }, [router]);
   const goToFuelHistory = useCallback((year: number, month: number) => {
     router.push({ pathname: '/(tabs)/budget', params: {
-      view: 'history', year: String(year), month: String(month), insight_request: String(Date.now()),
+      view: 'history', frequency: 'monthly', year: String(year), month: String(month), insight_request: String(Date.now()),
     } });
   }, [router]);
   const insightNow = new Date();
@@ -378,7 +367,7 @@ export default function HomeScreen() {
     );
   }
 
-  if (authLoading) return <LoadingState message="Loading your dashboard…" />;
+  if (authLoading || loading) return <LoadingState message="Loading your dashboard…" />;
 
   if (!user) {
     return (
@@ -402,7 +391,7 @@ export default function HomeScreen() {
    * raster past the point it stays crisp.
    */
   const brandLogoWidth = Math.round(
-    Math.min(Math.max(windowWidth * 0.32, 116), 148)
+    Math.min(Math.max(windowWidth * 0.26, 100), 124)
   );
 
   // "31%" beside the headline. Derived from the same progress the bar uses, so
@@ -449,9 +438,12 @@ export default function HomeScreen() {
 
   const budgetCard = (
     <Pressable testID="home-spending-card" accessibilityRole="button" accessibilityLabel="View budget"
-      onPress={goToBudget} style={({ pressed }) => [styles.monthCard, pressed && styles.pressed]}>
+      onPress={goToBudget} style={({ pressed }) => [styles.monthCard, isDesktop && styles.stretchCard, pressed && styles.pressed]}>
       <View style={styles.monthHead}>
-        <Text style={styles.monthLabel}>Your spending · {insightNow.toLocaleDateString('en-PH', { month: 'short' })}</Text>
+        <View style={styles.inlineLink}>
+          <View style={styles.budgetIcon}><Ionicons name="wallet-outline" size={16} color={GasTaColors.forestDark} /></View>
+          <Text style={styles.monthLabel}>Your spending · {insightNow.toLocaleDateString('en-PH', { month: 'short', timeZone: 'UTC' })}</Text>
+        </View>
         <View style={styles.inlineLink}><Text style={styles.sectionLinkText}>Budget</Text><Ionicons name="arrow-forward" size={14} color={GasTaColors.forest} /></View>
       </View>
       {budget && !budget.actualUnavailable ? <>
@@ -476,23 +468,23 @@ export default function HomeScreen() {
   const quickActions = (
     <View testID="home-quick-actions" style={styles.quickActions}>
       {[
-        { label: 'Plan a trip', icon: 'navigate-outline' as const, onPress: goToTrip },
-        { label: 'Log refill', icon: 'water-outline' as const, onPress: goToVehicles },
+        { label: 'Plan a trip', description: 'Compare travel costs', icon: 'navigate-outline' as const, onPress: goToTrip },
+        { label: 'Log refill', description: 'Track fuel spending', icon: 'water-outline' as const, onPress: goToVehicles },
       ].map((item) => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label}
-        onPress={item.onPress} style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}>
-        <Ionicons name={item.icon} size={20} color={GasTaColors.forest} />
-        <Text style={styles.quickLabel}>{item.label}</Text>
-        <Ionicons name="arrow-forward" size={14} color={GasTaColors.textMuted} />
+        onPress={item.onPress} style={({ pressed }) => [styles.quickAction, item.label === 'Plan a trip' && styles.quickActionPrimary, pressed && styles.pressed]}>
+        <View style={styles.quickActionTop}>
+          <Ionicons name={item.icon} size={20} color={item.label === 'Plan a trip' ? GasTaColors.white : GasTaColors.forest} />
+          <Ionicons name="arrow-forward" size={16} color={item.label === 'Plan a trip' ? GasTaColors.white : GasTaColors.textMuted} />
+        </View>
+        <Text style={[styles.quickLabel, item.label === 'Plan a trip' && styles.onPrimary]}>{item.label}</Text>
+        <Text style={[styles.quickDescription, item.label === 'Plan a trip' && styles.onPrimary]}>{item.description}</Text>
       </Pressable>)}
     </View>
   );
 
   const newsItems = news?.items ?? [];
   const newsNow = Date.now();
-  const featuredRollback = newsItems.find((item) => {
-    const published = item.publishedAt ? Date.parse(item.publishedAt) : NaN;
-    return item.isRollback && published <= newsNow && published >= newsNow - ROLLBACK_BANNER_MAX_AGE;
-  });
+
 
   const fuelNews = (
     <View testID="home-fuel-news" style={styles.newsSection}>
@@ -520,7 +512,7 @@ export default function HomeScreen() {
             </ExternalLink>
           );
         }) : (
-          <Text style={[styles.cardSurface, styles.emptyLine]}>{!news ? 'Loading fuel news…' : news.unavailable ? 'Fuel news unavailable' : 'No fuel news yet'}</Text>
+          <Text style={[styles.cardSurface, styles.emptyLine]}>{!news ? 'Loading fuel news…' : news.unavailable ? 'Fuel news unavailable' : 'No fuel-price hike or rollback news yet'}</Text>
         )}
       </View>
     </View>
@@ -536,58 +528,52 @@ export default function HomeScreen() {
   };
 
   const insightPreview = (
-    <FuelInsightsPanel userId={user.id} year={insightNow.getFullYear()} month={insightNow.getMonth() + 1}
+    <FuelInsightsPanel userId={user.id} year={insightNow.getUTCFullYear()} month={insightNow.getUTCMonth() + 1}
       compact highlight onViewHistory={goToFuelHistory} />
   );
 
   const pricePreview = (
-    <View testID="home-fuel-feature" style={styles.fuelFeature}>
+    <View testID="home-fuel-feature" style={[styles.fuelFeature, isDesktop && styles.stretchCard]}>
       <View style={styles.fuelTop}>
-        <Text style={styles.fuelEyebrow}>FUEL PRICE WATCH</Text>
+        <Text style={styles.fuelEyebrow}>Fuel price watch</Text>
         {price ? <View style={styles.fuelSourceBadge}>
-          <Ionicons name={price.source === 'community' ? 'shield-checkmark-outline' : 'document-text-outline'} size={13} color={GasTaColors.white} />
+          <Ionicons name={price.source === 'community' ? 'shield-checkmark-outline' : 'document-text-outline'} size={13} color={onBrand.primary} />
           <Text style={styles.fuelSource}>{price.source === 'doe' ? 'DOE bulletin estimate' : 'Verified community price'}</Text>
         </View> : null}
       </View>
-      {featuredRollback ? (
-        <ExternalLink href={featuredRollback.canonicalUrl} asChild style={styles.newsLink}>
-          <Pressable accessibilityRole="link" accessibilityLabel={`Read the fuel rollback story: ${featuredRollback.headline}`}>
-            {({ pressed }) => (
-              <View style={[styles.rollbackBanner, pressed && styles.pressed]}>
-                <Ionicons name="trending-down" size={17} color={GasTaColors.accent} />
-                <Text style={[styles.fill, styles.rollbackCopy]}>Fuel rollback reported · Read story</Text>
-              </View>
-            )}
-          </Pressable>
-        </ExternalLink>
-      ) : null}
       {price ? <>
         <Text style={styles.fuelScope}>{fuelDisplayName(price.fuelCode)} · {price.isRegionFallback ? `${recoRegionLabel} reference` : recoRegionLabel}</Text>
         <View style={styles.fuelPriceRow}>
           <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={styles.fuelPrice}>{formatCurrency(price.price)}<Text style={styles.fuelUnit}> /L</Text></Text>
           {recoDelta != null ? <View style={styles.fuelDelta}>
             <Ionicons name={recoDelta < 0 ? 'trending-down' : recoDelta > 0 ? 'trending-up' : 'remove'} size={18}
-              color={recoDelta < 0 ? GasTaColors.accent : recoDelta > 0 ? ON_FOREST.over : ON_FOREST.body} />
-            <Text style={[styles.fuelDeltaValue, { color: recoDelta < 0 ? GasTaColors.accent : recoDelta > 0 ? ON_FOREST.over : ON_FOREST.body }]}>
+              color={recoDelta < 0 ? GasTaColors.accent : onBrand.primary} />
+            <Text style={[styles.fuelDeltaValue, { color: recoDelta < 0 ? GasTaColors.accent : onBrand.primary }]}>
               {recoDelta === 0 ? 'No change' : `${recoDelta > 0 ? '+' : '−'}${formatCurrency(Math.abs(recoDelta))}/L`}
             </Text>
             <Text style={styles.fuelDeltaCaption}>vs last bulletin</Text>
           </View> : null}
         </View>
-        <Text style={styles.fuelStation}>{price.stationName}</Text>
+        <Text numberOfLines={2} style={styles.fuelStation}>{price.stationName}</Text>
         {price.isNearbyRecommended && price.distanceKm != null ? <Text style={styles.fuelDetail}>{formatDistanceKm(price.distanceKm)} away</Text> : null}
-        <View style={styles.fuelMetadata}>
+        {fuelFallbackNote ? <Text style={styles.fuelFallback}>{fuelFallbackNote}</Text> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={showPriceDetails ? 'Hide price details' : 'Show price details'}
+          accessibilityState={{ expanded: showPriceDetails }} onPress={() => setShowPriceDetails(value => !value)} style={styles.priceDetailsToggle}>
+          <Text style={styles.fuelDetail}>Price details</Text>
+          <Ionicons name={showPriceDetails ? 'chevron-up' : 'chevron-down'} size={14} color={onBrand.secondary} />
+        </Pressable>
+        {showPriceDetails ? <View testID="home-price-details" style={styles.fuelMetadata}>
+          {price.source === 'doe' ? <Text style={styles.fuelDetail}>Area or regional estimate · station prices may differ.</Text> : null}
           {recoUpdatedLabel ? <Text style={styles.fuelDetail}>{recoUpdatedLabel}</Text> : null}
           {recoFreshness ? <Text style={[styles.fuelFreshness, recoIsStale && styles.fuelStale]}>{recoFreshness.label}</Text> : null}
-        </View>
-        {fuelFallbackNote ? <Text style={styles.fuelFallback}>{fuelFallbackNote}</Text> : null}
+        </View> : null}
       </> : <View style={styles.fuelEmpty}>
         <Text style={styles.fuelEmptyTitle}>Know before{ '\n' }you fill up.</Text>
         <Text style={styles.fuelDetail}>Explore regional bulletins and verified community prices. No recommendation is available yet.</Text>
       </View>}
       <Pressable accessibilityRole="button" accessibilityLabel={price ? 'See all fuel prices' : 'Browse fuel prices'}
         onPress={goToPrices} style={({ pressed }) => [styles.compareAction, pressed && styles.pressed]}>
-        <Text style={styles.compareLabel}>Compare fuel prices</Text><Ionicons name="arrow-forward" size={19} color={GasTaColors.forestDark} />
+        <Text style={styles.compareLabel}>View prices & stations</Text><Ionicons name="arrow-forward" size={19} color={GasTaColors.forestDark} />
       </Pressable>
     </View>
   );
@@ -619,12 +605,12 @@ export default function HomeScreen() {
           <Text style={styles.sectionLinkText}>{showAllRecent ? 'Show less' : 'View more'}</Text>
         </Pressable> : null}
       </View>
-      <View style={[styles.cardSurface, styles.recentList]}>
+      <View style={styles.recentList}>
         {visibleActivities.length === 0 ? <Text style={styles.emptyLine}>Your trips and price reports will appear here.</Text> : visibleActivities.map((activity) => (
           <View key={activity.id} style={styles.recentRow}>
             <View style={styles.recentIcon}><Ionicons name={activity.icon} size={18} color={GasTaColors.forest} /></View>
             <View style={styles.fill}>
-              <Text style={styles.recentTitle}>{activity.title}</Text>
+              <Text numberOfLines={2} style={styles.recentTitle}>{activity.title}</Text>
               <Text style={styles.meta}>{activity.secondary} · {activity.detail}</Text>
             </View>
             {activity.badge && activity.badgeTone ? <Badge label={activity.badge} tone={activity.badgeTone} /> : null}
@@ -648,20 +634,27 @@ export default function HomeScreen() {
           </Pressable>
         </View>
         <Text style={styles.greeting} numberOfLines={2}>{getGreeting()}, {firstName}</Text>
+        <Text accessibilityRole="header" style={styles.pageTitle}>Your dashboard</Text>
       </View>
+      {fuelNews}
+      <View testID="home-overview" style={[styles.overview, isDesktop && styles.overviewDesktop]}>
+        <View style={[styles.overviewItem, isDesktop && styles.stretchCard]}>{pricePreview}</View>
+        <View style={[styles.overviewItem, isDesktop && styles.stretchCard]}>{budgetCard}</View>
+      </View>
+      <View style={styles.sectionHead}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Quick actions</Text>
+      </View>
+      {quickActions}
       <View style={[styles.dashboardGrid, isDesktop && styles.dashboardGridDesktop]}>
         <View style={[styles.mainColumn, isDesktop && styles.mainColumnDesktop]}>
-          {fuelNews}
-          {loading ? <LoadingState message="Loading your dashboard…" /> : <>
-            {pricePreview}
-            {quickActions}
-            {isDesktop ? recentActivity : null}
-          </>}
-        </View>
-        {!loading ? <View style={[styles.sideColumn, isDesktop && styles.sideColumnDesktop]}>
-          {budgetCard}
-          <View style={styles.insightsSection}>{insightPreview}</View>
+          <View style={styles.sectionHead}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Your garage</Text>
+            <Text style={styles.meta}>{vehicles.length} vehicle{vehicles.length === 1 ? '' : 's'}</Text>
+          </View>
           {vehiclePreview}
+        </View>
+        <View style={[styles.sideColumn, isDesktop && styles.sideColumnDesktop]}>
+          <View style={styles.insightsSection}>{insightPreview}</View>
           {pending && pending.count > 0 ? <Pressable accessibilityRole="button"
             accessibilityLabel="Review pending refill responsibility" onPress={goToVehicles}
             style={({ pressed }) => [styles.pendingCard, pressed && styles.pressed]}>
@@ -671,9 +664,9 @@ export default function HomeScreen() {
             <Text style={styles.pendingValue}>{formatPeso(pending.total)}</Text>
             <Ionicons name="chevron-forward" size={14} color={GasTaColors.textMuted} />
           </Pressable> : null}
-          {!isDesktop ? recentActivity : null}
-        </View> : null}
+        </View>
       </View>
+      {recentActivity}
       {newsAlert ? (
         <Modal transparent animationType="fade" onRequestClose={dismissNewsAlert}>
           <View style={styles.newsBackdrop}>
@@ -706,16 +699,22 @@ const styles = StyleSheet.create({
   shell: { width: '100%', alignSelf: 'center', paddingTop: 12 },
   header: { marginBottom: 20 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  profileAction: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, backgroundColor: GasTaColors.white },
+  profileAction: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: GasTaColors.accent, backgroundColor: GasTaColors.accent },
   dashboardLabel: { color: GasTaColors.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
-  greeting: { color: GasTaColors.textPrimary, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.6, marginTop: 12 },
-  dashboardGrid: { width: '100%' },
+  greeting: { color: GasTaColors.textMuted, fontSize: 13, lineHeight: 20, marginTop: 14 },
+  pageTitle: { color: GasTaColors.textPrimary, fontSize: 26, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6, marginTop: 2 },
+  overview: { gap: 12, marginBottom: 12 },
+  overviewDesktop: { flexDirection: 'row', alignItems: 'stretch', gap: 20 },
+  overviewItem: { minWidth: 0 },
+  stretchCard: { flex: 1 },
+  dashboardGrid: { width: '100%', marginTop: 20 },
   dashboardGridDesktop: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
   mainColumn: { minWidth: 0, width: '100%' },
   mainColumnDesktop: { flex: 1.2, width: undefined },
   sideColumn: { minWidth: 0, marginTop: 20, width: '100%' },
   sideColumnDesktop: { flex: 1, marginTop: 0, width: undefined },
-  monthCard: { borderRadius: 18, padding: 16, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
+  monthCard: { justifyContent: 'center', borderRadius: 20, padding: 18, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
+  budgetIcon: { width: 28, height: 28, borderRadius: 9, backgroundColor: GasTaColors.accent, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
   monthHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   monthLabel: { color: GasTaColors.textMuted, fontSize: 12, fontWeight: '600' },
   inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -723,44 +722,49 @@ const styles = StyleSheet.create({
   spendingRemaining: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
   remainingAmount: { color: GasTaColors.textPrimary, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
   monthAmount: { fontSize: 28, lineHeight: 34, color: GasTaColors.forestDark, fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
-  monthTrack: { height: 4, backgroundColor: GasTaColors.glassBorderSubtle, borderRadius: radii.pill, overflow: 'hidden', marginTop: 14 },
+  monthTrack: { height: 6, backgroundColor: GasTaColors.glassBorderSubtle, borderRadius: radii.pill, overflow: 'hidden', marginTop: 14 },
   monthFill: { height: '100%', borderRadius: radii.pill },
   monthUnavailable: { color: GasTaColors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 4 },
   unavailableSpend: { paddingTop: 14 },
-  quickActions: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  quickAction: { flex: 1, minWidth: 0, minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, borderRadius: 16 },
-  quickLabel: { flexShrink: 1, color: GasTaColors.textPrimary, fontSize: 13, fontWeight: '600' },
-  fuelFeature: { borderRadius: 26, padding: 20, backgroundColor: GasTaColors.forestDark },
+  quickActions: { flexDirection: 'row', gap: 12 },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 110, padding: 16, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, borderRadius: 16 },
+  quickActionPrimary: { backgroundColor: GasTaColors.forest, borderColor: GasTaColors.forest },
+  quickActionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  quickDescription: { color: GasTaColors.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 },
+  onPrimary: { color: GasTaColors.white },
+  quickLabel: { flexShrink: 1, color: GasTaColors.textPrimary, fontSize: 14, fontWeight: '600' },
+  fuelFeature: { borderRadius: 20, padding: 18, backgroundColor: GasTaColors.forestDark, borderWidth: 1, borderColor: GasTaColors.forestDark },
   fuelTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  fuelEyebrow: { color: ON_FOREST.label, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
-  fuelSourceBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.08)' },
-  fuelSource: { color: ON_FOREST.body, fontSize: 10, fontWeight: '500' },
-  fuelScope: { color: ON_FOREST.body, fontSize: 13, lineHeight: 19, marginTop: 20 },
+  fuelEyebrow: { color: onBrand.primary, fontSize: 14, fontWeight: '600' },
+  fuelSourceBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' },
+  fuelSource: { color: onBrand.primary, fontSize: 10, fontWeight: '500' },
+  fuelScope: { color: onBrand.primary, fontSize: 13, lineHeight: 19, marginTop: 12 },
   fuelPriceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 4 },
-  fuelPrice: { flexShrink: 1, color: GasTaColors.white, fontSize: 52, lineHeight: 64, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] },
-  fuelUnit: { color: ON_FOREST.label, fontSize: 18, fontWeight: '500', letterSpacing: 0 },
+  fuelPrice: { flexShrink: 1, color: onBrand.primary, fontSize: 36, lineHeight: 44, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  fuelUnit: { color: onBrand.secondary, fontSize: 18, fontWeight: '500', letterSpacing: 0 },
   fuelDelta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   fuelDeltaValue: { fontSize: 12, fontWeight: '600' },
-  fuelDeltaCaption: { color: ON_FOREST.sub, fontSize: 10 },
-  fuelStation: { color: GasTaColors.white, fontSize: 16, fontWeight: '600', marginTop: 5 },
-  fuelDetail: { color: ON_FOREST.sub, fontSize: 11, lineHeight: 17 },
-  fuelMetadata: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, alignItems: 'center' },
-  fuelFreshness: { color: ON_FOREST.label, fontSize: 10, fontWeight: '600' },
-  fuelStale: { color: '#FFD28A' },
-  fuelFallback: { color: ON_FOREST.sub, fontSize: 11, lineHeight: 17, marginTop: 6 },
+  fuelDeltaCaption: { color: onBrand.secondary, fontSize: 10 },
+  fuelStation: { color: onBrand.primary, fontSize: 16, fontWeight: '600', marginTop: 5 },
+  fuelDetail: { color: onBrand.secondary, fontSize: 11, lineHeight: 17 },
+  fuelMetadata: { gap: 4, paddingBottom: 12 },
+  priceDetailsToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
+  fuelFreshness: { color: onBrand.secondary, fontSize: 10, fontWeight: '600' },
+  fuelStale: { color: GasTaColors.accent },
+  fuelFallback: { color: onBrand.secondary, fontSize: 11, lineHeight: 17, marginTop: 6 },
   fuelEmpty: { paddingVertical: 20, gap: 10 },
-  fuelEmptyTitle: { color: GasTaColors.white, fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 },
-  compareAction: { minHeight: 48, paddingHorizontal: 16, marginTop: 20, borderRadius: 14, backgroundColor: GasTaColors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  fuelEmptyTitle: { color: onBrand.primary, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.8 },
+  compareAction: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: GasTaColors.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   compareLabel: { color: GasTaColors.forestDark, fontSize: 13, fontWeight: '700' },
-  insightsSection: { marginTop: 20 },
+  insightsSection: { marginTop: 0 },
   section: { marginTop: 20 },
   sectionHead: { minHeight: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 },
   sectionTitle: { color: GasTaColors.textPrimary, fontSize: 16, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2 },
   textAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 40, gap: 5, paddingHorizontal: 4 },
   sectionLinkText: { color: GasTaColors.forest, fontSize: 12, fontWeight: '600' },
-  priceIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: GasTaColors.forestGlow },
+  priceIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: GasTaColors.accent },
   meta: { color: GasTaColors.textMuted, fontSize: 11, lineHeight: 16, marginTop: 2 },
-  vehicleCard: { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, borderRadius: 18, marginTop: 20 },
+  vehicleCard: { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, borderRadius: 18 },
   vehicleName: { color: GasTaColors.textPrimary, fontSize: 14, fontWeight: '700', marginTop: 3 },
   vehicleRefill: { alignItems: 'flex-end', maxWidth: '44%' },
   vehicleRefillValue: { color: GasTaColors.forestDark, fontSize: 14, fontWeight: '700', marginTop: 3 },
@@ -777,8 +781,6 @@ const styles = StyleSheet.create({
   newsHeadline: { color: GasTaColors.white, fontSize: 16, lineHeight: 21, fontWeight: '700' },
   newsMeta: { color: '#E0E8FF', fontSize: 11, lineHeight: 16, marginTop: 3 },
   newsTag: { alignSelf: 'flex-start', marginBottom: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radii.pill, backgroundColor: GasTaColors.forestGlow, color: GasTaColors.forestDark, fontSize: 10, fontWeight: '700' },
-  rollbackBanner: { minHeight: 44, marginTop: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.10)', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rollbackCopy: { color: GasTaColors.white, fontSize: 12, lineHeight: 16, fontWeight: '600' },
   newsBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.48)' },
   newsDialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 20, backgroundColor: GasTaColors.white },
   newsDialogContent: { padding: 20 },
@@ -786,7 +788,7 @@ const styles = StyleSheet.create({
   newsActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
   newsAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12 },
   newsPrimary: { backgroundColor: GasTaColors.accent },
-  recentList: { overflow: 'hidden' },
+  recentList: { borderRadius: 18, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle, overflow: 'hidden' },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: GasTaColors.glassBorderSubtle },
   recentIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: GasTaColors.forestGlow },
   recentTitle: { color: GasTaColors.textPrimary, fontSize: 13, lineHeight: 18, fontWeight: '600' },

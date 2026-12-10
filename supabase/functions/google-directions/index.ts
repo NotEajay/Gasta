@@ -288,7 +288,9 @@ Deno.serve(async (request) => {
   const parsed = parseRequest(body as DirectionsRequestBody);
   if (!parsed) return errorResponse('invalid_request', 400);
 
-  const key = Deno.env.get('GOOGLE_MAPS_API_KEY')?.trim();
+  const routesKey = Deno.env.get('GOOGLE_ROUTES_API_KEY')?.trim();
+  const key = routesKey || Deno.env.get('GOOGLE_DIRECTIONS_API_KEY')?.trim()
+    || Deno.env.get('GOOGLE_MAPS_API_KEY')?.trim();
   if (!key) return errorResponse('missing_key', statusForErrorCode('missing_key'));
 
   const query = new URLSearchParams({
@@ -303,6 +305,44 @@ Deno.serve(async (request) => {
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
+    if (routesKey) {
+      const waypoint = (value: string) => {
+        if (value.startsWith('place_id:')) return { placeId: value.slice(9) };
+        const parts = value.split(',').map(part => Number(part.trim()));
+        if (parts.length === 2 && value.split(',').every(part => part.trim()) &&
+          parts.every(Number.isFinite) && Math.abs(parts[0]) <= 90 && Math.abs(parts[1]) <= 180) {
+          return { location: { latLng: { latitude: parts[0], longitude: parts[1] } } };
+        }
+        return { address: value };
+      };
+      const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
+          'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline' },
+        body: JSON.stringify({ origin: waypoint(parsed.origin), destination: waypoint(parsed.destination),
+          travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE', languageCode: 'en',
+          regionCode: parsed.region.toUpperCase(), units: parsed.units.toUpperCase() }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const code = response.status === 401 || response.status === 403
+          ? 'request_denied' : errorCodeForHttpStatus(response.status);
+        return errorResponse(code, statusForErrorCode(code));
+      }
+      const payload = await response.json();
+      const route = isRecord(payload) && Array.isArray(payload.routes) ? payload.routes[0] : null;
+      if (!route) return errorResponse('not_found', 404);
+      const seconds = typeof route.duration === 'string' && /^\d+(?:\.\d+)?s$/.test(route.duration)
+        ? Number(route.duration.slice(0, -1)) : NaN;
+      const coordinates = typeof route.polyline?.encodedPolyline === 'string'
+        ? decodePolyline(route.polyline.encodedPolyline) : [];
+      if (!Number.isFinite(route.distanceMeters) || route.distanceMeters <= 0 ||
+        !Number.isFinite(seconds) || seconds <= 0 || coordinates.length < 2) {
+        return errorResponse('invalid_response', 502);
+      }
+      return jsonResponse({ distanceKm: route.distanceMeters / 1000,
+        durationMinutes: seconds / 60, coordinates } satisfies RouteResult);
+    }
     const response = await fetch(`${ENDPOINT}?${query.toString()}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -14,14 +13,15 @@ import { StatusBar } from 'expo-status-bar';
 
 import AnimatedPressable from '@/components/auth/AnimatedPressable';
 import AuthButton from '@/components/auth/AuthButton';
+import BrandWordmark from '@/components/ui/BrandWordmark';
 import AuthTextField from '@/components/auth/AuthTextField';
-import GlassSurface, { AuthBackground } from '@/components/ui/GlassSurface';
+import { AuthBackground } from '@/components/ui/GlassSurface';
 import {
   sendPasswordResetCode,
   verifyPasswordResetCode,
   updatePasswordAfterRecovery,
 } from '@/lib/auth';
-import { GasTaColors, GasTaRadius, GasTaSpacing } from '@/constants/Theme';
+import { GasTaColors, GasTaSpacing } from '@/constants/Theme';
 import { useResponsive } from '@/hooks/useResponsive';
 
 type Step = 'request' | 'verify';
@@ -36,20 +36,16 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
 
   const {
-    isCompact,
     isDesktop,
     isLandscape,
-    scale,
     formMaxWidth,
-    logoWidth,
     horizontalPadding,
-    verticalPadding,
   } = useResponsive();
 
-  const titleSize = scale(isCompact ? 24 : 28);
-  const subtitleSize = scale(isCompact ? 13 : 14);
-  const bodySize = scale(isCompact ? 13 : 14);
-  const labelSize = scale(isCompact ? 14 : 15);
+  const titleSize = 26;
+  const subtitleSize = 14;
+  const bodySize = 14;
+  const labelSize = 15;
 
   const handleSendCode = async () => {
     setError(null);
@@ -122,7 +118,7 @@ export default function ForgotPasswordScreen() {
               styles.scrollContent,
               {
                 paddingHorizontal: horizontalPadding,
-                paddingVertical: verticalPadding,
+                paddingVertical: isLandscape ? 16 : 28,
                 minHeight: isLandscape ? undefined : '100%',
               },
             ]}
@@ -135,20 +131,12 @@ export default function ForgotPasswordScreen() {
                   isLandscape && styles.heroLandscape,
                   isDesktop && styles.heroDesktop,
                 ]}>
-                <Image
-                  accessibilityLabel="GasTa! logo"
-                  resizeMode="contain"
-                  source={require('@/assets/images/gasta-logo.png')}
-                  style={{
-                    width: logoWidth,
-                    height: logoWidth * 0.85,
-                  }}
-                />
+                <BrandWordmark width={148} />
               </View>
 
-              <GlassSurface style={styles.card} variant="strong">
+              <View style={styles.card}>
                 <View style={styles.header}>
-                  <Text style={[styles.cardTitle, { fontSize: titleSize }]}>
+                  <Text accessibilityRole="header" style={[styles.cardTitle, { fontSize: titleSize }]}>
                     {step === 'request' ? 'Reset password' : 'Enter code'}
                   </Text>
                   <Text
@@ -162,14 +150,14 @@ export default function ForgotPasswordScreen() {
                   </Text>
                 </View>
 
-                {error && <Text style={[styles.errorText, { fontSize: bodySize }]}>{error}</Text>}
+                {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.errorText, { fontSize: bodySize }]}>{error}</Text>}
 
                 {step === 'request' ? (
                   <View style={styles.form}>
                     <AuthTextField
                       autoCapitalize="none"
                       autoComplete="email"
-                      fontSize={bodySize}
+                      fontSize={16}
                       keyboardType="email-address"
                       label="Email address"
                       textContentType="emailAddress"
@@ -188,7 +176,7 @@ export default function ForgotPasswordScreen() {
                   <View style={styles.form}>
                     <AuthTextField
                       autoCapitalize="none"
-                      fontSize={bodySize}
+                      fontSize={16}
                       keyboardType="number-pad"
                       label="6-digit code"
                       maxLength={6}
@@ -198,7 +186,7 @@ export default function ForgotPasswordScreen() {
 
                     <AuthTextField
                       autoComplete="new-password"
-                      fontSize={bodySize}
+                      fontSize={16}
                       label="New password"
                       secureTextEntry
                       textContentType="newPassword"
@@ -208,7 +196,7 @@ export default function ForgotPasswordScreen() {
 
                     <AuthTextField
                       autoComplete="new-password"
-                      fontSize={bodySize}
+                      fontSize={16}
                       label="Confirm new password"
                       secureTextEntry
                       textContentType="newPassword"
@@ -235,7 +223,7 @@ export default function ForgotPasswordScreen() {
                     </AnimatedPressable>
                   </View>
                 )}
-              </GlassSurface>
+              </View>
 
               <View style={styles.footer}>
                 <AnimatedPressable
@@ -273,7 +261,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    marginBottom: GasTaSpacing.xl,
+    marginBottom: 24,
   },
   heroLandscape: {
     marginBottom: GasTaSpacing.md,
@@ -281,35 +269,29 @@ const styles = StyleSheet.create({
   heroDesktop: {
     marginBottom: GasTaSpacing.lg,
   },
-  card: {
-    padding: GasTaSpacing.xl,
-    gap: GasTaSpacing.lg,
-  },
+  card: { padding: 20, gap: 20, borderRadius: 20, backgroundColor: GasTaColors.white, borderWidth: 1, borderColor: GasTaColors.glassBorderSubtle },
   header: {
     gap: GasTaSpacing.sm,
   },
   cardTitle: {
     color: GasTaColors.textPrimary,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   cardSubtitle: {
     color: GasTaColors.textMuted,
   },
-  errorText: {
-    color: GasTaColors.error,
-    fontWeight: '600',
-  },
+  errorText: { color: GasTaColors.error, backgroundColor: '#FDEDEB', padding: 12, borderRadius: 12, lineHeight: 20 },
   form: {
-    gap: GasTaSpacing.lg,
-    marginTop: GasTaSpacing.sm,
+    gap: 16,
   },
   resendRow: {
     alignSelf: 'center',
-    paddingVertical: GasTaSpacing.xs,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   resendText: {
-    color: GasTaColors.forestDark,
+    color: GasTaColors.forest,
     fontWeight: '600',
   },
   footer: {
@@ -319,7 +301,7 @@ const styles = StyleSheet.create({
     paddingBottom: GasTaSpacing.sm,
   },
   footerLink: {
-    color: GasTaColors.forestDark,
+    color: GasTaColors.forest,
     fontWeight: '700',
   },
 });

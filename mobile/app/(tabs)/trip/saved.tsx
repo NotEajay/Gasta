@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Text } from '@/components/Themed';
 import AuthPrompt from '@/components/AuthPrompt';
@@ -72,6 +73,7 @@ export default function SavedTripsScreen() {
         travelTimeWeight: String(trip.mcda_weights.travelTime),
         templateName: trip.name,
         templateRunId: `${trip.id}:${Date.now()}`,
+        comparisonSetup: trip.mcda_weights.comparisonSetup ? JSON.stringify(trip.mcda_weights.comparisonSetup) : undefined,
       },
     });
   };

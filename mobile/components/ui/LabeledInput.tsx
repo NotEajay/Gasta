@@ -65,12 +65,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   input: {
-    minHeight: 52,
+    minHeight: 46,
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: 12,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 16,
+    paddingVertical: 10,
+    fontSize: 14,
   },
   errorText: {
     marginTop: 6,

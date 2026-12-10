@@ -26,26 +26,26 @@ import {
   type VehicleShareRole,
 } from '@/types';
 
-/** Faint forest tint, matching the vehicle card this panel lives inside. */
-const TINT_BG = 'rgba(49, 91, 218, 0.06)';
+/** Shared blue tint for supporting vehicle surfaces. */
+const TINT_BG = GasTaColors.forestGlow;
 
 // Presentation accents only; role definitions remain in the domain constants.
 const ROLE_VISUALS = {
   Member: {
     icon: 'people-outline', helper: 'Regular shared access',
-    color: GasTaColors.forest, tint: '#EFF6EF', border: '#CBDECE', active: '#E1EEE3',
+    color: GasTaColors.forest, tint: GasTaColors.white, border: GasTaColors.glassBorderSubtle, active: GasTaColors.forestGlow,
   },
   Driver: {
     icon: 'car-outline', helper: 'For vehicle drivers',
-    color: '#216775', tint: '#EEF6F7', border: '#CBDFE3', active: '#DFEEF1',
+    color: GasTaColors.forest, tint: GasTaColors.white, border: GasTaColors.glassBorderSubtle, active: GasTaColors.forestGlow,
   },
   Operator: {
     icon: 'build-outline', helper: 'Day-to-day operations',
-    color: '#92621D', tint: '#FBF5E9', border: '#EADABD', active: '#F5EACC',
+    color: GasTaColors.forest, tint: GasTaColors.white, border: GasTaColors.glassBorderSubtle, active: GasTaColors.forestGlow,
   },
   Viewer: {
     icon: 'eye-outline', helper: 'View information only',
-    color: '#695581', tint: '#F4F1F8', border: '#DDD4E8', active: '#EAE3F2',
+    color: GasTaColors.forest, tint: GasTaColors.white, border: GasTaColors.glassBorderSubtle, active: GasTaColors.forestGlow,
   },
 } satisfies Record<VehicleShareRole, {
   icon: ComponentProps<typeof Ionicons>['name'];
@@ -322,6 +322,9 @@ export default function VehicleSharePanel({
       }
 
       setLookedUpUser(profile);
+      // An exact email lookup returns one account. Keep it selected so choosing
+      // a role is sufficient to enable Give access; no hidden extra tap.
+      setSelectedUserId(profile.id);
       setEmail(normalizedEmail);
 
       if (profile.id === ownerId) {
@@ -963,8 +966,8 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 50,
     borderRadius: GasTaRadius.sm + GasTaSpacing.xs,
-    backgroundColor: '#A34F3F',
-    borderColor: '#A34F3F',
+    backgroundColor: palette.danger,
+    borderColor: palette.danger,
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -977,7 +980,7 @@ const styles = StyleSheet.create({
   },
   accessResultBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(1, 48, 25, 0.42)',
+    backgroundColor: 'rgba(25, 45, 66, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: GasTaSpacing.lg,
@@ -985,7 +988,7 @@ const styles = StyleSheet.create({
   accessResultCard: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#FCFEFC',
+    backgroundColor: GasTaColors.white,
     borderRadius: GasTaRadius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: GasTaColors.forestBorder,
@@ -998,25 +1001,28 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   accessResultCardError: {
-    backgroundColor: '#FFFDFA',
-    borderColor: ROLE_VISUALS.Operator.border,
+    backgroundColor: GasTaColors.white,
+    borderColor: palette.warning,
   },
   accessResultIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: GasTaColors.forestGlow,
     marginBottom: GasTaSpacing.md,
   },
   accessResultIconError: {
-    backgroundColor: ROLE_VISUALS.Operator.active,
+    backgroundColor: palette.warningSoft,
   },
   accessResultTitle: {
     ...typeScale.pageTitle,
     color: GasTaColors.forestDark,
     textAlign: 'center',
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
   },
   accessResultMessage: {
     fontSize: 14,
@@ -1066,6 +1072,9 @@ const styles = StyleSheet.create({
     ...typeScale.sectionHeading,
     color: GasTaColors.forestDark,
     marginBottom: GasTaSpacing.xs,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600',
   },
   panelDescription: {
     fontSize: 13,
@@ -1083,8 +1092,8 @@ const styles = StyleSheet.create({
   panelHeaderIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: GasTaColors.white,
+    borderRadius: 12,
+    backgroundColor: GasTaColors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1114,10 +1123,10 @@ const styles = StyleSheet.create({
   },
   lookupCard: {
     borderWidth: 1,
-    borderColor: GasTaColors.forestBorder,
-    backgroundColor: ROLE_VISUALS.Member.tint,
-    borderRadius: GasTaRadius.md,
-    padding: GasTaSpacing.md,
+    borderColor: GasTaColors.glassBorderSubtle,
+    backgroundColor: GasTaColors.cream,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: GasTaSpacing.md,
   },
   lookupCardFocused: {
@@ -1174,21 +1183,21 @@ const styles = StyleSheet.create({
     flexBasis: '45%',
     flexGrow: 1,
     minWidth: 0,
-    minHeight: 80,
+    minHeight: 76,
     alignItems: 'stretch',
     gap: GasTaSpacing.xs,
-    padding: GasTaSpacing.sm + GasTaSpacing.xs / 2,
+    padding: 12,
     borderWidth: 1,
-    borderRadius: GasTaRadius.sm + GasTaSpacing.xs / 2,
+    borderRadius: 12,
     borderColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.white,
   },
   roleOptionSelected: {
     shadowColor: GasTaColors.forest,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0,
     shadowRadius: 4,
-    elevation: 1,
+    elevation: 0,
   },
   roleOptionHeader: {
     flexDirection: 'row',
@@ -1379,7 +1388,7 @@ const styles = StyleSheet.create({
   },
   rowMenuBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(1, 48, 25, 0.28)',
+    backgroundColor: 'rgba(25, 45, 66, 0.32)',
   },
   rowMenuWrap: {
     flex: 1,

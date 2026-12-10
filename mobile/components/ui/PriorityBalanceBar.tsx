@@ -248,7 +248,7 @@ export default function PriorityBalanceBar({
       </View>
 
       <Text style={[styles.weightSummary, dark && styles.endLabelDark]}>
-        Fuel cost {savingsPercent}% · Travel time {timePercent}%
+        Travel cost {savingsPercent}% · Travel time {timePercent}%
       </Text>
       {estimatedCost != null || estimatedTimeMinutes != null ? <View style={styles.outcomeRow}>
         <View style={[styles.outcomeCard, dark && styles.outcomeCardDark]}>

@@ -7,19 +7,20 @@ import FuelTypeBadge from '@/components/ui/FuelTypeBadge';
 import { GasTaColors as C, colors, palette, radii, spacing } from '@/constants/Theme';
 import { VERIFY_CONFIRMATIONS_REQUIRED } from '@/constants/communityReports';
 import { formatCurrency, formatDate, formatRelativeReportAge } from '@/lib/format';
-import { isHistoricalCommunityReport, type PendingCommunityReport } from '@/lib/services/communityReports';
+import { isExpiredCommunityReport, isHistoricalCommunityReport, type PendingCommunityReport } from '@/lib/services/communityReports';
 
 export default function CommunityReportCard({ report, own = false, awaiting = false, action }: {
   report: PendingCommunityReport; own?: boolean; awaiting?: boolean; action?: ReactNode;
 }) {
+  const expired = isExpiredCommunityReport(report);
   const historical = report.status === 'verified' && isHistoricalCommunityReport(report);
-  const warning = report.status === 'needs_review' || report.status === 'pending';
+  const warning = !expired && (report.status === 'needs_review' || report.status === 'pending');
   const rejected = report.status === 'rejected';
-  const label = report.status === 'verified' ? historical ? 'Verified · Historical' : 'Verified'
+  const label = expired && report.status !== 'verified' ? 'Expired' : report.status === 'verified' ? historical ? 'Verified · Historical' : 'Verified'
     : report.status === 'needs_review' ? 'Needs review' : rejected ? 'Rejected'
     : awaiting ? 'Needs confirmation' : 'Pending';
-  const tint = rejected ? palette.dangerSoft : warning ? colors.warningSoft : historical ? C.creamDark : C.forestGlow;
-  const ink = rejected ? C.error : warning ? colors.warning : historical ? C.forestMuted : C.forest;
+  const tint = rejected ? palette.dangerSoft : warning ? colors.warningSoft : (historical || expired) ? C.creamDark : C.forestGlow;
+  const ink = rejected ? C.error : warning ? colors.warning : (historical || expired) ? C.forestMuted : C.forest;
   return <View testID="fuel-community-card" style={styles.card}>
     <View style={styles.header}>
       <BrandMark brand={report.station?.brand_label || report.station?.oil_company?.name} slug={report.station?.oil_company?.slug} stationName={report.station?.name} size="sm" />
@@ -32,8 +33,9 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
       <View style={[styles.status, { backgroundColor: tint }]}><Ionicons name={report.status === 'verified' ? 'shield-checkmark-outline' : 'time-outline'} size={12} color={ink} /><Text style={[styles.statusText, { color: ink }]}>{label}</Text></View>
     </View>
     <Text style={styles.meta}>{report.confirmation_count} {report.status === 'pending' ? `/ ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations` : `confirmation${report.confirmation_count === 1 ? '' : 's'}`} · {formatRelativeReportAge(report.created_at)}{historical ? ` · ${formatDate(report.created_at)}` : ''}</Text>
-    {report.status === 'pending' ? <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, report.confirmation_count / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View> : null}
+    {report.status === 'pending' && !expired ? <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, report.confirmation_count / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View> : null}
     {report.station?.address ? <View style={styles.address}><Ionicons name="location-outline" size={13} color={C.forestMuted} /><Text style={[styles.meta, styles.copy]}>{report.station.address}</Text></View> : null}
+    {expired ? <Text style={styles.meta}>Historical observation · no longer used for current prices.</Text> : report.expires_at ? <Text style={styles.meta}>Valid until {formatDate(report.expires_at)} · may end sooner with a newer DOE week.</Text> : null}
     {action}
   </View>;
 }

@@ -10,10 +10,11 @@ import { GasTaColors } from '@/constants/Theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const capturedCallbackUrl = typeof window !== 'undefined' ? window.location.href : null;
+const capturedCallbackUrl = Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+  ? window.location.href : null;
 
 function hasLocalPkceVerifier() {
-  if (typeof window === 'undefined') {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return true;
   }
 
@@ -112,9 +113,11 @@ export default function AuthCallbackScreen() {
         return;
       }
 
+      const callbackBase = Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+        ? `${window.location.origin}/auth/callback`
+        : Linking.createURL('auth/callback');
       const hrefFromParams = searchCode
-        ? `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost'}/auth/callback?code=${encodeURIComponent(searchCode)}`
-        : null;
+        ? `${callbackBase}?code=${encodeURIComponent(searchCode)}` : null;
       const href =
         hrefFromParams ??
         capturedCallbackUrl ??

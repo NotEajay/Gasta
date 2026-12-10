@@ -1,8 +1,11 @@
 import { formatPeso } from '@/lib/format';
 import type { VehicleBudgetRow } from '@/lib/services/budgetAnalytics';
-import type { FuelBudget } from '@/types';
+import { weekLabel } from '@/lib/budgetPeriod';
+import type { FuelBudget, WeeklyFuelBudget } from '@/types';
 
 export interface InsightMonth {
+  /** Present for weekly history; monthly consumers retain their existing shape. */
+  weekStart?: string;
   year: number;
   month: number;
   period: 'complete' | 'current' | 'future';
@@ -10,11 +13,12 @@ export interface InsightMonth {
   actualSpend: number | null;
   refillCount: number | null;
   vehicles: VehicleBudgetRow[];
-  budget: FuelBudget | null;
+  budget: FuelBudget | WeeklyFuelBudget | null;
   budgetAvailable: boolean;
 }
 
 export interface FuelInsight {
+  weekStart?: string;
   key: 'spending' | 'budget' | 'vehicle';
   label: string;
   title: string;
@@ -47,26 +51,33 @@ export function recentMonths(year: number, month: number, count: number) {
   });
 }
 
+export function insightPeriodLabel(entry: Pick<InsightMonth, 'year' | 'month' | 'weekStart'>, full = false): string {
+  return entry.weekStart ? weekLabel(entry.weekStart)
+    : full ? monthRange(entry.year, entry.month) : monthLabel(entry.year, entry.month);
+}
+
 /** Explanations of recorded amounts only. Never projections or claimed savings. */
 export function buildFuelInsights(months: InsightMonth[]): FuelInsight[] {
   const current = months[0];
   if (!current) return [];
+  const weekly = Boolean(current.weekStart);
+  const unit = weekly ? 'week' : 'month';
   const completed = months.filter((entry) => entry.period === 'complete');
   const [latest, earlier] = completed;
-  const selectedPeriod = `${monthRange(current.year, current.month)}${current.period === 'current' ? ' · so far' : ''}`;
-  const base = { year: current.year, month: current.month };
+  const selectedPeriod = `${insightPeriodLabel(current, true)}${current.period === 'current' ? ' · so far' : ''}`;
+  const base = { year: current.year, month: current.month, ...(current.weekStart ? { weekStart: current.weekStart } : {}) };
   let spending: FuelInsight = {
     ...base, key: 'spending', label: 'Spending change', title: 'Not enough history yet',
-    detail: 'Record refills in two completed months to see a comparison.',
-    period: 'Completed months only', tone: 'neutral',
+    detail: `Record refills in two completed ${unit}s to see a comparison.`,
+    period: `Completed ${unit}s only`, tone: 'neutral',
   };
 
   if (latest && earlier) {
-    spending = { ...spending, year: latest.year, month: latest.month,
-      period: `${monthRange(latest.year, latest.month)} vs ${monthRange(earlier.year, earlier.month)}` };
+    spending = { ...spending, year: latest.year, month: latest.month, ...(latest.weekStart ? { weekStart: latest.weekStart } : {}),
+      period: `${insightPeriodLabel(latest, true)} vs ${insightPeriodLabel(earlier, true)}` };
     if (!latest.available || !earlier.available) {
       spending.title = 'Comparison unavailable';
-      spending.detail = 'We could not load both months. Try again to compare your spending.';
+      spending.detail = `We could not load both ${unit}s. Try again to compare your spending.`;
     } else if ((latest.refillCount ?? 0) > 0 && (earlier.refillCount ?? 0) > 0 &&
       latest.actualSpend != null && earlier.actualSpend != null) {
       const delta = Math.round((latest.actualSpend - earlier.actualSpend) * 100) / 100;
@@ -78,20 +89,20 @@ export function buildFuelInsights(months: InsightMonth[]): FuelInsight[] {
       spending.detail = `${formatPeso(latest.actualSpend)} vs ${formatPeso(earlier.actualSpend)} in accepted refill expenses.`;
       spending.tone = delta < 0 ? 'positive' : 'neutral';
     } else if ((latest.refillCount ?? 0) === 0) {
-      spending.title = `No refills recorded in ${monthLabel(latest.year, latest.month)}`;
+      spending.title = `No refills recorded in ${insightPeriodLabel(latest)}`;
       spending.detail = 'There is not enough recorded activity to describe a spending trend.';
     }
   }
 
   let budget: FuelInsight = {
     ...base, key: 'budget', label: 'Budget status', title: 'No budget set',
-    detail: 'Set a monthly budget in Budget to see how your recorded spending compares.',
+    detail: `Set a ${weekly ? 'weekly' : 'monthly'} budget in Budget to see how your recorded spending compares.`,
     period: selectedPeriod, tone: 'neutral',
   };
   const limit = current.budget?.limit_amount;
   if (!current.available || !current.budgetAvailable) {
     budget.title = 'Budget status unavailable';
-    budget.detail = 'We could not load the figures needed to check this month.';
+    budget.detail = `We could not load the figures needed to check this ${unit}.`;
   } else if (limit != null && Number.isFinite(limit) && limit > 0 && current.actualSpend != null) {
     const spend = current.actualSpend;
     const percent = spend / limit * 100;

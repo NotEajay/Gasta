@@ -1,12 +1,15 @@
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform } from 'react-native';
+import { useEffect } from 'react';
 import { Redirect, Stack, useSegments, type Href } from 'expo-router';
 
 import { AuthProvider, useAuth } from '@/context/AuthProvider';
-import { GasTaColors } from '@/constants/Theme';
+import BrandSplash from '@/components/ui/BrandSplash';
+import BudgetThresholdAlert from '@/components/BudgetThresholdAlert';
+import { requestInitialLocationPermission } from '@/lib/services/location';
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { session, isLoading, canAccessApp } = useAuth();
-  const segments = useSegments();
+  const segments: readonly string[] = useSegments();
   const root = segments[0] as string | undefined;
   const inTabs = root === '(tabs)';
   const inAuthGroup = root === '(auth)';
@@ -21,6 +24,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // spins React Navigation's state sync ("maximum update depth exceeded").
   const isAppSurface = inTabs || onSharedVehicle || inAdmin || inOAuthCallback;
   const isAuthenticated = Boolean(session && canAccessApp);
+  useEffect(() => {
+    if (Platform.OS !== 'web' && !isLoading && isAuthenticated && inTabs) {
+      void requestInitialLocationPermission();
+    }
+  }, [isAuthenticated, isLoading, inTabs]);
 
   // Static web export must be able to render the public landing document while
   // the initial session resolves. Native index and every non-root route retain
@@ -30,11 +38,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       return children;
     }
 
-    return (
-      <View style={styles.boot}>
-        <ActivityIndicator color={GasTaColors.forest} size="large" />
-      </View>
-    );
+    return <BrandSplash />;
   }
 
   // Signed-in users always land in the main app from public/auth/stray routes.
@@ -73,19 +77,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-const styles = StyleSheet.create({
-  boot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: GasTaColors.cream,
-  },
-});
-
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <AuthGate>{children}</AuthGate>
+      <AuthGate>{children}<BudgetThresholdAlert /></AuthGate>
     </AuthProvider>
   );
 }

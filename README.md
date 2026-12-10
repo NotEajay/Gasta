@@ -1,80 +1,33 @@
-# GasTa — Transportation Cost Decision Support System
+# GasTa — fuel prices and trip cost optimization
 
-Bachelor's IT capstone project for fuel price monitoring and trip cost optimization in the Philippines.
+Philippine fuel-price monitoring, station reporting, trip comparisons, vehicles/refill sharing and personal fuel budgets. The current Expo app supplies Android, iOS and static web from mobile/; it has five main tabs and a header profile menu. The dashboard also shows Philippine Star fuel news, with safe publisher links and independently refreshed updates.
 
-**Authoritative spec:** [docs/PROJECT_CONTEXT.md](./docs/PROJECT_CONTEXT.md)
+See [current project context](docs/PROJECT_CONTEXT.md) for supported behavior, price sources, verification, fare limits and the online-first test-release scope.
 
-## Repository layout
+## Development
 
-```
-mobile/     React Native + Expo app (Android target)
-web/        Next.js web mirror (fuel prices + trip optimizer)
-supabase/   Postgres schema, migrations, and RLS policies
-etl/        Python pipeline for DOE weekly PDF bulletins
-docs/       Project context and manuscript-aligned documentation
-```
+Install Node.js 22+ and run npm install at the root. Configure the public Supabase/Maps values in mobile/.env, then run npm start --prefix mobile. Use the [mobile guide](mobile/README.md) for app setup and the [ETL guide](etl/README.md) for DOE ingestion.
 
-## Modules (priority order)
+Fresh local database setup requires a supported Supabase runtime: supabase start followed by supabase db reset. Historical migration filenames were normalized without changing their SQL; see [migration history](docs/MIGRATION_HISTORY.md). Existing hosted projects receive incremental patches only, never a bootstrap replay or reset.
 
-1. **Fuel Price Monitoring** — DOE weekly bulletin trends, company comparison, community reporting (planned)
-2. **Trip Cost Optimizer** — SAW engine (fuel cost, travel time); uses vehicle last-refill price
-3. **Vehicle Profile Management** — catalog-backed vehicles with last-refill price
-4. **Personal Fuel Budget Planner** — monthly limits with alerts
+## Verification and testing build
 
-## Quick start
+- npm run typecheck --prefix mobile
+- node --test mobile/tests/*.test.cjs
+- npm run test:db
+- From etl/: python -m pytest -q
+- node scripts/build-android-local.mjs builds a testing APK in an isolated temporary project when Android Studio/SDK are installed.
 
-**Prerequisites:** [Docker Desktop](https://docs.docker.com/desktop/) (running), [Supabase CLI](https://supabase.com/docs/guides/cli), Node.js 18+.
+EAS cloud builds require access to the configured eajay project and its public preview environment values. Local builds preserve that project identity. Android testing APKs use a testing signature; production/store builds must retain the established signing credentials. Actual device login, permissions, maps and multi-user flows still require installation tests.
 
-```bash
-./scripts/setup.sh    # starts Supabase, applies migrations, writes mobile/.env
-cd mobile && npm run android
-```
+Audit evidence and follow-up results are in reports/. Server-only Supabase and Google keys belong in ETL/Edge Function configuration, never the client build.
 
-Or manually:
-
-```bash
-supabase start && supabase db reset
-cp mobile/.env.example mobile/.env   # paste URL + anon key from: supabase status
-cd mobile && npm install && npm run android
-```
-
-### Web mirror
-
-```bash
-cd web && npm install
-cp .env.example .env.local   # same Supabase URL + anon key as mobile/.env
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) — routes: `/prices`, `/trip`.
-
-### ETL
-
-See [etl/README.md](./etl/README.md) for the DOE PDF parsing pipeline and weekly automation.
-
-### Existing Supabase cloud project
-
-If the database was created before the last-refill migration, run once in **SQL Editor**:
-
-```sql
-alter table public.vehicles
-  add column if not exists last_refill_price numeric(8, 2) check (last_refill_price > 0),
-  add column if not exists last_refill_at timestamptz;
-```
-
-Or apply `supabase/migrations/20240812000003_vehicle_last_refill.sql`.
-
-## Scope constraints
-
-- **Platforms:** React Native + Expo (mobile); Next.js web mirror (`web/`)
-- **Fuel data:** DOE weekly bulletins (5 regions, 7 fuel types) plus community reports with verification (planned)
-- **Trips:** user-input distance + vehicle profile; no GPS tracking
-- **SAW:** two criteria only (fuel cost, travel time); trip fuel cost uses **last-refill price**, not DOE bulletin price
-- **Backend:** Supabase (Postgres + Auth + RLS)
-
-## Documentation
-
-- [docs/PROJECT_CONTEXT.md](./docs/PROJECT_CONTEXT.md) — authoritative scope spec
-- [mobile/README.md](./mobile/README.md) — app development guide
-- [mobile/AGENTS.md](./mobile/AGENTS.md) — conventions for AI assistants and contributors
-- [PARTNER_SETUP.md](./PARTNER_SETUP.md) — clone and run guide for teammates
+The corrected December 2 testing build is version 1.0.5 (Android build 6), available
+at `artifacts/gasta-internal-android-arm64-v1.0.5.apk`; the unversioned APK path also
+contains this version. It updates the prior testing APK with the same signature.
+Version 1.0.4 is withdrawn because its JavaScript bundle retained older screens.
+The local build helper now isolates Metro's cache and verifies bundled sources
+and packaged bytes before publishing an APK.
+See [the original device-test report](reports/device-test-fixes-2026-12-01/device-test-fixes.html) and [the current UI/release evidence](reports/android-ui-fixes-2026-12-01)
+for the native icon, foreground permission, Near me, dashboard loading and live
+Places/Routes checks.

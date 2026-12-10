@@ -152,6 +152,7 @@ export function monthName(month: number): string {
 export function transportModeLabel(code: string): string {
   const labels: Record<string, string> = {
     OWN_VEHICLE: 'Own Vehicle',
+    COMMUTING: 'Commuting',
     JEEPNEY: 'Jeepney',
     TRICYCLE: 'Tricycle',
     RIDE_HAILING: 'Ride-hailing',

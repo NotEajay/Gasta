@@ -136,7 +136,7 @@ export default function RefillSplitDraftSheet({
     <Modal animationType="slide" onRequestClose={result ? onDismissResult : onCancel} transparent visible={visible} onDismiss={onDismiss}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={s.sheetWrap}>
+        style={[s.sheetWrap, styles.draftBackdrop]}>
         <View style={s.sheet}>
           <View style={s.head}>
             <View style={s.titles}>
@@ -250,6 +250,7 @@ export default function RefillSplitDraftSheet({
 }
 
 const styles = StyleSheet.create({
+  draftBackdrop: { backgroundColor: 'rgba(25, 45, 66, 0.42)' },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   recoveryBtn: { marginBottom: spacing.sm },
 });

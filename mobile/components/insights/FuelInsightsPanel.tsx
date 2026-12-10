@@ -5,14 +5,18 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/Themed';
 import { colors, radii, spacing, typeScale } from '@/constants/Theme';
-import { buildFuelInsights, monthLabel, type FuelInsight, type InsightMonth } from '@/lib/fuelInsights';
+import { buildFuelInsights, monthLabel, insightPeriodLabel, type FuelInsight, type InsightMonth } from '@/lib/fuelInsights';
+import type { BudgetFrequency } from '@/lib/budgetPeriod';
 import { formatPeso } from '@/lib/format';
-import { fetchFuelInsightHistory } from '@/lib/services/fuelInsights';
+import { fetchFuelInsightHistory, fetchWeeklyFuelInsightHistory } from '@/lib/services/fuelInsights';
 
 type Props = {
   userId: string;
   year: number;
   month: number;
+  frequency?: BudgetFrequency;
+  weekStart?: string;
+  onSelectWeek?: (start: string) => void;
   mode?: 'summary' | 'history';
   compact?: boolean;
   highlight?: boolean;
@@ -26,9 +30,9 @@ const ICONS = {
 } as const;
 
 export default function FuelInsightsPanel({
-  userId, year, month, mode = 'summary', compact = false, highlight = false, refreshKey = 0, onViewHistory, onSelectMonth,
+  userId, year, month, frequency = 'monthly', weekStart, onSelectWeek, mode = 'summary', compact = false, highlight = false, refreshKey = 0, onViewHistory, onSelectMonth,
 }: Props) {
-  const ownerKey = `${userId}:${year}:${month}:${mode}:${refreshKey}`;
+  const ownerKey = `${userId}:${frequency}:${weekStart ?? ""}:${year}:${month}:${mode}:${refreshKey}`;
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{ key: string; loading: boolean; months: InsightMonth[] }>({
     key: '', loading: true, months: [],
@@ -37,11 +41,14 @@ export default function FuelInsightsPanel({
   useFocusEffect(useCallback(() => {
     let active = true;
     setState({ key: ownerKey, loading: true, months: [] });
-    void fetchFuelInsightHistory(userId, year, month, mode === 'summary' ? 3 : 6)
+    const request = frequency === 'weekly'
+      ? weekStart ? fetchWeeklyFuelInsightHistory(userId, weekStart, mode === 'summary' ? 3 : 6) : Promise.reject(new Error('Choose a week.'))
+      : fetchFuelInsightHistory(userId, year, month, mode === 'summary' ? 3 : 6);
+    void request
       .then((months) => { if (active) setState({ key: ownerKey, loading: false, months }); })
       .catch(() => { if (active) setState({ key: ownerKey, loading: false, months: [] }); });
     return () => { active = false; };
-  }, [ownerKey, userId, year, month, mode, revision]));
+  }, [ownerKey, userId, year, month, mode, revision, frequency, weekStart]));
 
   // Never render a previous account's figures during a user/period change.
   const loading = state.key !== ownerKey || state.loading;
@@ -50,6 +57,7 @@ export default function FuelInsightsPanel({
   const unavailable = !loading && (months.length === 0 || months.some((entry) => !entry.available || !entry.budgetAvailable));
   const maxSpend = Math.max(1, ...months.filter((entry) => entry.available).map((entry) => entry.actualSpend ?? 0));
   const detailed = mode === 'history';
+  const weekly = frequency === 'weekly';
 
   function insightRow(item: FuelInsight) {
     const tone = item.tone === 'caution' ? colors.warning : item.tone === 'positive' ? colors.success : colors.primary;
@@ -77,7 +85,7 @@ export default function FuelInsightsPanel({
     const hasHistory = months.some((entry) => entry.available && (entry.refillCount ?? 0) > 0);
     const hasReadableMonth = months.some((entry) => entry.available);
     const comparison = months.filter((entry) => entry.period === 'complete').slice(0, 2)
-      .map((entry) => monthLabel(entry.year, entry.month)).join(' / ');
+      .map((entry) => insightPeriodLabel(entry)).join(' / ');
     return (
       <View testID="fuel-insights-summary" style={styles.compactSection}>
         <View style={styles.headingRow}>
@@ -120,7 +128,7 @@ export default function FuelInsightsPanel({
       <View style={styles.headingRow}>
         <View style={styles.copy}>
           <Text accessibilityRole="header" style={styles.heading}>{detailed ? 'Your fuel history' : 'Your fuel insights'}</Text>
-          <Text style={styles.description}>{detailed ? 'Six months of recorded refill spending.' : 'A clearer picture of your recorded spending.'}</Text>
+          <Text style={styles.description}>{detailed ? `Six ${weekly ? 'weeks' : 'months'} of recorded refill spending.` : 'A clearer picture of your recorded spending.'}</Text>
         </View>
         {!detailed && onViewHistory ? (
           <Pressable accessibilityRole="button" accessibilityLabel="View fuel insight history"
@@ -152,18 +160,18 @@ export default function FuelInsightsPanel({
         )}
 
         {detailed ? <View style={styles.history}>
-          <Text accessibilityRole="header" style={styles.heading}>Monthly spending</Text>
-          <Text style={styles.description}>Tap a month to open its Budget overview.</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{weekly ? 'Weekly spending' : 'Monthly spending'}</Text>
+          <Text style={styles.description}>Tap a {weekly ? 'week' : 'month'} to open its Budget overview.</Text>
           {[...months].reverse().map((entry) => {
-            const label = monthLabel(entry.year, entry.month);
+            const label = insightPeriodLabel(entry);
             const known = entry.available && entry.period !== 'future';
-            const amount = known ? formatPeso(entry.actualSpend!) : entry.period === 'future' ? 'Future month' : 'Unavailable';
+            const amount = known ? formatPeso(entry.actualSpend!) : entry.period === 'future' ? `Future ${weekly ? 'week' : 'month'}` : 'Unavailable';
             const count = entry.refillCount ?? 0;
             const budget = entry.budget;
             return (
-              <Pressable key={`${entry.year}-${entry.month}`} accessibilityRole="button"
+              <Pressable key={entry.weekStart ?? `${entry.year}-${entry.month}`} accessibilityRole="button"
                 accessibilityLabel={`View budget for ${label}. ${amount}${entry.period === 'current' ? ', so far' : ''}.`}
-                onPress={() => onSelectMonth?.(entry.year, entry.month)}
+                onPress={() => entry.weekStart ? onSelectWeek?.(entry.weekStart) : onSelectMonth?.(entry.year, entry.month)}
                 style={({ pressed }) => [styles.month, pressed && styles.pressed]}>
                 <View style={styles.monthHeading}>
                   <Text style={styles.monthLabel}>{label}{entry.period === 'current' ? ' · so far' : ''}</Text>
@@ -172,6 +180,7 @@ export default function FuelInsightsPanel({
                 {known ? <>
                   <View style={styles.track} accessibilityRole="progressbar"
                     accessibilityLabel={`${label}: ${formatPeso(entry.actualSpend!)} recorded spending`}
+                    aria-valuemin={0} aria-valuemax={maxSpend} aria-valuenow={entry.actualSpend!}
                     accessibilityValue={{ min: 0, max: maxSpend, now: entry.actualSpend! }}>
                     <View style={[styles.bar, { width: `${Math.min(100, entry.actualSpend! / maxSpend * 100)}%`,
                       backgroundColor: entry.period === 'current' ? colors.primary : colors.navy }]} />
@@ -183,7 +192,7 @@ export default function FuelInsightsPanel({
             );
           })}
         </View> : null}
-        <Text style={styles.footnote}>{detailed ? 'Only your accepted shares of non-voided refills count. Months use recorded refill dates (UTC). A month with no recorded refills does not prove no spending occurred.' : 'Based on your accepted refill expenses. Trip cost estimates are separate.'}</Text>
+        <Text style={styles.footnote}>{detailed ? `Only your accepted shares of non-voided refills count. ${weekly ? 'Weeks' : 'Months'} use recorded refill dates (UTC). A ${weekly ? 'week' : 'month'} with no recorded refills does not prove no spending occurred.` : 'Based on your accepted refill expenses. Trip cost estimates are separate.'}</Text>
       </>}
     </View>
   );

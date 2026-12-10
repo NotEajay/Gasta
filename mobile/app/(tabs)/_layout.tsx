@@ -17,7 +17,7 @@ import AppBackground from '@/components/ui/AppBackground';
 import BrandWordmark from '@/components/ui/BrandWordmark';
 import { HomeColors } from '@/constants/home';
 import { tabConfig } from '@/constants/moduleColors';
-import { GasTaColors, radii, spacing } from '@/constants/Theme';
+import { GasTaColors, spacing } from '@/constants/Theme';
 import { TabBarVisibilityProvider, type TabScrollEvent } from '@/context/TabBarVisibility';
 import { useResponsive } from '@/hooks/useResponsive';
 
@@ -31,12 +31,12 @@ function TabCanvas({ children }: { children: ReactNode }) {
  * Floating nav bar metrics. Declared once so the bar geometry and the content
  * inset that keeps screens scrollable above it can never drift apart.
  */
-const NAV_BAR_HEIGHT = 74;
-const NAV_BAR_RADIUS = radii.lg;
-const NAV_BAR_SIDE_MARGIN = 12;
+const NAV_BAR_HEIGHT = 68;
+const NAV_BAR_RADIUS = 20;
+const NAV_BAR_SIDE_MARGIN = 16;
 const NAV_BAR_BOTTOM_GAP = 10;
-const NAV_ICON_SIZE = 23;
-const NAV_ICON_CHIP = 40;
+const NAV_ICON_SIZE = 22;
+const NAV_ICON_CHIP = 44;
 
 /**
  * Bottom clearance a screen's own scroll content must reserve so its last row can
@@ -57,23 +57,11 @@ const tabIconNames = {
   trip: { active: 'navigate', inactive: 'navigate-outline' },
   vehicles: { active: 'car', inactive: 'car-outline' },
   budget: { active: 'wallet', inactive: 'wallet-outline' },
-  profile: { active: 'person', inactive: 'person-outline' },
 } as const;
 
 type TabIconKey = keyof typeof tabIconNames;
 
-/**
- * Desktop navigation.
- *
- * The phone keeps the floating bottom bar. A browser gets a slim "dock": a
- * floating forest capsule pinned to the left edge, vertically centred, with
- * icon-only destinations and labels that appear on hover. It is deliberately
- * not a full-height admin sidebar -- the page keeps the cream canvas and the
- * rail only borrows as much width as the icons need.
- *
- * `path` is the URL pathname expo-router reports (group segments are omitted);
- * `href` is the router target, which still needs the `(tabs)` group.
- */
+/** Compact desktop rail; route paths omit the Expo group segment. */
 const DESKTOP_NAV = [
   {
     label: 'Home',
@@ -119,8 +107,8 @@ const DESKTOP_NAV = [
   },
 ] as const;
 
-/** Inactive destinations: bright enough to read, quieter than the active tile. */
-const RAIL_INACTIVE = 'rgba(248, 240, 229, 0.86)';
+/** Supporting destinations stay muted beside the active blue tile. */
+const RAIL_INACTIVE = GasTaColors.textMuted;
 
 function DesktopRail() {
   const router = useRouter();
@@ -155,9 +143,9 @@ function DesktopRail() {
                   pressed && styles.railItemPressed,
                 ]}>
                 <Ionicons
-                  name={active ? item.activeIcon : item.icon}
+                  name={item.icon}
                   size={19}
-                  color={active ? GasTaColors.forestDark : RAIL_INACTIVE}
+                  color={active ? GasTaColors.white : RAIL_INACTIVE}
                 />
                 <Text
                   numberOfLines={1}
@@ -182,7 +170,7 @@ function TabIcon({
   focused: boolean;
   color: ColorValue;
 }) {
-  const iconName = focused ? tabIconNames[name].active : tabIconNames[name].inactive;
+  const iconName = tabIconNames[name].inactive;
 
   return (
     <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
@@ -307,7 +295,7 @@ export default function TabLayout() {
         // is applied exactly once, via `bottom` above.
         paddingTop: 0,
         paddingBottom: 0,
-        paddingHorizontal: 0,
+        paddingHorizontal: 6,
         opacity: navBarVisibility,
         transform: [
           {
@@ -374,7 +362,9 @@ export default function TabLayout() {
           {showRail ? <DesktopRail /> : null}
           <SafeAreaView edges={showRail ? [] : ['top']} style={styles.fill}>
           <Tabs
-            activityEnabled
+            // Browser tab detachment already hides inactive scenes. React
+            // Activity can retain a hidden ancestor after nested trip navigation.
+            activityEnabled={Platform.OS !== 'web'}
             // Detach inactive screens so prior tabs cannot remain visible
             // underneath the focused cream/transparent scene (esp. on web).
             detachInactiveScreens
@@ -385,6 +375,7 @@ export default function TabLayout() {
               tabBarActiveTintColor: HomeColors.primary,
               tabBarInactiveTintColor: HomeColors.muted,
               tabBarItemStyle: styles.tabBarItem,
+              tabBarLabelPosition: 'below-icon',
               tabBarStyle: (showRail ? styles.tabBarHidden : tabBarStyle) as unknown as ViewStyle,
               tabBarLabel: ({ children, color, focused }) => (
                 <TabLabel color={color} focused={focused}>
@@ -461,9 +452,10 @@ export default function TabLayout() {
               name="profile"
               options={{
                 title: tabConfig.profile.label,
-                tabBarIcon: ({ color, focused }) => (
-                  <TabIcon name="profile" focused={focused} color={typeof color === 'string' ? color : focused ? HomeColors.primary : HomeColors.muted} />
-                ),
+                // Keep Profile navigable from the header. In Expo Router 58,
+                // href: null marks the route hidden and redirects navigation.
+                tabBarButton: () => null,
+                tabBarItemStyle: { display: 'none' },
               }}
             />
           </Tabs>
@@ -484,11 +476,7 @@ const styles = StyleSheet.create({
   tabBarHidden: {
     display: 'none',
   },
-  /**
-   * The dock reserves a narrow gutter, then floats a forest capsule in the
-   * middle of it. Keeping the rail content-height (rather than full-height)
-   * is what stops it reading like an admin sidebar.
-   */
+  /** The compact desktop rail shares the phone bar's surface and icon style. */
   railWrap: {
     width: 116,
     paddingLeft: spacing.md,
@@ -502,9 +490,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 16,
     borderRadius: 26,
-    backgroundColor: GasTaColors.forestDark,
+    backgroundColor: GasTaColors.white,
     borderWidth: 1,
-    borderColor: GasTaColors.forestDark,
+    borderColor: GasTaColors.glassBorderSubtle,
+    shadowColor: GasTaColors.forestDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 3,
   },
   railBrand: {
     width: 44,
@@ -512,13 +505,13 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: GasTaColors.creamLight,
+    backgroundColor: GasTaColors.forestGlow,
   },
   railDivider: {
     width: 26,
     height: 1,
     marginVertical: 10,
-    backgroundColor: 'rgba(215, 225, 236, 0.18)',
+    backgroundColor: GasTaColors.glassBorderSubtle,
   },
   railNav: {
     alignItems: 'center',
@@ -533,7 +526,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   railItemActive: {
-    backgroundColor: GasTaColors.accent,
+    backgroundColor: GasTaColors.forest,
   },
   railItemPressed: {
     opacity: 0.72,
@@ -547,8 +540,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   railLabelActive: {
-    color: GasTaColors.forestDark,
-    fontWeight: '800',
+    color: GasTaColors.white,
+    fontWeight: '600',
   },
 
   /**
@@ -579,27 +572,27 @@ const styles = StyleSheet.create({
     borderColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.white,
     shadowColor: HomeColors.navy,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    elevation: 4,
   },
   tabBarItem: {
-    // Vertical centring only. The 40px chip + 2px label gap + 14px line = 56px
-    // of content in a 70px bar leaves 14px of slack, so 7px should sit above the
-    // icon and 7px below the label. React Navigation's own item padding starts
-    // the group at 5px, which leaves 9px underneath, so nudge it down 2px.
-    paddingTop: 2,
+    minHeight: 48,
+    paddingVertical: 6,
   },
   iconWrap: {
     width: NAV_ICON_CHIP,
-    height: NAV_ICON_CHIP,
-    borderRadius: NAV_ICON_CHIP / 2,
+    height: 30,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconWrapActive: {
-    backgroundColor: GasTaColors.accent,
+    backgroundColor: GasTaColors.forestGlow,
+    borderColor: GasTaColors.forestBorder,
   },
   tabLabel: {
     fontSize: 11,
@@ -610,6 +603,6 @@ const styles = StyleSheet.create({
   },
   tabLabelCompact: { fontSize: 10, letterSpacing: -0.2 },
   tabLabelActive: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

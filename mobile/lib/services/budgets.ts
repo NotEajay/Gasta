@@ -1,5 +1,7 @@
+import { notifyBudgetChange } from '@/lib/budgetAlertEvents';
 import { supabase } from '@/lib/supabase';
 import { fetchMyAcceptedRefillTotal } from '@/lib/services/refillAllocations';
+import { selectedTripFuelCost } from '@/lib/selectedTripFuelCost';
 import type { FuelBudget } from '@/types';
 
 export async function fetchBudgets(userId: string): Promise<FuelBudget[]> {
@@ -23,6 +25,12 @@ export interface UpsertBudgetInput {
 }
 
 export async function upsertBudget(input: UpsertBudgetInput): Promise<FuelBudget> {
+  if (!input.userId || !Number.isInteger(input.year) || input.year < 2020 || input.year > 2100 ||
+    !Number.isInteger(input.month) || input.month < 1 || input.month > 12 ||
+    !Number.isFinite(input.limitAmount) || input.limitAmount <= 0 ||
+    !Number.isInteger(input.alertThresholdPercent) || input.alertThresholdPercent < 1 || input.alertThresholdPercent > 100) {
+    throw new Error('Choose a valid month, positive budget, and alert percentage between 1 and 100.');
+  }
   const { data, error } = await supabase
     .from('fuel_budgets')
     .upsert(
@@ -39,40 +47,35 @@ export async function upsertBudget(input: UpsertBudgetInput): Promise<FuelBudget
     .single();
 
   if (error) throw error;
+  notifyBudgetChange();
   return data;
 }
 
 export async function deleteBudget(budgetId: string): Promise<void> {
   const { error } = await supabase.from('fuel_budgets').delete().eq('id', budgetId);
   if (error) throw error;
+  notifyBudgetChange();
 }
 
-/** Estimate spent amount from trip history (trip_records) in the same month — own-vehicle fuel cost only. */
+/** Informational estimate from saved private-vehicle recommendations, never actual spending. */
 export async function estimateMonthlyFuelSpend(
   userId: string,
   year: number,
   month: number
 ): Promise<number> {
-  const start = new Date(year, month - 1, 1).toISOString();
-  const end = new Date(year, month, 1).toISOString();
+  const start = new Date(Date.UTC(year, month - 1, 1)).toISOString();
+  const end = new Date(Date.UTC(year, month, 1)).toISOString();
 
   const { data, error } = await supabase
     .from('trip_records')
-    .select('mode_evaluations, recommended_mode_code, created_at')
+    .select('mode_evaluations, vehicle_id, recommended_mode_code, created_at')
     .eq('user_id', userId)
     .gte('created_at', start)
     .lt('created_at', end);
 
   if (error) throw error;
 
-  return (data ?? []).reduce((sum, trip) => {
-    const evaluations = trip.mode_evaluations as {
-      modeCode: string;
-      raw: { fuelCost: number };
-    }[];
-    const own = evaluations.find((e) => e.modeCode === 'OWN_VEHICLE');
-    return sum + (own?.raw.fuelCost ?? 0);
-  }, 0);
+  return (data ?? []).reduce((sum, trip) => sum + (selectedTripFuelCost(trip) ?? 0), 0);
 }
 
 export function budgetAlertStatus(
@@ -130,9 +133,8 @@ export class ActualSpendUnavailableError extends Error {
 /**
  * One call for the whole Budget screen.
  *
- * estimateMonthlyFuelSpend is left untouched because the Home dashboard also
- * depends on it, so switching the main figure to actual spending here does not
- * silently change Home.
+ * Home and Budget share this actual-spending calculation. Trip estimates use
+ * the same UTC month boundaries and remain an independent informational value.
  */
 export async function getMonthlyBudgetOverview(
   userId: string,
@@ -149,12 +151,13 @@ export async function getMonthlyBudgetOverview(
     estimateMonthlyFuelSpend(userId, year, month).catch(() => 0),
   ]);
 
+  if (!Number.isFinite(actual) || actual < 0) throw new ActualSpendUnavailableError('Unable to load refill spending.');
   const budget = budgets.find((b) => b.year === year && b.month === month) ?? null;
   const limitAmount = budget?.limit_amount ?? 0;
   const thresholdPercent = budget?.alert_threshold_percent ?? 80;
   const spent = actual;
 
-  const overBy = Math.max(spent - limitAmount, 0);
+  const overBy = budget ? Math.max(spent - limitAmount, 0) : 0;
   const remaining = Math.max(limitAmount - spent, 0);
   const progress = limitAmount > 0 ? Math.min(spent / limitAmount, 1) : 0;
 
@@ -177,8 +180,8 @@ export interface MonthBudgetSummary {
   year: number;
   month: number;
   limitAmount: number;
-  actualRefillSpend: number;
-  status: BudgetStatus;
+  actualRefillSpend: number | null;
+  status: BudgetStatus | null;
 }
 
 export async function fetchMonthBudgetSummaries(
@@ -190,13 +193,14 @@ export async function fetchMonthBudgetSummaries(
 
   return Promise.all(
     budgets.map(async (b) => {
-      const actual = await fetchMyAcceptedRefillTotal(b.year, b.month).catch(() => 0);
+      const value = await fetchMyAcceptedRefillTotal(b.year, b.month).catch(() => null);
+      const actual = value != null && Number.isFinite(value) && value >= 0 ? value : null;
       return {
         year: b.year,
         month: b.month,
         limitAmount: b.limit_amount,
         actualRefillSpend: actual,
-        status: budgetAlertStatus(actual, b.limit_amount, b.alert_threshold_percent),
+        status: actual == null ? null : budgetAlertStatus(actual, b.limit_amount, b.alert_threshold_percent),
       };
     })
   );

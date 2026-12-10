@@ -111,14 +111,15 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: spacing.md },
   heading: {
     color: GasTaColors.forestDark,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '600',
     marginBottom: spacing.sm,
+    lineHeight: 22,
   },
   card: {
     padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: GasTaColors.glassBorderSubtle,
     backgroundColor: GasTaColors.white,
     marginBottom: spacing.sm,
@@ -126,7 +127,7 @@ const styles = StyleSheet.create({
   vehicle: {
     color: GasTaColors.forestDark,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   meta: {
     color: GasTaColors.textSoft,

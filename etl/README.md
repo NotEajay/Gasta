@@ -66,7 +66,7 @@ python run.py discover-region --region visayas   # latest week only
 
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
-| `doe-etl-weekly.yml` | **Tuesday 07:00 PH** (Monday 23:00 UTC, and manual) | `sync-all` |
+| `doe-etl-weekly.yml` | **Daily 07:00 PH** (23:00 UTC, and manual) | `sync-all` |
 | `doe-etl-pending-retry.yml` | **Daily** 06:00 PH (and manual) | `retry-pending` — only PDFs weekly sync could not download; **idle/green** when empty; **fails/red** while a queued PDF is still 403 |
 | `fuel-news-hourly.yml` | Supabase Cron dispatches hourly at :00, with manual runs available | Polls The Philippine Star’s Business RSS feed for fuel-price reports |
 
@@ -103,7 +103,7 @@ A feed item without a safe, explicit per-liter amount remains an attributed
 unstructured news item rather than receiving an inferred adjustment. Manual
 trigger: **Actions → Fuel News Import → Run workflow**.
 
-DOE bulletin weeks start Tuesday. The weekly workflow runs at 07:00 PH that morning; if DOE publishes later, the daily pending-retry workflow can recover queued PDFs, or you can use **Run workflow** manually.
+DOE bulletin weeks start Tuesday. The weekly-bulletin workflow checks at 07:00 PH daily, so late-published weeks are discovered without waiting another week. Unchanged existing prices are skipped. The separate daily pending-retry workflow recovers queued PDFs; manual runs remain available.
 
 **One-time setup**
 
@@ -369,7 +369,7 @@ pytest
 ## Roadmap
 
 - [x] NCR automated sync (`sync-ncr`)
-- [x] GitHub Actions weekly schedule (Tuesdays, matching DOE's publication day)
+- [x] GitHub Actions daily checks of weekly DOE publications
 - [x] North Luzon / South Luzon / Visayas / Mindanao download + sync
 - [x] Historical backfill for trend charts (`backfill`)
 - [x] Slug-date regression tests

@@ -46,9 +46,10 @@ export interface VehicleCatalogEntry {
   id: string;
   brand: string;
   model: string;
-  year: number;
-  fuel_type_id: string;
-  fuel_efficiency_km_per_liter: number;
+  year: number | null;
+  fuel_type_id: string | null;
+  fuel_efficiency_km_per_liter: number | null;
+  source_url?: string | null;
   created_at: string;
   fuel_type?: { code: string; name: string };
 }
@@ -184,6 +185,11 @@ export interface FuelBudget {
   updated_at: string;
 }
 
+/** Separate weekly limits preserve the existing monthly FuelBudget contract. */
+export interface WeeklyFuelBudget extends Omit<FuelBudget, 'year' | 'month'> {
+  week_start: string;
+}
+
 export interface SavedTrip {
   id: string;
   user_id: string;
@@ -192,7 +198,7 @@ export interface SavedTrip {
   destination_label: string | null;
   vehicle_id: string | null;
   distance_km: number;
-  mcda_weights: import('./mcda').MCDAWeights;
+  mcda_weights: import('./mcda').MCDAWeights & { comparisonSetup?: import('@/lib/tripComparison').SavedComparisonSetup };
   created_at: string;
   updated_at: string;
 }

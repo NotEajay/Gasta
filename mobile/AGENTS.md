@@ -1,83 +1,39 @@
-# GasTa — AI assistant & contributor guide
+# GasTa — contributor guide
 
-**Authoritative spec:** [`docs/PROJECT_CONTEXT.md`](../docs/PROJECT_CONTEXT.md) — when anything here conflicts with that file, PROJECT_CONTEXT wins.
+Read [the current project context](../docs/PROJECT_CONTEXT.md). User instructions and approved changes take precedence over older scope notes.
 
-Read Expo v57 docs before changing mobile navigation or native config: https://docs.expo.dev/versions/v57.0.0/
+## Application
 
-## Project scope (do not expand)
+- One TypeScript Expo / React Native app supplies Android, iOS and static web; no separate Next.js app.
+- Five tabs: Home, Prices, Trip, Vehicles, Budget. Profile opens from the header.
+- Preserve the established navy / blue / cream / lime branding, fuel colors and existing functionality.
+- Read the installed Expo SDK documentation before native/navigation changes. Current SDK: 58.
+- Never commit environment files, signing keys or server-only Supabase / Google credentials.
 
-- **Platforms:** React Native + Expo (managed, Expo Router, TypeScript) for mobile; **Next.js** web mirror sharing the same Supabase backend and domain logic
-- **Fuel data:** DOE weekly PDF bulletins (5 regions, 7 fuel types) **plus** user-submitted community price reports with verification — no live/intra-week official pricing
-- **Trips:** user-input distance + vehicle profile; no GPS/background tracking
-- **Trip pricing basis:** trip cost calculations use the selected vehicle's **last-refill price** (`vehicles.last_refill_price`), **not** the current DOE bulletin price. DOE prices inform monitoring, comparison, and station recommendation only.
-- **SAW (Simple Additive Weighting):** exactly **2** cost-type criteria — **fuel cost** and **travel time**; weighted sum; inverted min-max normalization `(max - x) / (max - min)`; store full per-mode breakdown
-- **Backend:** Supabase with RLS — public read for DOE fuel prices and verified community reports; users own vehicles, saved trips, trip history, and budgets
-- **Out of scope:** comfort/safety/weather criteria, vehicle depreciation as a SAW criterion, fuel subsidy/tax policy, iOS native shipping
+## Functional contracts
 
-## Community fuel price reporting + verification
+- DOE: five regions, seven fuels; area/regional estimates are never exact branch pump prices.
+- Community: three independent confirmations within ±₱0.50/L; conflicts above ₱1/L require review. Only verified reports within seven days of observation and before a newer effective DOE week for the same region/fuel inform authoritative prices. Expired reports remain in history.
+- Maps start near the selected area, preserve loaded stations and cluster when zoomed out. Bounded Google discovery is not an exhaustive national census.
+- Trip SAW has exactly two cost criteria: fuel cost and time; inverted min-max normalization, full stored evaluations, initial weights 0.6 / 0.4.
+- Preserve verified-community / DOE automatic prices and explicit vehicle/manual choices. Show provenance; exclude unsupported fares instead of treating them as free.
+- Templates and history are separate. Done clears the next trip's inputs and stale async responses.
+- Catalog model references may have unknown specifications; never guess a year, RON or km/L. User vehicle fields remain required. Google-selected report stations retain exact Place IDs and must not overwrite official directory metadata.
+- Vehicle sharing roles and refill writes remain protected by database policies/RPCs.
+- Weekly/monthly budgets are independent. Actual spending uses accepted, non-voided refill shares; trip estimates are separate. Failed reads are unavailable, not zero.
+- Admin RPCs enforce authorization internally; hidden menus are not security. Admin user/vehicle data is unavailable to ordinary and developer callers.
+- Fuel news is active again by user instruction on December 2. Keep the Philippine Star feed, safe publisher links and per-user mobile alert dismissal; keep core dashboard actions responsive and separate news from authoritative DOE prices.
 
-- Authenticated users submit community price reports at a **fuel station** (via RPC).
-- Every report has status `pending`, `verified`, `rejected`, or `needs_review`.
-- **Auto-verify:** **3** independent confirmations within ±₱0.50/L (`confirm_community_fuel_report` RPC).
-- Conflicting prices (>₱1.00/L) at the same station → `needs_review` (manual resolve in Supabase Dashboard v1).
-- UI must surface verification status; only **fresh verified** (7 days) reports are authoritative.
-- Only verified community reports influence station recommendation alongside DOE data.
+## Connectivity and database
 
-## Fuel station recommendation
+- The testing release is online-first. Auth sessions persist; price caches are in-memory. Durable offline prices and queued template/history sync are planned, not completed or advertised.
+- Preserve actionable network errors, retries and unsaved drafts where applicable.
+- Migrations have unique 14-digit timestamps and pass complete filename-order replay. Old names are mapped in supabase/migration-renames.json.
+- Fresh local databases may use supabase db reset. Existing hosted projects receive reviewed incremental patches only; never reset or replay their bootstrap data.
 
-- Recommend refueling using **fresh verified** community prices at nearby stations first.
-- Fallback: DOE company-level bulletin price for the region (Phase B: Google Directions to nearest branch).
-- Show price source (community verified vs DOE bulletin) and verification status.
+## Checks
 
-## Saved trips vs. trip history
-
-These are **two distinct features** — do not collapse them into one table or screen.
-
-| Feature | Purpose |
-|---------|---------|
-| **Saved trips** | Reusable trip templates the user names and re-runs (origin/destination labels, distance, vehicle, SAW weights) |
-| **Trip history** | Immutable log of completed SAW runs with timestamp and full breakdown |
-
-Saving a trip template does not automatically append history; running the optimizer and confirming a result writes to history.
-
-## Offline mode
-
-- **Cached prices:** persist the latest DOE bulletin prices (and last-fetched verified community reports) locally for read-only offline viewing.
-- **Offline trip calculation:** SAW runs offline using cached data plus the vehicle's stored last-refill price and profile — no network required.
-- **Local save + sync:** queue saved-trip edits and trip-history writes while offline; sync to Supabase on reconnect with conflict-safe upserts.
-
-## Repository layout
-
-```
-mobile/     Expo app — app/, components/, constants/, lib/, types/
-web/        Next.js web mirror — same modules and Supabase client pattern
-supabase/   SQL migrations (source of truth for schema)
-etl/        Python PDF pipeline (separate; uses service role key)
-docs/       PROJECT_CONTEXT.md and manuscript-aligned documentation
-```
-
-## Conventions
-
-- Domain constants in `mobile/constants/` (`regions.ts`, `fuelTypes.ts`, `transportModes.ts`, `mcda.ts`) must match `supabase/migrations/` seed data
-- Domain types in `mobile/types/`; `database.ts` mirrors Supabase schema
-- SAW logic in `mobile/lib/mcda.ts` — **exactly 2 criteria** (fuel cost, travel time); do not add extra criteria
-- Default SAW weights (must sum to 1.0, user-adjustable at trip time): fuel cost **0.6**, travel time **0.4**
-- Supabase client: `mobile/lib/supabase.ts` — env vars `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-- Web mirror: mirror mobile module boundaries; use `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- Four tab modules in `app/(tabs)/`: `index` (prices), `trip`, `vehicles`, `budget`
-- Prefer extending existing files over new abstractions; minimal diff
-
-## Module build order
-
-1. Fuel Price Monitoring (trends, comparison, community reporting, verification, station recommendation)
-2. Trip Cost Optimizer (SAW engine, saved trips, trip history)
-3. Vehicle Profile Management (including last-refill price)
-4. Personal Fuel Budget Planner
-
-## Database entities
-
-**Reference & DOE data:** `regions`, `oil_companies`, `fuel_types`, `fuel_price_bulletins`, `fuel_prices`, `vehicle_catalog`, `transport_modes`
-
-**User-owned:** `vehicles` (includes `last_refill_price`, `last_refill_at`), `saved_trips`, `trip_records` (trip history), `fuel_budgets`
-
-**Community:** `fuel_stations`, `community_fuel_reports`, `community_fuel_report_confirmations`
+- mobile/: npm run typecheck; node --test tests/*.test.cjs
+- root: npm run test:db (isolated access-control, accounting and clean-install checks)
+- etl/: python -m pytest -q; dry runs do not update prices
+- Exports do not replace actual native build/install checks.

@@ -202,7 +202,7 @@ test('workflow screen copy is neutral and labels the DOE-specific state explicit
   assert(text.includes('Workflows'));
   assert(text.includes('DOE Current State'));
   assert(text.includes('DOE Weekly ETL'));
-  assert(text.includes('Runs every Tuesday at 07:00 PH (23:00 UTC Monday).'));
+  assert(text.includes('Checks weekly DOE bulletins daily at 07:00 PH (23:00 UTC).'));
   assert(text.includes('DOE Pending PDF Retry'));
   assert(text.includes('Fuel News Import'));
   assert(!text.includes('ETL Status & Workflows'));

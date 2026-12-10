@@ -16,13 +16,14 @@ function render({
   session = null,
   isLoading = false,
   canAccessApp = false,
+  onLocationRequest = () => {},
 } = {}) {
   const exports = {};
   const jsx = {
     jsx: (type, props) => ({ type, props }),
     jsxs: (type, props) => ({ type, props }),
   };
-  const React = { createElement: jsx.jsx };
+  const React = { createElement: jsx.jsx, useEffect: fn => fn() };
   const Redirect = 'Redirect';
   const Stack = Object.assign('Stack', { Screen: 'Stack.Screen' });
   const output = ts.transpileModule(source, {
@@ -49,12 +50,15 @@ function render({
       if (name === 'expo-router') {
         return { Redirect, Stack, useSegments: () => segments };
       }
+      if (name === '@/lib/services/location') return { requestInitialLocationPermission: onLocationRequest };
       if (name === '@/context/AuthProvider') {
         return {
           AuthProvider: 'AuthProvider',
           useAuth: () => ({ session, isLoading, canAccessApp }),
         };
       }
+      if (name === '@/components/ui/BrandSplash') return { __esModule: true, default: 'BrandSplash' };
+      if (name === '@/components/BudgetThresholdAlert') return { __esModule: true, default: 'BudgetThresholdAlert' };
       if (name === '@/constants/Theme') {
         return { GasTaColors: { cream: '#fffaf0', forest: '#014421' } };
       }
@@ -75,14 +79,12 @@ test('web root renders during initial auth loading for static landing export', (
 
 test('native root remains blocked during initial auth loading', () => {
   const tree = render({ platform: 'ios', segments: ['index'], isLoading: true });
-  assert.equal(tree.type, 'View');
-  assert.equal(tree.props.children.type, 'ActivityIndicator');
+  assert.equal(tree.type, 'BrandSplash');
 });
 
 test('non-root web routes remain blocked during initial auth loading', () => {
   const tree = render({ platform: 'web', segments: ['(auth)', 'login'], isLoading: true });
-  assert.equal(tree.type, 'View');
-  assert.equal(tree.props.children.type, 'ActivityIndicator');
+  assert.equal(tree.type, 'BrandSplash');
 });
 
 test('signed-out web root remains public after auth resolution', () => {
@@ -138,6 +140,22 @@ test('verified callback remains mounted to finish OAuth handling', () => {
   );
 });
 
+test('foreground prompt starts only for verified signed-in native app screens', () => {
+  for (const platform of ['android', 'ios', 'web']) {
+    for (const canAccessApp of [true, false]) {
+      let calls = 0;
+      render({ platform, segments: ['(tabs)', 'home'], session: { user: { email: 'me@example.test' } },
+        canAccessApp, onLocationRequest: () => { calls++; } });
+      assert.equal(calls, platform !== 'web' && canAccessApp ? 1 : 0);
+    }
+  }
+  for (const segments of [['(auth)', 'login'], ['index']]) {
+    let calls = 0;
+    render({ platform: 'android', segments, onLocationRequest: () => { calls++; } });
+    assert.equal(calls, 0);
+  }
+});
+
 test('admin-issued tester access does not count as email verification', () => {
   const authFile = path.join(__dirname, '../lib/auth.ts');
   const exports = {};
@@ -147,7 +165,7 @@ test('admin-issued tester access does not count as email verification', () => {
   vm.runInNewContext(output, {
     exports,
     process: { env: {} },
-    require: (name) => name === 'expo-web-browser' ? { maybeCompleteAuthSession() {} } : {},
+    require: (name) => name === 'expo-web-browser' ? { maybeCompleteAuthSession() {} } : name === 'react-native' ? { Platform: { OS: 'ios' } } : {},
   });
 
   const tester = { app_metadata: { gasta_tester: true }, email_confirmed_at: '2026-12-02' };

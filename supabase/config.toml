@@ -34,3 +34,8 @@ verify_jwt = true
 # Places Autocomplete uses the same server-side key and auth gate.
 [functions.google-places-autocomplete]
 verify_jwt = true
+
+# Automatic commuting lookup is restricted to authenticated callers at both
+# the platform gateway and the function's own session validation.
+[functions.trip-transport-options]
+verify_jwt = true

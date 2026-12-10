@@ -20,8 +20,10 @@ export interface FareProvenance {
   authority: string;
   /** Which class within that guide, e.g. "Traditional PUJ". */
   className: string;
-  /** ISO date the guide took effect. */
-  effectiveDate: string;
+  /** ISO implementation date; null when approval/publication date is unverified. */
+  effectiveDate: string | null;
+  sourceUrls?: string[];
+  checkedDate?: string;
   /** Plain-language note about what the figure does and does not cover. */
   note?: string;
 }
@@ -43,9 +45,8 @@ export interface TransportModeDefaults {
     perKmAfter: number;
   };
   /**
-   * Present ONLY where an official guide backs these numbers. Its absence means
-   * the fare is a local assumption, and the UI says so rather than implying a
-   * regulated rate.
+   * Official provenance for configured fares. LGU rules live in tripFares;
+   * missing fares stay unavailable and never become zero-cost alternatives.
    */
   fareSource?: FareProvenance;
   /**
@@ -56,29 +57,12 @@ export interface TransportModeDefaults {
 }
 
 export const TRANSPORT_MODE_DEFAULTS: Record<
-  Exclude<TransportModeCode, 'OWN_VEHICLE'>,
+  Exclude<TransportModeCode, 'OWN_VEHICLE' | 'COMMUTING'>,
   TransportModeDefaults
 > = {
-  /*
-   * JEEPNEY / PUJ. These are the current LTFRB-Approved figures, not the
-   * pre-2026 ones: the board adjusted all PUV fares effective 19 March 2026,
-   * taking the traditional base from P13 to P14 and the succeeding-kilometre
-   * rate from P1.80 to P2.00.
-   *
-   * The old constants in this file were exactly the superseded P13 / P1.80
-   * values, so they were quietly understating every jeepney estimate.
-   *
-   * TWO HONEST CAVEATS:
-   *  - LTFRB regulates the CLASS, and the board now distinguishes traditional
-   *    from modern/aircon/electric PUJ, which carry a higher base (P17 / P2.40).
-   *    The app has a single "Jeepney" option, so it uses the TRADITIONAL class,
-   *    the cheapest regulated variant. A rider in an aircon jeepney will pay
-   *    more than shown.
-   *  - A real PUJ fare is per ROUTE and set on a published fare matrix, not a
-   *    straight per-kilometre rate over a continuous trip. The base + per-km
-   *    shape is the regulator's own, but a cross-town ride is usually one fare
-   *    rather than a metered one. It remains an estimate.
-   */
+  // Traditional PUJ: March approval was suspended; implementation resumed
+  // September 28, 2026. The amount remains an estimate for one boarding,
+  // not proof that a specific route or modern PUJ uses this fare.
   JEEPNEY: {
     costPerKm: 2.5,
     avgSpeedKmh: 18,
@@ -89,50 +73,36 @@ export const TRANSPORT_MODE_DEFAULTS: Record<
     fareSource: {
       authority: 'LTFRB fare guide',
       className: 'Traditional PUJ',
-      effectiveDate: '2026-03-19',
+      effectiveDate: '2026-09-28',
+      checkedDate: '2026-12-10',
+      sourceUrls: [
+        'https://pia.gov.ph/news/luzon/car/fare-hike-eases-puj-drivers-rising-operating-costs-in-benguet/',
+        'https://pia.gov.ph/news/luzon/ncr/ltfrb-reminds-puv-operators-drivers-to-display-updated-fare-matrix/',
+        'https://www.pna.gov.ph/index.php/articles/1271201',
+      ],
       note: 'Modern and aircon PUJ carry a higher regulated base fare.',
     },
     fareDiscounts: [
       { audience: 'Senior citizens and persons with disabilities', percent: 20 },
-      { audience: 'Students', percent: 20, condition: 'School days' },
+      { audience: 'Students', percent: 20, condition: 'Every day, including weekends and holidays; valid student identification required' },
     ],
   },
-  /*
-   * TRICYCLE. NO fareSource on purpose. Tricycle fares sit with LGUs under the
-   * Local Government Code, and the LTFRB PUV adjustment explicitly did not
-   * cover them -- there is no national matrix to point at. The numbers below
-   * are a local assumption and the UI says "Local fares may vary", because in
-   * practice a tricycle fare is negotiated per trip or per zone rather than
-   * metered per kilometre. Accurate pricing needs an LGU fare matrix, which is
-   * a data-collection task, not a constant.
-   */
+  // No national tricycle fare: tripFares resolves verified LGU coverage.
+  // This entry supplies only travel-time and distance eligibility defaults.
   TRICYCLE: {
-    costPerKm: 10,
+    costPerKm: 0,
     avgSpeedKmh: 22,
     drivingTimeFactor: 1.2,
     timeBufferMinutes: 3,
     maxDistanceKm: 8,
-    fare: { baseFare: 30, includedKm: 1, perKmAfter: 10 },
   },
-  /*
-   * RIDE-HAILING / TNVS. NO fareSource on purpose. The 19 March 2026 LTFRB
-   * adjustment covered jeepney, city and provincial bus, and explicitly
-   * EXCLUDED taxis and motorcycle taxis; the TNVS and UV Express petitions
-   * were still undecided at the time of writing. So there is no current
-   * regulated figure to adopt, and these remain a local estimate.
-   *
-   * There is also no provider integration of any kind -- no Grab or Angkas
-   * quote call anywhere in the app. Traffic, surge and demand are not
-   * represented, which is why the result says the actual booking fare may
-   * vary.
-   */
+  // No connected provider quote. Never rank an invented booking price.
   RIDE_HAILING: {
-    costPerKm: 18,
+    costPerKm: 0,
     avgSpeedKmh: 30,
     drivingTimeFactor: 1.0,
     timeBufferMinutes: 5,
     maxDistanceKm: null,
-    fare: { baseFare: 49, includedKm: 1, perKmAfter: 14 },
   },
   // Walking is free but only practical for short distances.
   WALKING: {
@@ -165,6 +135,9 @@ export function estimateModeCost(
     const { baseFare, includedKm, perKmAfter } = defaults.fare;
     if (distanceKm <= includedKm) return baseFare;
     return baseFare + (distanceKm - includedKm) * perKmAfter;
+  }
+  if (defaults.costPerKm <= 0 && defaults.drivingTimeFactor > 0) {
+    throw new Error('A verified local fare or provider quote is required.');
   }
   return defaults.costPerKm * distanceKm;
 }

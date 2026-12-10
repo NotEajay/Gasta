@@ -310,7 +310,7 @@ export default function EtlStatusScreen() {
 
       <RunHistory
         title="DOE Weekly ETL"
-        description="Runs every Tuesday at 07:00 PH (23:00 UTC Monday). Fetches price bulletins for all regions."
+        description="Checks weekly DOE bulletins daily at 07:00 PH (23:00 UTC)."
         icon="calendar-outline"
         workflow="weekly"
         runs={weeklyRuns}

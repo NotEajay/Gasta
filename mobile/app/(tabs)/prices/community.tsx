@@ -1,7 +1,9 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { floatingNavContentInset } from '@/app/(tabs)/_layout';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import AuthPrompt from '@/components/AuthPrompt';
 import SupabaseSetupBanner from '@/components/SupabaseSetupBanner';
@@ -10,12 +12,12 @@ import GeneralReportFlow from '@/components/GeneralReportFlow';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import { VERIFY_CONFIRMATIONS_REQUIRED } from '@/constants/communityReports';
-import { GasTaColors as C, palette, radii, spacing } from '@/constants/Theme';
+import { GasTaColors as C, colors, palette, radii, spacing } from '@/constants/Theme';
 import { useAuth } from '@/context/AuthProvider';
 import { useResponsive } from '@/hooks/useResponsive';
 import { formatCurrency } from '@/lib/format';
 import {
-  canDeleteCommunityReport, communityReportMatchesRecency, confirmCommunityReport,
+  canDeleteCommunityReport, communityReportMatchesRecency, confirmCommunityReport, isExpiredCommunityReport,
   deleteCommunityReport, fetchCommunityReports, fetchCommunityReportStatus,
   fetchMyCommunityReports, fetchPendingReports,
   type CommunityRecency, type PendingCommunityReport, type CommunityReport,
@@ -31,13 +33,19 @@ type Result = { type: 'confirmation' | 'success' | 'error'; operation: 'confirm'
 export default function CommunityPricesScreen() {
   const router = useRouter();
   const { contentMaxWidth } = useResponsive();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ report_flow?: string; report_company?: string; report_region?: string; report_area?: string; report_request?: string }>();
   const { user, loading: authLoading } = useAuth();
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [pendingAwaiting, setPendingAwaiting] = useState<PendingCommunityReport[]>([]);
   const [mine, setMine] = useState<PendingCommunityReport[]>([]);
+  useEffect(() => setMine([]), [user?.id]);
   const [recency, setRecency] = useState<CommunityRecency>('recent');
   const [loading, setLoading] = useState(true);
+  const [panel, setPanel] = useState<'community' | 'pending' | 'mine'>('community');
+  const [clock, setClock] = useState(() => new Date());
+  const [busyFeeds, setBusyFeeds] = useState({ community: true, pending: true, mine: true });
+  useEffect(() => { const timer = setInterval(() => setClock(new Date()), 60_000); return () => clearInterval(timer); }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -59,24 +67,26 @@ export default function CommunityPricesScreen() {
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) { setLoading(false); return; }
     const sequence = ++loadSequence.current;
-    let partialFailure = false;
-    try {
-      const [allReports, awaiting, own] = await Promise.all([
-        fetchCommunityReports(200, { recency }),
-        // Confirmation queue intentionally stays independent of the period.
-        fetchPendingReports(50).catch(() => { partialFailure = true; return []; }),
-        user ? fetchMyCommunityReports(user.id).catch(() => { partialFailure = true; return []; }) : Promise.resolve([]),
-      ]);
-      if (sequence !== loadSequence.current) return;
-      setReports(allReports); setPendingAwaiting(awaiting); setMine(own);
-      setLoadError(partialFailure ? "Couldn't load all community prices. Pull to refresh or try again." : null);
-    } catch {
-      if (sequence === loadSequence.current) setLoadError("Couldn't load community prices. Pull to refresh or try again.");
-    } finally {
-      if (sequence === loadSequence.current) { setLoading(false); setRefreshing(false); }
-    }
+    setLoadError(null);
+    setBusyFeeds({ community: true, pending: true, mine: true });
+    const read = async (key: 'community' | 'pending' | 'mine', fetch: () => Promise<PendingCommunityReport[]>, save: (rows: PendingCommunityReport[]) => void) => {
+      try {
+        const rows = await fetch();
+        if (sequence === loadSequence.current) save(rows);
+      } catch {
+        if (sequence === loadSequence.current) setLoadError("Some prices couldn't load. Pull to refresh or try again.");
+      } finally {
+        if (sequence === loadSequence.current) { setBusyFeeds(previous => ({ ...previous, [key]: false })); setLoading(false); }
+      }
+    };
+    await Promise.allSettled([
+      read('community', () => fetchCommunityReports(200, { recency }), setReports),
+      read('pending', () => fetchPendingReports(50), setPendingAwaiting),
+      read('mine', () => user ? fetchMyCommunityReports(user.id) : Promise.resolve([]), setMine),
+    ]);
+    if (sequence === loadSequence.current) setRefreshing(false);
   }, [user, recency]);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => { void load(); return () => { loadSequence.current++; }; }, [load]));
   const displayedReports = useMemo(() => reports.filter((report) => communityReportMatchesRecency(report.created_at, recency)).filter((report) => report.status !== 'pending'), [reports, recency]);
 
   const handleConfirm = async (report: PendingCommunityReport) => {
@@ -86,12 +96,12 @@ export default function CommunityPricesScreen() {
     try {
       await confirmCommunityReport(report.id);
       const updated = await fetchCommunityReportStatus(report.id).catch(() => null);
-      await load();
+      void load();
       setResult(updated?.status === 'verified'
         ? { type: 'success', operation: 'confirm', title: 'Price verified', message: 'This report now has enough independent confirmations.' }
         : { type: 'success', operation: 'confirm', title: 'Price confirmed', message: `Your confirmation was recorded.${updated?.status === 'pending' ? ` ${updated.confirmation_count} of ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations received.` : ''}` });
     } catch {
-      setResult({ type: 'error', operation: 'confirm', title: "Couldn't confirm price", message: "Couldn't confirm this price. Please try again." });
+      setResult({ type: 'error', operation: 'confirm', title: "Couldn't confirm price", message: "This report may have expired or changed. Refresh the feed and check its current status." });
     } finally { actionBusy.current = false; setConfirmingId(null); }
   };
   const requestDelete = (report: PendingCommunityReport) => {
@@ -106,7 +116,7 @@ export default function CommunityPricesScreen() {
     try {
       await deleteCommunityReport(report.id);
       setMine((rows) => rows.filter((row) => row.id !== report.id));
-      await load();
+      void load();
       setResult({ type: 'success', operation: 'delete', title: 'Report deleted', message: 'Your reported price was removed.' });
     } catch {
       setResult({ type: 'error', operation: 'delete', title: "Couldn't delete report", message: "Couldn't delete this report. Please try again." });
@@ -114,26 +124,35 @@ export default function CommunityPricesScreen() {
   };
   const closeResult = () => { if (!actionBusy.current) { setResult(null); setPendingDelete(null); } };
   if (!isSupabaseConfigured) return <View style={styles.flex}><SupabaseSetupBanner /></View>;
-  if (authLoading || loading) return <LoadingState message="Loading community prices…" />;
+  if (authLoading) return <LoadingState message="Loading your account…" />;
+  const awaiting = pendingAwaiting.filter(report => !isExpiredCommunityReport(report, clock));
+  const data = panel === 'community' ? displayedReports : panel === 'pending' ? awaiting : mine;
+  const actionFor = (report: PendingCommunityReport) => panel === 'mine'
+    ? canDeleteCommunityReport(report.status) ? <Pressable accessibilityRole="button" accessibilityLabel={`Delete your report at ${report.station?.name ?? 'this station'}`} disabled={deletingId !== null || confirmingId !== null} onPress={() => requestDelete(report)} style={styles.deleteButton}><Ionicons name="trash-outline" size={14} color={C.error} /><Text style={styles.deleteText}>{deletingId === report.id ? 'Deleting…' : 'Delete report'}</Text></Pressable>
+      : <Text style={styles.meta}>This report stays in your history.</Text>
+    : panel === 'pending' ? report.reported_by === user?.id ? <Text style={styles.meta}>Other drivers can confirm your report.</Text>
+      : <Pressable accessibilityRole="button" accessibilityLabel={`Confirm the price at ${report.station?.name ?? 'this station'}`} accessibilityState={{ busy: confirmingId === report.id }} disabled={confirmingId !== null || deletingId !== null} onPress={() => void handleConfirm(report)} style={styles.confirmButton}>{confirmingId === report.id ? <ActivityIndicator size="small" color={C.white} /> : <Ionicons name="checkmark" size={16} color={C.white} />}<Text style={styles.confirmText}>{confirmingId === report.id ? 'Confirming…' : 'Price is accurate'}</Text></Pressable>
+    : undefined;
   return <>
-    <ScrollView style={styles.flex} contentContainerStyle={[styles.padding, { maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={C.forest} />}>
-      <Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={18} color={C.forest} /><Text style={styles.backText}>Back</Text></Pressable>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}><Text style={styles.title}>Community Prices</Text><Text style={styles.meta}>Verified by {VERIFY_CONFIRMATIONS_REQUIRED} users within ±₱0.50/L</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Report a price" onPress={() => { setReportInitial(undefined); setReportOpen(true); }} style={({ pressed }) => [styles.reportButton, pressed && styles.pressed]}><Ionicons name="add" size={16} color={C.white} /><Text style={styles.reportText}>Report a price</Text></Pressable>
-      </View>
-      <Text style={styles.filterLabel}>Report period</Text>
-      <View style={styles.chips}>{RECENCY_OPTIONS.map((option) => <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected: recency === option.value }} onPress={() => setRecency(option.value)} style={[styles.chip, recency === option.value && styles.chipActive]}><Text style={[styles.chipText, recency === option.value && styles.chipTextActive]}>{option.label}</Text></Pressable>)}</View>
-      {loadError ? <View style={styles.notice}><Text style={styles.meta}>{loadError}</Text><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={styles.link}>Try again</Text></Pressable></View> : null}
-      <Text style={styles.section}>Community Station Reports</Text>
-      {!displayedReports.length ? <EmptyState variant="canonical" title="No community prices yet" message="No verified reports are available for this period." /> : displayedReports.map((report) => <CommunityReportCard key={report.id} report={report} />)}
-      {user ? <>
-        <Text style={styles.sectionTop}>My reports</Text>
-        {!mine.length ? <EmptyState variant="canonical" title="No reports yet" message="Prices you report will appear here." /> : mine.map((report) => <CommunityReportCard key={report.id} report={report} own action={canDeleteCommunityReport(report.status) ? <Pressable accessibilityRole="button" accessibilityLabel={`Delete your report at ${report.station?.name ?? 'this station'}`} disabled={deletingId !== null || confirmingId !== null} onPress={() => requestDelete(report)} style={styles.deleteButton}><Ionicons name="trash-outline" size={14} color={C.error} /><Text style={styles.deleteText}>{deletingId === report.id ? 'Deleting…' : 'Delete report'}</Text></Pressable> : <Text style={styles.meta}>{report.status === 'verified' ? "Verified reports can't be withdrawn — other drivers rely on them." : 'Only pending reports can be withdrawn.'}</Text>} />)}
-      </> : null}
-      <Text style={styles.sectionTop}>Needs confirmation</Text>
-      {!user ? <AuthPrompt message="Sign in to confirm community price reports." onSignIn={() => router.push('/login')} /> : !pendingAwaiting.length ? <EmptyState variant="canonical" title="All caught up" message="There are no reports waiting for confirmation." /> : pendingAwaiting.map((report) => <CommunityReportCard key={report.id} report={report} awaiting action={report.reported_by === user.id ? <Text style={styles.meta}>You reported this price. Other drivers can confirm it.</Text> : <Pressable accessibilityRole="button" accessibilityLabel={`Confirm the price at ${report.station?.name ?? 'this station'}`} accessibilityState={{ busy: confirmingId === report.id }} disabled={confirmingId !== null || deletingId !== null} onPress={() => void handleConfirm(report)} style={styles.confirmButton}>{confirmingId === report.id ? <ActivityIndicator size="small" color={C.white} /> : <Ionicons name="checkmark" size={16} color={C.white} />}<Text style={styles.confirmText}>{confirmingId === report.id ? 'Confirming…' : 'Price is accurate'}</Text></Pressable>} />)}
-    </ScrollView>
+    <FlatList style={styles.flex} data={!user && panel !== 'community' ? [] : data} keyExtractor={report => report.id}
+      extraData={[panel, confirmingId, deletingId, clock]} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5}
+      contentContainerStyle={[styles.padding, { maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%', paddingBottom: floatingNavContentInset(insets.bottom) }]}
+      keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={C.forest} />}
+      renderItem={({ item }) => <CommunityReportCard report={item} own={panel === 'mine'} awaiting={panel === 'pending'} action={actionFor(item)} />}
+      ListHeaderComponent={<>
+        <Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={18} color={C.forest} /><Text style={styles.backText}>Prices</Text></Pressable>
+        <View style={styles.hero}>
+          <View style={styles.heroTop}><View style={styles.heroIcon}><Ionicons name="people-outline" size={21} color={C.forestDark} /></View><Text style={styles.heroEyebrow}>FROM THE COMMUNITY</Text></View>
+          <Text style={styles.heroTitle}>A better price starts with you.</Text><Text style={styles.heroCopy}>Share a pump price. Help drivers make their next stop.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Report a price" onPress={() => { setReportInitial(undefined); setReportOpen(true); }} style={({ pressed }) => [styles.reportButton, pressed && styles.pressed]}><Ionicons name="add" size={18} color={C.white} /><Text style={styles.reportText}>Report a price</Text><Ionicons name="arrow-forward" size={16} color={C.white} /></Pressable>
+        </View>
+        <View style={styles.feedTabs}>{([{ value: 'community', label: 'Community' }, { value: 'pending', label: 'Confirm' }, { value: 'mine', label: 'My reports' }] as const).map(tab => <Pressable key={tab.value} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: panel === tab.value }} style={[styles.feedTab, panel === tab.value && styles.feedTabActive]} onPress={() => setPanel(tab.value)}><Text style={[styles.feedTabText, panel === tab.value && { color: C.forestDark }]}>{tab.label}</Text></Pressable>)}</View>
+        {panel === 'community' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{RECENCY_OPTIONS.map(option => <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected: recency === option.value }} onPress={() => setRecency(option.value)} style={[styles.chip, recency === option.value && styles.chipActive]}><Text style={[styles.chipText, recency === option.value && styles.chipTextActive]}>{option.label}</Text></Pressable>)}</ScrollView> : null}
+        <Text style={styles.feedNote}>{panel === 'pending' ? 'Confirm only a price you personally observed.' : panel === 'mine' ? 'Track your contributions and their verification.' : `${VERIFY_CONFIRMATIONS_REQUIRED} independent confirmations · Current for up to 7 days or until a newer DOE week.`}</Text>
+        {loadError ? <View style={styles.notice}><Text style={styles.meta}>{loadError}</Text><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={styles.link}>Try again</Text></Pressable></View> : null}
+      </>}
+      ListEmptyComponent={!user && panel !== 'community' ? <AuthPrompt message="Sign in to report or confirm station prices." onSignIn={() => router.push('/login')} /> : busyFeeds[panel] ? <View style={styles.emptyLoading}><ActivityIndicator color={C.forest} /><Text style={styles.meta}>Loading prices…</Text></View> : loadError ? <EmptyState variant="canonical" title="Prices unavailable" message="Try refreshing to load this feed." /> : <EmptyState variant="canonical" title={panel === 'pending' ? 'All caught up' : panel === 'mine' ? 'Your first report starts here' : 'No reports for this period'} message={panel === 'pending' ? 'No current reports need confirmation.' : panel === 'mine' ? 'Choose a station on the map to share its pump price.' : 'Try another period or report a price.'} />}
+    />
     <GeneralReportFlow open={reportOpen} initial={reportInitial} onClose={() => setReportOpen(false)} />
     <Modal visible={result !== null} transparent animationType="fade" onRequestClose={closeResult}>
       <Pressable style={styles.backdrop} onPress={closeResult}><Pressable style={styles.modalCard} onPress={(event) => event.stopPropagation()}>
@@ -148,10 +167,21 @@ export default function CommunityPricesScreen() {
   </>;
 }
 const styles = StyleSheet.create({
+  hero: { backgroundColor: C.forestDark, borderRadius: 22, padding: 20, marginBottom: 22, gap: 12 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  heroEyebrow: { color: C.creamLight, fontSize: 10, fontWeight: '600', letterSpacing: 1 },
+  heroTitle: { color: C.white, fontSize: 24, lineHeight: 30, fontWeight: '700', maxWidth: 310 },
+  heroCopy: { color: C.creamLight, fontSize: 12, lineHeight: 18 },
+  feedTabs: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: 14, backgroundColor: C.creamDark, marginBottom: 16 },
+  feedTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  feedTabActive: { backgroundColor: C.white }, feedTabText: { fontSize: 12, color: C.forestMuted, fontWeight: '600' },
+  feedNote: { color: C.forestMuted, fontSize: 11, lineHeight: 17, marginBottom: 16 },
+  emptyLoading: { padding: 24, alignItems: 'center', gap: 12 },
   flex: { flex: 1, backgroundColor: C.creamLight }, padding: { padding: spacing.lg, paddingBottom: spacing.xxl, maxWidth: 660, width: '100%', alignSelf: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', marginBottom: 12 }, backText: { color: C.forest, fontSize: 14, fontWeight: '600' },
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }, title: { color: C.forestDark, fontSize: 24, fontWeight: '700' }, meta: { color: C.forestMuted, fontSize: 12, lineHeight: 18 },
-  reportButton: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.forest, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 9 }, reportText: { color: C.white, fontSize: 12, fontWeight: '600' },
+  reportButton: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.forest, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 12, alignSelf: 'flex-start', minHeight: 44 }, reportText: { color: C.white, fontSize: 12, fontWeight: '600' },
   filterLabel: { color: C.forestMuted, fontSize: 10, fontWeight: '600', marginBottom: 8 }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 }, chip: { borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: C.forestBorder, backgroundColor: C.white }, chipActive: { backgroundColor: C.forest }, chipText: { color: C.forest, fontSize: 11, fontWeight: '600' }, chipTextActive: { color: C.creamLight },
   section: { color: C.forestDark, fontSize: 17, fontWeight: '700', marginBottom: 10 }, sectionTop: { color: C.forestDark, fontSize: 17, fontWeight: '700', marginTop: 24, marginBottom: 10 },
   notice: { backgroundColor: C.cream, borderRadius: 12, padding: 12, gap: 8, marginBottom: 16 }, link: { color: C.forest, fontSize: 12, fontWeight: '600' },

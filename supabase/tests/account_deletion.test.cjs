@@ -25,8 +25,8 @@ async function setupLegacyDatabase(db) {
     grant usage on schema auth to anon, authenticated;
   `);
   for (const name of [
-    '001_profiles.sql', '017_add_profile_role.sql',
-    '20240812000000_initial_schema.sql', '020_admin_user_management.sql',
+    '20240811000001_profiles.sql', '20240811000005_add_profile_role.sql',
+    '20240812000000_initial_schema.sql', '20240812000041_admin_user_management.sql',
     '20240812000003_vehicle_last_refill.sql', '20240812000004_saved_trips.sql',
     '20240812000008_vehicle_shares.sql', '20240812000012_vehicle_shares_policies.sql',
     '20240812000013_vehicle_shares_enable_rls.sql', '20240812000014_vehicle_refills.sql',

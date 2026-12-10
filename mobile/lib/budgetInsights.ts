@@ -37,13 +37,17 @@ export interface BudgetInsight {
 
 export interface InsightInput {
   analytics: BudgetAnalytics;
-  /** The authoritative "Spent this month" figure. */
+  /** Defaults to the existing monthly wording. */
+  periodLabel?: 'month' | 'week';
+  isCurrentPeriod?: boolean;
+  /** The authoritative spending figure for the selected period. */
   actualSpend: number;
   /** The trip-derived estimate, kept strictly separate from actualSpend. */
   estimatedTripCost: number;
-  /** 0..100, or null when no budget is set. */
+  /** May exceed 100; null when no budget is set. */
   budgetUsedPercent: number | null;
-  /** Days left in the selected month; null when it is not the current month. */
+  alertThresholdPercent?: number;
+  /** Days left in the selected period; null when it is not current. */
   daysRemaining: number | null;
 }
 
@@ -62,8 +66,8 @@ function tripWord(count: number): string {
 
 /**
  * Vehicles worth a row in "By vehicle": the user has accepted responsibility
- * for them OR logged a trip on them this month. A vehicle with neither is not
- * part of this month's story and is omitted rather than shown as an empty card.
+ * for them OR logged a trip on them in the period. A vehicle with neither is not
+ * part of the period's story and is omitted rather than shown as an empty card.
  */
 export function activeVehicles(vehicles: VehicleBudgetRow[]): VehicleBudgetRow[] {
   return vehicles.filter(
@@ -72,14 +76,13 @@ export function activeVehicles(vehicles: VehicleBudgetRow[]): VehicleBudgetRow[]
 }
 
 /**
- * Vehicles with any activity in the month, most responsible first.
-
-/**
  * Build the insight list, in priority order. Capped at four so the section
  * stays a summary rather than a report.
  */
 export function buildBudgetInsights(input: InsightInput): BudgetInsight[] {
   const { analytics, actualSpend, estimatedTripCost } = input;
+  const periodLabel = input.periodLabel ?? 'month';
+  const timeframe = input.isCurrentPeriod === false ? `in the selected ${periodLabel}` : `this ${periodLabel}`;
   const insights: BudgetInsight[] = [];
   const vehicles = activeVehicles(analytics.vehicles);
 
@@ -91,7 +94,7 @@ export function buildBudgetInsights(input: InsightInput): BudgetInsight[] {
       const share = Math.round((top.actualSpend / actualSpend) * 100);
       insights.push({
         key: 'top-spend',
-        text: `${top.label} accounts for ${share}% of your actual fuel responsibility this month.`,
+        text: `${top.label} accounts for ${share}% of your actual fuel responsibility ${timeframe}.`,
         tone: share >= 60 ? 'caution' : 'neutral',
       });
     }
@@ -126,13 +129,13 @@ export function buildBudgetInsights(input: InsightInput): BudgetInsight[] {
       ) {
         insights.splice(0, 1, {
           key: 'top-both',
-          text: `${top.label} accounts for ${topSpendShare}% of your actual fuel responsibility and ${topShare}% of your logged distance this month.`,
+          text: `${top.label} accounts for ${topSpendShare}% of your actual fuel responsibility and ${topShare}% of your logged distance ${timeframe}.`,
           tone: 'caution',
         });
       } else {
         insights.push({
           key: 'top-distance',
-          text: `Most of your logged distance this month came from ${top.label} — ${top.loggedDistanceKm.toFixed(
+          text: `Most of your logged distance ${timeframe} came from ${top.label} — ${top.loggedDistanceKm.toFixed(
             0
           )} km of ${analytics.loggedDistanceKm.toFixed(0)} km logged.`,
           tone: 'neutral',
@@ -149,16 +152,16 @@ export function buildBudgetInsights(input: InsightInput): BudgetInsight[] {
     // sentence agrees with the hero's time-context line.
     const timing =
       input.daysRemaining === 0
-        ? 'on the last day of the month'
+        ? `on the last day of the ${periodLabel}`
         : `with ${input.daysRemaining} ${
             input.daysRemaining === 1 ? 'day' : 'days'
           } remaining`;
     insights.push({
       key: 'pace',
-      text: `You have used ${input.budgetUsedPercent}% of this month's budget ${timing}.`,
+      text: `You have used ${input.budgetUsedPercent}% of this ${periodLabel}'s budget ${timing}.`,
       // 'info' when healthy, 'caution' once past the alert threshold, so the
       // dot colour carries the same judgement the hero status line does.
-      tone: input.budgetUsedPercent >= 80 ? 'caution' : 'info',
+      tone: input.budgetUsedPercent >= (input.alertThresholdPercent ?? 80) ? 'caution' : 'info',
     });
   }
 
@@ -185,14 +188,14 @@ export function buildBudgetInsights(input: InsightInput): BudgetInsight[] {
   //
   //    The count comes from summing the affected vehicles rather than from the
   //    first one, so the number always matches the rows on screen. "logged trip"
-  //    already carries the word, hence no second "logged" before "this month".
+  //    already carries the word, hence no second "logged" before the period label.
   const noResponsibility = vehicles.filter((v) => v.actualSpend === 0 && v.loggedTripCount > 0);
   if (noResponsibility.length > 0 && vehicles.length > 1) {
-    const first = noResponsibility[0];
     const count = noResponsibility.reduce((sum, v) => sum + v.loggedTripCount, 0);
+    const subject = noResponsibility.length === 1 ? noResponsibility[0].label : `${noResponsibility.length} vehicles`;
     insights.push({
       key: 'no-responsibility',
-      text: `${first.label} has ${tripWord(count)} this month with no accepted refill responsibility.`,
+      text: `${subject} ${noResponsibility.length === 1 ? 'has' : 'have'} ${tripWord(count)} ${timeframe} with no accepted refill responsibility.`,
       tone: 'neutral',
     });
   }

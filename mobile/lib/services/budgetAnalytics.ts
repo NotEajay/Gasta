@@ -15,6 +15,10 @@ interface AnalyticsDatabase {
     Tables: Record<string, never>;
     Views: Record<string, never>;
     Functions: {
+      weekly_budget_analytics: {
+        Args: { p_week_start: string };
+        Returns: AnalyticsRow[];
+      };
       monthly_budget_analytics: {
         Args: { p_year: number; p_month: number };
         Returns: AnalyticsRow[];
@@ -121,7 +125,21 @@ export async function fetchMonthlyBudgetAnalytics(
     throw error;
   }
 
-  const rows = (data ?? []) as AnalyticsRow[];
+  return parseBudgetAnalytics((data ?? []) as AnalyticsRow[]);
+}
+
+/** Same caller-scoped aggregation and decoder as monthly analytics. */
+export async function fetchWeeklyBudgetAnalytics(weekStart: string): Promise<BudgetAnalytics> {
+  const { data, error } = await db.rpc('weekly_budget_analytics', { p_week_start: weekStart });
+  if (error) throw new BudgetAnalyticsUnavailableError('Weekly spending is unavailable. Please try again later.');
+  const result = parseBudgetAnalytics((data ?? []) as AnalyticsRow[]);
+  if (result.actualRefillSpend == null || !Number.isFinite(result.actualRefillSpend) || result.actualRefillSpend < 0) {
+    throw new BudgetAnalyticsUnavailableError('Weekly spending is unavailable. Please try again later.');
+  }
+  return result;
+}
+
+function parseBudgetAnalytics(rows: AnalyticsRow[]): BudgetAnalytics {
   const vehicles: VehicleBudgetRow[] = [];
   let totals: AnalyticsRow | null = null;
 

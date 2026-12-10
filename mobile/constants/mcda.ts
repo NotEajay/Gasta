@@ -10,7 +10,7 @@ export const DEFAULT_MCDA_WEIGHTS: MCDAWeights = {
 export const DEFAULT_SAW_WEIGHTS = DEFAULT_MCDA_WEIGHTS;
 
 export const MCDA_CRITERIA = [
-  { key: 'fuelCost' as const, label: 'Fuel Cost', direction: 'lower_is_better' as const },
+  { key: 'fuelCost' as const, label: 'Travel Cost', direction: 'lower_is_better' as const },
   { key: 'travelTime' as const, label: 'Travel Time', direction: 'lower_is_better' as const },
 ];
 
