@@ -124,6 +124,12 @@ SOURCES: tuple[NewsSource, ...] = (
         feed_url="https://www.philstar.com/rss/business",
         allowed_hosts=("philstar.com",),
     ),
+    NewsSource(
+        key="philstar_headlines",
+        publisher="The Philippine Star",
+        feed_url="https://www.philstar.com/rss/headlines",
+        allowed_hosts=("philstar.com",),
+    ),
 )
 
 SOURCE_BY_KEY = {source.key: source for source in SOURCES}

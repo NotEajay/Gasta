@@ -26,6 +26,7 @@ function loadService({ data = [], error = null } = {}) {
   const result = Promise.resolve({ data, error });
   const query = {
     select(value) { calls.push(['select', value]); return this; },
+    in(column, values) { calls.push(['in', column, values]); return this; },
     eq(column, value) { calls.push(['eq', column, value]); return this; },
     order(column, options) { calls.push(['order', column, options]); return this; },
     limit(value) { calls.push(['limit', value]); return result; },
@@ -70,7 +71,11 @@ test('lead selection chooses the newest visible Philippine Star article with a s
     { article: article({ id: 'hidden', headline: 'Hidden fuel price hike report', published_at: '2026-11-17T08:00:00Z', is_feed_visible: false }) },
     { article: article({ id: 'unsafe', headline: 'Unsafe fuel price hike report', published_at: '2026-11-16T10:00:00Z', canonical_url: 'http://www.philstar.com/unsafe' }) },
     { article: article({ id: 'other', source_key: 'gma_money', published_at: '2026-11-17T12:00:00Z', canonical_url: 'https://www.gmanetwork.com/news/story/' }) },
+<<<<<<< Updated upstream
     { article: [article({ id: 'new', headline: 'Newest fuel price hike announced', published_at: '2026-11-16T09:00:00Z' })] },
+=======
+    { article: [article({ id: 'new', source_key: 'philstar_headlines', headline: 'Newest usable', published_at: '2026-11-16T09:00:00Z' })] },
+>>>>>>> Stashed changes
   ]);
   assert.equal(lead.id, 'new');
   assert.equal(lead.headline, 'Newest fuel price hike announced');
@@ -118,7 +123,7 @@ test('Home fetches a bounded list with the lead article’s thumbnail and event 
   assert.match(select, /article:fuel_news_articles!inner\s*\(/);
   assert.match(select, /image_url:parse_result->>image_url/);
   assert.deepEqual(comparable(calls.slice(2, 4)), [
-    ['eq', 'fuel_news_event_articles.article.source_key', 'philstar_business'],
+    ['in', 'fuel_news_event_articles.article.source_key', ['philstar_business', 'philstar_headlines']],
     ['eq', 'fuel_news_event_articles.article.is_feed_visible', true],
   ]);
   for (const field of ['id', 'direction', 'headline', 'source_key', 'canonical_url', 'published_at', 'fetched_at', 'is_feed_visible']) {

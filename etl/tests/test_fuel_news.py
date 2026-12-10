@@ -165,10 +165,21 @@ def test_default_import_polls_only_the_philippine_star() -> None:
     summary = import_fuel_news(dry_run=True, fetcher=fetcher)
 
     assert polled == [
-        ("philstar_business", "The Philippine Star", "https://www.philstar.com/rss/business")
+        ("philstar_business", "The Philippine Star", "https://www.philstar.com/rss/business"),
+        ("philstar_headlines", "The Philippine Star", "https://www.philstar.com/rss/headlines"),
     ]
-    assert tuple(SOURCE_BY_KEY) == ("philstar_business",)
-    assert summary.successful_sources == 1
+    assert tuple(SOURCE_BY_KEY) == ("philstar_business", "philstar_headlines")
+    assert summary.successful_sources == 2
+
+
+def test_headlines_fuel_price_candidate() -> None:
+    import src.fuel_news as fuel_news
+
+    item = fuel_news.FeedItem(
+        None, "https://www.philstar.com/headlines/2026/12/08/example",
+        "Fuel prices going up today", "", None,
+    )
+    assert fuel_news.is_fuel_news_candidate(item)
 
 
 def test_media_thumbnail_preferred_over_content_enclosure_and_html() -> None:

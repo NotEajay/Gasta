@@ -78,7 +78,7 @@ interface FuelNewsPreviewDatabase {
 
 const db = supabase as unknown as SupabaseClient<FuelNewsPreviewDatabase>;
 const HOME_NEWS_LIMIT = 12;
-const HOME_NEWS_SOURCE_KEY = 'philstar_business';
+const HOME_NEWS_SOURCE_KEYS = ['philstar_business', 'philstar_headlines'];
 const HOME_NEWS_PUBLISHER = 'The Philippine Star';
 
 const HOME_NEWS_SELECT = `
@@ -150,7 +150,7 @@ export function selectNewestVisibleArticle(
     for (const article of articles) {
       if (
         !article
-        || article.source_key !== HOME_NEWS_SOURCE_KEY
+        || !HOME_NEWS_SOURCE_KEYS.includes(article.source_key)
         || !article.is_feed_visible
         || !article.headline.trim()
         || !isFuelPriceAdjustmentHeadline(article.headline)
@@ -200,7 +200,7 @@ export async function fetchFuelNewsPreview(): Promise<FuelNewsPreviewItem[]> {
   const { data, error } = await db
     .from('fuel_news_events')
     .select(HOME_NEWS_SELECT)
-    .eq('fuel_news_event_articles.article.source_key', HOME_NEWS_SOURCE_KEY)
+    .in('fuel_news_event_articles.article.source_key', HOME_NEWS_SOURCE_KEYS)
     .eq('fuel_news_event_articles.article.is_feed_visible', true)
     .order('published_at', { ascending: false, nullsFirst: false })
     .order('last_seen_at', { ascending: false })
