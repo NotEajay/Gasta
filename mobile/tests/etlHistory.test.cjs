@@ -57,15 +57,6 @@ function expand(node) {
   return { ...node, props: { ...node.props, children: expand(node.props?.children) } };
 }
 
-function githubRun(overrides = {}) {
-  return {
-    id: 123, run_number: 54, run_attempt: 1, status: 'completed', conclusion: 'success',
-    event: 'schedule', head_branch: 'master', created_at: '2026-11-06T01:00:00Z',
-    run_started_at: '2026-11-06T01:00:00Z', updated_at: '2026-11-06T01:02:05Z',
-    ...overrides,
-  };
-}
-
 function savedRun(overrides = {}) {
   return {
     id: 'saved-1', workflow: 'weekly', status: 'partial', trigger_source: 'github-actions',
@@ -86,9 +77,7 @@ function queuedPdf(overrides = {}) {
 }
 
 function setup({
-  weekly = [], retry = [], fuelNews = [], saved = [], savedError = null, rejectDatabase = false,
-  githubStatus = 200, failWeekly = false, failRetry = false, failFuelNews = false,
-  failDetails = false, jobs = [], annotations = [],
+  saved = [], savedError = null,
   pending = [], pendingError = null, autoExpand = true,
 } = {}) {
   const queries = [], requests = [], opened = [];
@@ -114,7 +103,6 @@ function setup({
             id: 1, last_website_fetch_at: '2026-11-06T00:00:00Z', last_trigger: 'github-actions',
           }, error: null }).then(resolve, reject);
           if (table === 'doe_pending_downloads') return Promise.resolve({ data: pending, error: pendingError }).then(resolve, reject);
-          if (rejectDatabase) return Promise.reject(new Error('Database offline')).then(resolve, reject);
           let data = saved.filter(row => query.filters.every(([key, value]) => row[key] === value));
           if (query.excludeCli) data = data.filter(row => row.github_run_id != null);
           data.sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
@@ -126,20 +114,7 @@ function setup({
   };
   const fetchMock = async url => {
     requests.push(url);
-    const isWeekly = url.includes('/actions/workflows/doe-etl-weekly.yml/');
-    const isRetry = url.includes('/actions/workflows/doe-etl-pending-retry.yml/');
-    const isFuelNews = url.includes('/actions/workflows/fuel-news-hourly.yml/');
-    if ((failWeekly && isWeekly) || (failRetry && isRetry) || (failFuelNews && isFuelNews)) {
-      throw new Error('Network offline');
-    }
-    const isWorkflowRequest = isWeekly || isRetry || isFuelNews;
-    if (failDetails && !isWorkflowRequest) throw new Error('Details unavailable');
-    const status = isWorkflowRequest ? githubStatus : 200;
-    const data = isWeekly ? { workflow_runs: weekly }
-      : isRetry ? { workflow_runs: retry }
-      : isFuelNews ? { workflow_runs: fuelNews }
-      : url.includes('/annotations?') ? annotations : { jobs };
-    return { ok: status === 200, status, json: async () => data };
+    throw new Error('Workflow history must use Supabase only');
   };
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(serviceFile, 'utf8'), {
@@ -180,11 +155,7 @@ function setup({
     await h.flush();
     await h.flush();
     if (autoExpand) {
-      const workflow = fuelNews.length > 0 && weekly.length === 0 && retry.length === 0
-        ? 'fuel-news'
-        : retry.length > 0 && weekly.length === 0
-          ? 'pending-retry'
-          : 'weekly';
+      const workflow = saved[0]?.workflow ?? 'weekly';
       await expandWorkflow(workflow);
     }
     return collectText(h.tree).replace(/\s+/g, ' ');
@@ -192,179 +163,37 @@ function setup({
   return { h, service: exports, queries, requests, opened, render, expandWorkflow };
 }
 
-test('GitHub determines runs and status; saved details enrich the exact run without showing CLI records', async () => {
-  const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })],
-    saved: [savedRun(), savedRun({ id: 'cli', github_run_id: null, trigger_source: 'cli', failure_reason: 'LOCAL-ONLY ERROR' })],
-  });
-  const text = await env.render();
-  assert(text.includes('Run #54'));
-  assert(text.includes('FAILED'));
-  assert(!text.includes('PARTIAL'));
-  assert(text.includes('Scheduled · master'));
-  assert(text.includes('2m 5s'));
-  assert(text.includes('4 ok · 1 failed · 0 skipped'));
-  assert(text.includes('South Luzon: prices are outdated.'));
-  assert(!text.includes('No matching PDF'));
-  assert(!text.includes('Step: freshness check'));
-  assert(!text.includes('Open GitHub'));
-  assert(!text.includes('LOCAL-ONLY ERROR'));
-  assert(!env.requests.some(url => url.includes('/jobs?')));
-  const historyQueries = env.queries.filter(query => query.table === 'doe_etl_runs');
-  assert.equal(historyQueries.length, 2);
-  assert(historyQueries.every(query => query.excludeCli && query.limit === 10));
-  const row = find(expand(env.h.tree), node => node.props?.testID === 'etl-run-123:1');
-  assert.equal(row.type, 'View');
-  assert.equal(row.props.onPress, undefined);
-  assert(!find(row, node => node.props?.name === 'open-outline'));
-  assert.equal(env.opened.length, 0);
+test('all three histories read only the ten newest saved GitHub attempts from Supabase', async () => {
+  const workflows = ['weekly', 'pending-retry', 'fuel-news'];
+  const saved = workflows.flatMap(workflow => Array.from({ length: 12 }, (_, i) => savedRun({
+    workflow, github_run_id: String(i), github_run_number: i, github_branch: 'master',
+    started_at: new Date(1700000000000 + i * 1000).toISOString(),
+  })));
+  const env = setup({ saved });
+  for (const workflow of workflows) {
+    const { runs } = await env.service.fetchEtlWorkflowHistory(workflow);
+    assert.equal(runs.length, 10);
+    assert(runs.every(row => row.workflow === workflow));
+    assert.equal(runs[0].run_number, 11);
+    assert.equal(runs[0].branch, 'master');
+  }
+  assert.deepEqual(env.requests, []);
 });
 
-test('old failed GitHub runs show the actual failing step and annotation without saved ETL records', async () => {
-  const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })],
-    jobs: [{ id: 987, name: 'Sync latest bulletins', conclusion: 'failure', steps: [
-      { name: 'Checkout', conclusion: 'success' }, { name: 'Install dependencies', conclusion: 'failure' },
-    ] }],
-    annotations: [
-      { annotation_level: 'warning', message: 'IGNORE WARNING' },
-      { annotation_level: 'failure', message: 'Process completed with exit code 1.' },
-    ],
-  });
-  const text = await env.render();
-  assert(text.includes('Required software could not be installed.'));
-  assert(!text.includes('Process completed with exit code 1.'));
-  assert(!text.includes('IGNORE WARNING'));
-  assert(!text.includes('0 ok'));
-  const { runs } = await env.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(runs[0].failed_step, 'Install dependencies');
-  assert(runs[0].failure_reason.includes('Process completed with exit code 1.'));
-  assert(env.requests.some(url => url.endsWith('/actions/runs/123/attempts/1/jobs?per_page=100')));
+test('fuel history shows failed imports without DOE counts', async () => {
+  const env = setup({ saved: [savedRun({
+    workflow: 'fuel-news', status: 'failed', failure_reason: 'RSS request failed.',
+  })] });
+  await env.render();
+  const text = await env.expandWorkflow('fuel-news');
+  assert(text.includes('RSS request failed.'));
+  assert(!text.includes('4 ok'));
+  assert.deepEqual(env.requests, []);
 });
 
-test('failed rerun cannot inherit a prior attempt error, regional snapshot, or counts', async () => {
-  const env = setup({
-    weekly: [githubRun({ run_attempt: 2, conclusion: 'failure' })],
-    saved: [savedRun({ region_results: regionResults({ NCR: { issues: [issue('unreadable')] } }) })],
-    failDetails: true,
-  });
-  const { runs } = await env.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(runs[0].run_attempt, 2);
-  assert.equal(runs[0].regions_ok, null);
-  assert.equal(runs[0].region_results, null);
-  assert(!runs[0].failure_reason.includes('SOUTH_LUZON'));
-  assert.equal(runs[0].failure_reason, 'The update failed. The cause was not recorded.');
-});
-
-test('successful and running GitHub runs do not inherit saved failures or manufacture completion times', async () => {
-  const env = setup({ weekly: [githubRun()], saved: [savedRun()] });
-  const { runs } = await env.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(runs[0].status, 'success');
-  assert.equal(runs[0].failure_reason, null);
-  assert.equal(runs[0].failed_step, null);
-  const running = setup({ weekly: [githubRun({ status: 'in_progress', conclusion: null })] });
-  const result = await running.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(result.runs[0].status, 'in_progress');
-  assert.equal(result.runs[0].ended_at, null);
-  assert.equal(result.runs[0].duration_s, null);
-});
-
-test('fetches each GitHub workflow separately and displays at most ten newest runs', async () => {
-  const weekly = Array.from({ length: 12 }, (_, index) => githubRun({
-    id: index + 1, run_number: index + 1, run_started_at: `2026-11-06T01:${String(index).padStart(2, '0')}:00Z`,
-  }));
-  const env = setup({ weekly });
-  const result = await env.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(result.runs.length, 10);
-  assert.equal(result.runs[0].run_number, 12);
-  assert.equal(result.runs[9].run_number, 3);
-  await env.service.fetchEtlWorkflowHistory('pending-retry');
-  await env.service.fetchEtlWorkflowHistory('fuel-news');
-  assert(env.requests.some(url => url.endsWith('/actions/workflows/doe-etl-weekly.yml/runs?per_page=10')));
-  assert(env.requests.some(url => url.endsWith('/actions/workflows/doe-etl-pending-retry.yml/runs?per_page=10')));
-  assert(env.requests.some(url => url.endsWith('/actions/workflows/fuel-news-hourly.yml/runs?per_page=10')));
-});
-
-test('database schema errors cannot hide GitHub runs or current state', async () => {
-  const env = setup({ weekly: [githubRun()], savedError: { message: 'column doe_etl_runs.workflow does not exist' } });
-  const text = await env.render();
-  assert(text.includes('Run #54'));
-  assert(text.includes('Scheduled · master'));
-  assert(!text.includes('Triggered By'));
-  assert(!text.includes('github-actions'));
-  assert(!text.includes('database migration'));
-  assert(!text.includes('Unknown'));
-});
-
-test('GitHub outage falls back only to saved GitHub records with an explicit warning', async () => {
-  const env = setup({ githubStatus: 403, saved: [savedRun(), savedRun({ github_run_id: null, failure_reason: 'CLI ERROR' })] });
-  const result = await env.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(result.runs.length, 1);
-  assert.equal(result.runs[0].status, 'failed');
-  assert(result.warning.includes('Showing previously saved GitHub runs'));
-});
-
-test('one GitHub request failure stays inside its collapsed workflow card', async () => {
-  const env = setup({ failWeekly: true, retry: [githubRun({ id: 456, run_number: 38 })], autoExpand: false });
-  let text = await env.render();
-  assert(!text.includes('Run #38'));
-  assert(!text.includes('Could not load GitHub workflow history'));
-
-  text = await env.expandWorkflow('weekly');
-  assert(text.includes('Could not load GitHub workflow history'));
-  assert(!text.includes('Run #38'));
-
-  text = await env.expandWorkflow('pending-retry');
-  assert(text.includes('Run #38'));
-  assert(!text.includes('Could not load GitHub workflow history'));
-});
-
-test('Fuel News Import is GitHub-only and never displays DOE counts or PDF messaging', async () => {
-  const env = setup({
-    fuelNews: [githubRun({ id: 789, run_number: 21, conclusion: 'success' })],
-    saved: [savedRun({ workflow: 'weekly', regions_ok: 5, regions_failed: 0, regions_skipped: 0 })],
-    pending: [queuedPdf()],
-  });
-  const text = await env.render();
-  assert(text.includes('Fuel News Import'));
-  assert(text.includes('Run #21'));
-  const row = find(expand(env.h.tree), node => node.props?.testID === 'etl-run-789:1');
-  assert(row);
-  const rowText = collectText(row);
-  assert(rowText.includes('SUCCESS'));
-  assert(!/regions?|PDF|recovered|errors|skipped|pending/i.test(rowText));
-  const historyQueries = env.queries.filter(query => query.table === 'doe_etl_runs');
-  assert.equal(historyQueries.length, 2);
-  assert(!historyQueries.some(query => query.filters.some(([, value]) => value === 'fuel-news')));
-});
-
-test('Fuel News failures use workflow wording and remain independent from DOE requests', async () => {
-  const failed = setup({
-    fuelNews: [githubRun({ id: 790, run_number: 22, conclusion: 'failure' })],
-    failDetails: true,
-  });
-  const failedText = await failed.render();
-  const row = find(expand(failed.h.tree), node => node.props?.testID === 'etl-run-790:1');
-  assert(row);
-  assert(collectText(row).includes('The workflow failed. The cause was not recorded.'));
-  assert(!collectText(row).includes('The update failed'));
-
-  const partial = setup({
-    weekly: [githubRun({ id: 123, run_number: 54 })],
-    retry: [githubRun({ id: 456, run_number: 38 })],
-    failFuelNews: true,
-    autoExpand: false,
-  });
-  await partial.render();
-  let partialText = await partial.expandWorkflow('weekly');
-  assert(partialText.includes('Run #54'));
-  assert(!partialText.includes('Run #38'));
-  partialText = await partial.expandWorkflow('pending-retry');
-  assert(partialText.includes('Run #38'));
-  assert(!partialText.includes('Run #54'));
-  partialText = await partial.expandWorkflow('fuel-news');
-  assert(partialText.includes('Could not load GitHub workflow history'));
-  assert(!failedText.includes('0 ok'));
+test('history query errors remain visible', async () => {
+  const env = setup({ savedError: { message: 'Database unavailable' } });
+  assert((await env.render()).includes('Database unavailable'));
 });
 
 test('workflow screen copy is neutral and labels the DOE-specific state explicitly', async () => {
@@ -391,9 +220,11 @@ test('workflow page omits the duplicate in-page Back control and Triggered By ro
 
 test('workflow cards start collapsed and opening one closes the previous card', async () => {
   const env = setup({
-    weekly: [githubRun({ id: 123, run_number: 54 })],
-    retry: [githubRun({ id: 456, run_number: 38 })],
-    fuelNews: [githubRun({ id: 789, run_number: 21 })],
+    saved: [
+      savedRun({ github_run_number: 54 }),
+      savedRun({ workflow: 'pending-retry', github_run_id: '456', github_run_number: 38 }),
+      savedRun({ workflow: 'fuel-news', github_run_id: '789', github_run_number: 21 }),
+    ],
     autoExpand: false,
   });
   let text = await env.render();
@@ -429,7 +260,6 @@ test('workflow cards start collapsed and opening one closes the previous card', 
 
 test('matching region and PDF identify the failed download as already queued for retry', async () => {
   const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })],
     saved: [savedRun({ failure_reason: 'SOUTH_LUZON/bicol: Still unavailable: HTTP Error 403: Forbidden', failed_step: 'PDF download' })],
     pending: [queuedPdf()],
   });
@@ -466,7 +296,7 @@ test('a region name alone cannot link a historical failure to today’s pending 
 
 test('failed queue lookup does not invent retry status or add extra instructions', async () => {
   const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })], saved: [savedRun()],
+    saved: [savedRun()],
     pendingError: { message: 'Queue unavailable' },
   });
   const text = await env.render();
@@ -478,11 +308,7 @@ test('failed queue lookup does not invent retry status or add extra instructions
 
 test('generic GitHub exit errors do not invent a region or promise automatic retry', async () => {
   const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })],
-    jobs: [{ id: 987, name: 'Sync latest bulletins', conclusion: 'failure', steps: [
-      { name: 'Sync latest DOE bulletins to Supabase', conclusion: 'failure' },
-    ] }],
-    annotations: [{ annotation_level: 'failure', message: 'Process completed with exit code 1.' }],
+    saved: [savedRun({ failure_reason: 'Process completed with exit code 1.', failed_step: null })],
     pending: [queuedPdf()],
   });
   const text = await env.render();
@@ -521,7 +347,6 @@ for (const [code, name] of regions) {
     test(`${workflow} identifies ${name} as not fetched, with retry status only when queued`, async () => {
       const slug = `${code.toLowerCase()}-pdf`;
       const env = setup({
-        [workflow === 'weekly' ? 'weekly' : 'retry']: [githubRun({ conclusion: 'failure' })],
         saved: [savedRun({
           workflow,
           failure_reason: `${code}/${slug}: Still unavailable: HTTP Error 403: Forbidden`,
@@ -559,7 +384,6 @@ test('multiple affected regions receive separate explanations and retry statuses
 
 test('recovered GitHub error shows the actual problem without invented processing counts or links', async () => {
   const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })],
     saved: [savedRun({
       trigger_source: 'github-log-recovery',
       regions_ok: 0, regions_failed: 0, regions_skipped: 0,
@@ -580,12 +404,12 @@ test('recovered GitHub error shows the actual problem without invented processin
 test('empty states appear only after their workflow is expanded', async () => {
   const env = setup({ saved: [savedRun({ github_run_id: null })], autoExpand: false });
   let text = await env.render();
-  assert(!text.includes('No GitHub runs found.'));
+  assert(!text.includes('No runs saved yet.'));
   assert(!text.includes('SOUTH_LUZON'));
 
   for (const workflow of ['weekly', 'pending-retry', 'fuel-news']) {
     text = await env.expandWorkflow(workflow);
-    assert.equal((text.match(/No GitHub runs found\./g) ?? []).length, 1);
+    assert.equal((text.match(/No runs saved yet\./g) ?? []).length, 1);
   }
 });
 
@@ -597,7 +421,6 @@ for (const [code, name] of regions) {
         issues: [issue('not_fetched')],
       } });
       const env = setup({
-        [workflow === 'weekly' ? 'weekly' : 'retry']: [githubRun({ conclusion: 'failure' })],
         saved: [savedRun({ workflow, region_results: snapshot })],
       });
       await env.render();
@@ -649,8 +472,7 @@ for (const workflow of ['weekly', 'pending-retry']) {
       status: 'not_processed', fetch_status: 'not_fetched', price_rows: 0, issues: [issue('not_fetched')],
     } });
     const env = setup({
-      [workflow === 'weekly' ? 'weekly' : 'retry']: [githubRun()],
-      saved: [savedRun({ workflow, region_results: snapshot, regions_failed: 0, regions_skipped: 1 })],
+      saved: [savedRun({ workflow, status: 'success', failure_reason: null, region_results: snapshot, regions_failed: 0, regions_skipped: 1 })],
     });
     await env.render();
     const { runs } = await env.service.fetchEtlWorkflowHistory(workflow);
@@ -675,7 +497,7 @@ for (const status of ['success', 'failure']) {
       NORTH_LUZON: { status: 'no_work', fetch_status: 'not_attempted', price_rows: 0, companies: null, week_start: null },
       VISAYAS: { status: 'no_work', fetch_status: 'unknown', price_rows: 0, companies: null, week_start: null },
     });
-    const env = setup({ weekly: [githubRun({ conclusion: status })], saved: [savedRun({ region_results: snapshot })] });
+    const env = setup({ saved: [savedRun({ status: status === 'success' ? 'success' : 'failed', failure_reason: null, region_results: snapshot })] });
     await env.render();
     const { runs } = await env.service.fetchEtlWorkflowHistory('weekly');
     const messageText = env.service.describeEtlFailure(runs[0], [queuedPdf()]);
@@ -726,7 +548,7 @@ test('confirmed retry snapshot survives later removal and failed lookup of the c
     status: 'not_processed', fetch_status: 'not_fetched', issues: [queuedIssue()],
   } });
   const pending = [queuedPdf({ region_code: 'MINDANAO', slug: 'mindanao-pdf', bulletin_date: '2026-11-03' })];
-  const env = setup({ weekly: [githubRun({ conclusion: 'failure' })], saved: [savedRun({ region_results: snapshot })], pending });
+  const env = setup({ saved: [savedRun({ region_results: snapshot })], pending });
   await env.render();
   let row = find(expand(env.h.tree), node => node.props?.testID === 'etl-run-123:1');
   assert(collectText(row).includes('Mindanao: not fetched. Queued for PDF retry.'));
@@ -741,7 +563,7 @@ test('confirmed retry snapshot survives later removal and failed lookup of the c
   const { runs } = await env.service.fetchEtlWorkflowHistory('weekly');
   assert.equal(env.service.describeEtlFailure(runs[0], null), 'Mindanao: not fetched. Queued for PDF retry.');
   const unavailable = setup({
-    weekly: [githubRun()], saved: [savedRun({ region_results: snapshot })], pendingError: { message: 'Queue unavailable' },
+    saved: [savedRun({ region_results: snapshot })], pendingError: { message: 'Queue unavailable' },
   });
   assert((await unavailable.render()).includes('Mindanao: not fetched. Queued for PDF retry.'));
 });
@@ -803,7 +625,6 @@ for (const [label, snapshot] of [
   ['duplicate regions', { version: 1, regions: [regionResults().regions[0], regionResults().regions[0]] }],
 ]) test(`invalid/legacy structured JSON falls back safely: ${label}`, async () => {
   const env = setup({
-    weekly: [githubRun({ conclusion: 'failure' })],
     saved: [savedRun({ region_results: snapshot, failure_reason: 'Could not find duration_s in doe_etl_runs schema cache' })],
     pending: [queuedPdf({ region_code: 'NCR' })],
   });
@@ -822,9 +643,9 @@ test('invalid structured JSON still permits conservative regional legacy fallbac
     'The update failed. The cause was not recorded.');
 });
 
-test('structured data is preserved in saved GitHub fallback without including CLI records', async () => {
+test('structured data is preserved in saved history without including CLI records', async () => {
   const snapshot = regionResults({ MINDANAO: { issues: [queuedIssue()] } });
-  const env = setup({ githubStatus: 403, saved: [
+  const env = setup({ saved: [
     savedRun({ region_results: snapshot }),
     savedRun({ id: 'cli', github_run_id: null, region_results: regionResults({ NCR: { issues: [issue('unreadable')] } }) }),
   ] });
@@ -832,38 +653,37 @@ test('structured data is preserved in saved GitHub fallback without including CL
   assert.equal(result.runs.length, 1);
   assert.equal(result.runs[0].region_results, snapshot);
   assert.equal(env.service.describeEtlFailure(result.runs[0], []), 'Mindanao: not fetched. Queued for PDF retry.');
-  assert(result.warning.includes('Showing previously saved GitHub runs'));
+  assert.equal(result.warning, null);
 });
 
-test('regional snapshots match GitHub run ID, attempt and workflow, excluding CLI and prior attempts', async () => {
+test('regional snapshots match GitHub run ID, attempt and workflow, excluding CLI and keeping separate attempts', async () => {
   const snapshot = regionResults({ NORTH_LUZON: { issues: [issue('unreadable')] } });
   const unrelated = regionResults({ SOUTH_LUZON: { issues: [issue('not_fetched')] } });
   const env = setup({
-    weekly: [githubRun({ run_attempt: 2, conclusion: 'failure' })],
     saved: [
       savedRun({ region_results: unrelated }),
       savedRun({ id: 'other-run', github_run_id: '456', github_run_attempt: 2, region_results: unrelated }),
       savedRun({ id: 'other-workflow', workflow: 'pending-retry', github_run_attempt: 2, region_results: unrelated }),
       savedRun({ id: 'cli', github_run_id: null, github_run_attempt: 2, region_results: unrelated }),
-      savedRun({ id: 'matched', github_run_attempt: 2, region_results: snapshot }),
+      savedRun({ id: 'matched', github_run_number: 54, github_run_attempt: 2, region_results: snapshot }),
     ],
   });
   const { runs } = await env.service.fetchEtlWorkflowHistory('weekly');
-  assert.equal(runs.length, 1);
-  assert.equal(runs[0].id, '123:2');
-  assert.equal(runs[0].run_number, 54);
-  assert.equal(runs[0].status, 'failed');
-  assert.equal(runs[0].region_results, snapshot);
-  assert.equal(env.service.describeEtlFailure(runs[0], []), 'North Luzon: PDF could not be read.');
+  assert.equal(runs.length, 3);
+  const matched = runs.find(row => row.id === '123:2');
+  assert.equal(matched.run_number, 54);
+  assert.equal(matched.status, 'failed');
+  assert.equal(matched.region_results, snapshot);
+  assert.equal(env.service.describeEtlFailure(matched, []), 'North Luzon: PDF could not be read.');
 });
 
 test('old runs 51–54 with database-only evidence never acquire regional failures from current queue', async () => {
-  const weekly = [51, 52, 53, 54].map(run_number => githubRun({ id: run_number, run_number, conclusion: 'failure' }));
+  const weekly = [51, 52, 53, 54].map(run_number => ({ id: run_number, run_number }));
   const saved = weekly.map(run => savedRun({
-    id: `recovered-${run.id}`, github_run_id: String(run.id), trigger_source: 'github-log-recovery',
+    id: `recovered-${run.id}`, github_run_id: String(run.id), github_run_number: run.run_number, trigger_source: 'github-log-recovery',
     failure_reason: 'Could not find duration_s in doe_etl_runs schema cache', failed_step: 'record_etl_run',
   }));
-  const env = setup({ weekly, saved, pending: regions.map(([region_code]) => queuedPdf({ id: region_code, region_code })) });
+  const env = setup({ saved, pending: regions.map(([region_code]) => queuedPdf({ id: region_code, region_code })) });
   await env.render();
   for (const run of weekly) {
     const row = find(expand(env.h.tree), node => node.props?.testID === `etl-run-${run.id}:1`);

@@ -482,10 +482,12 @@ export interface Database {
         Row: {
           id: string;
           run_at: string;
-          workflow: 'weekly' | 'pending-retry';
+          workflow: 'weekly' | 'pending-retry' | 'fuel-news';
           status: 'success' | 'partial' | 'failed';
           trigger_source: string | null;
           github_run_id: string | null;
+          github_run_number: number | null;
+          github_branch: string | null;
           github_run_attempt: number;
           regions_ok: number;
           regions_failed: number;
@@ -502,10 +504,12 @@ export interface Database {
         Insert: {
           id?: string;
           run_at?: string;
-          workflow: 'weekly' | 'pending-retry';
+          workflow: 'weekly' | 'pending-retry' | 'fuel-news';
           status: 'success' | 'partial' | 'failed';
           trigger_source?: string | null;
           github_run_id?: string | null;
+          github_run_number?: number | null;
+          github_branch?: string | null;
           github_run_attempt?: number;
           regions_ok?: number;
           regions_failed?: number;
@@ -522,10 +526,12 @@ export interface Database {
         Update: {
           id?: string;
           run_at?: string;
-          workflow?: 'weekly' | 'pending-retry';
+          workflow?: 'weekly' | 'pending-retry' | 'fuel-news';
           status?: 'success' | 'partial' | 'failed';
           trigger_source?: string | null;
           github_run_id?: string | null;
+          github_run_number?: number | null;
+          github_branch?: string | null;
           github_run_attempt?: number;
           regions_ok?: number;
           regions_failed?: number;
@@ -672,6 +678,8 @@ export interface Database {
           p_duration_s: number;
           p_failure_reason: string | null;
           p_failed_step: string | null;
+          p_github_run_number?: number | null;
+          p_github_branch?: string | null;
           p_region_results?: Json | null;
         };
         Returns: Database['public']['Tables']['doe_etl_runs']['Row'];

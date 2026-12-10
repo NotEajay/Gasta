@@ -176,6 +176,9 @@ def reconcile_run(
         "p_failure_reason": failure_reason,
         "p_failed_step": failed_step,
     }
+    if os.environ.get("GITHUB_RUN_NUMBER"):
+        payload["p_github_run_number"] = int(os.environ["GITHUB_RUN_NUMBER"])
+        payload["p_github_branch"] = os.environ.get("GITHUB_REF_NAME")
     if detail.get("region_results") is not None:
         payload["p_region_results"] = detail["region_results"]
     _request_json(
@@ -189,7 +192,7 @@ def reconcile_run(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--workflow", required=True, choices=("weekly", "pending-retry"))
+    parser.add_argument("--workflow", required=True, choices=("weekly", "pending-retry", "fuel-news"))
     parser.add_argument("--job-name", required=True)
     parser.add_argument("--job-result", required=True)
     args = parser.parse_args()

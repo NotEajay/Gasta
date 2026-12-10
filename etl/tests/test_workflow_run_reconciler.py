@@ -44,6 +44,30 @@ def _call(**overrides):
     return created, request.call_args.kwargs["payload"]
 
 
+@pytest.mark.parametrize("result, status", [("success", "success"), ("failure", "failed")])
+def test_fuel_news_history(monkeypatch, result, status):
+    monkeypatch.setenv("GITHUB_RUN_NUMBER", "62")
+    monkeypatch.setenv("GITHUB_REF_NAME", "master")
+    job = {**FAILED_JOB, "conclusion": result}
+    with (
+        patch("record_workflow_run.fetch_existing_history", return_value=None),
+        patch("record_workflow_run._github_job", return_value=job),
+        patch("record_workflow_run._request_json") as request,
+    ):
+        reconcile_run(
+            workflow="fuel-news", job_name="Import The Philippine Star RSS feed",
+            job_result=result, repository="NotEajay/Gasta", run_id="123",
+            run_attempt=1, github_token="token", supabase_url="https://example.supabase.co",
+            service_key="service",
+        )
+    payload = request.call_args.kwargs["payload"]
+    assert payload["p_workflow"] == "fuel-news"
+    assert payload["p_status"] == status
+    assert payload["p_github_run_number"] == 62
+    assert payload["p_github_branch"] == "master"
+    assert bool(payload["p_failure_reason"]) == (result == "failure")
+
+
 def test_setup_failure_creates_failed_history_with_github_step() -> None:
     with patch("record_workflow_run.fetch_existing_history", return_value=None):
         created, payload = _call()

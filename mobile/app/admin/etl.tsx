@@ -129,11 +129,11 @@ function RunHistory({
 
       {expanded ? (
         <View testID={`workflow-runs-${workflow}`}>
-          <Text style={styles.cardText}>Latest 10 GitHub runs · newest first · times shown in your local time</Text>
+          <Text style={styles.cardText}>Latest 10 saved runs · newest first · times shown in your local time</Text>
 
           {error ? <Text style={styles.loadError}>{error}</Text> : null}
           {runs.length === 0 ? (
-            error ? null : <Text style={styles.emptyText}>No GitHub runs found.</Text>
+            error ? null : <Text style={styles.emptyText}>No runs saved yet.</Text>
           ) : (
             runs.map((run) => {
               const message = describeEtlFailure(run, workflow === 'fuel-news' ? null : pending);

@@ -3,29 +3,8 @@ import { DOE_REGIONS, type DoeRegionCode } from '@/constants/regions';
 import type { Database, Json } from '@/types/database';
 
 export type DoeEtlWorkflow = 'weekly' | 'pending-retry';
-export type GitHubOnlyWorkflow = 'fuel-news';
-export type EtlWorkflow = DoeEtlWorkflow | GitHubOnlyWorkflow;
+export type EtlWorkflow = DoeEtlWorkflow | 'fuel-news';
 type SavedRun = Database['public']['Tables']['doe_etl_runs']['Row'];
-
-type GitHubRun = {
-  id: number;
-  run_number: number;
-  run_attempt: number;
-  status: string;
-  conclusion: string | null;
-  event: string;
-  head_branch: string;
-  created_at: string;
-  run_started_at: string | null;
-  updated_at: string;
-};
-
-type GitHubJob = {
-  id: number;
-  name: string;
-  conclusion: string | null;
-  steps?: { name: string; conclusion: string | null }[];
-};
 
 export type EtlWorkflowRun = {
   id: string;
@@ -245,75 +224,9 @@ export function describeEtlFailure(run: EtlWorkflowRun, pending: PendingRetryEnt
   }));
 }
 
-export const ETL_GITHUB_REPO = 'NotEajay/Gasta';
-const API = `https://api.github.com/repos/${ETL_GITHUB_REPO}`;
-const WORKFLOW_FILES: Record<EtlWorkflow, string> = {
-  weekly: 'doe-etl-weekly.yml',
-  'pending-retry': 'doe-etl-pending-retry.yml',
-  'fuel-news': 'fuel-news-hourly.yml',
-};
 const FAILURE_STATUSES = new Set(['failure', 'failed', 'timed_out', 'cancelled', 'action_required', 'startup_failure', 'stale']);
-const failureCache = new Map<string, { reason: string; step: string | null }>();
-
 export function isFailedWorkflow(status: string): boolean {
   return FAILURE_STATUSES.has(status);
-}
-
-async function githubJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
-    headers: { Accept: 'application/vnd.github+json' },
-  });
-  if (!response.ok) {
-    if (response.status === 403 || response.status === 429) {
-      throw new Error('GitHub is temporarily unavailable or rate-limited. Try Refresh later.');
-    }
-    throw new Error(`Could not load GitHub workflow history (HTTP ${response.status}).`);
-  }
-  return response.json();
-}
-
-function fallbackReason(status: string, workflow: EtlWorkflow): string {
-  if (status === 'cancelled') return 'The workflow was cancelled on GitHub.';
-  if (status === 'timed_out') return 'The workflow exceeded its GitHub Actions time limit.';
-  return workflow === 'fuel-news'
-    ? 'The workflow failed. The cause was not recorded.'
-    : 'The update failed. The cause was not recorded.';
-}
-
-async function githubFailure(run: GitHubRun, workflow: EtlWorkflow): Promise<{ reason: string; step: string | null }> {
-  const key = `${workflow}:${run.id}:${run.run_attempt || 1}:${run.conclusion}`;
-  const cached = failureCache.get(key);
-  if (cached) return cached;
-  try {
-    const { jobs } = await githubJson<{ jobs: GitHubJob[] }>(
-      `/actions/runs/${run.id}/attempts/${run.run_attempt || 1}/jobs?per_page=100`
-    );
-    const job = jobs.find((item) => isFailedWorkflow(item.conclusion || ''));
-    const step = job?.steps?.find((item) => isFailedWorkflow(item.conclusion || ''))?.name ?? null;
-    let reason = step ? `The GitHub step “${step}” failed.` : fallbackReason(run.conclusion || 'failed', workflow);
-    if (run.conclusion === 'cancelled' || run.conclusion === 'timed_out') {
-      reason = fallbackReason(run.conclusion, workflow);
-    }
-    if (job) {
-      try {
-        const annotations = await githubJson<{ annotation_level: string; message: string }[]>(
-          `/check-runs/${job.id}/annotations?per_page=100`
-        );
-        const messages = annotations
-          .filter((item) => item.annotation_level === 'failure' && item.message?.trim())
-          .map((item) => item.message.trim());
-        if (messages.length) reason += ` ${[...new Set(messages)].join(' ')}`;
-      } catch {
-        // Public GitHub access can expose job steps but not check annotations.
-      }
-    }
-    const result = { reason, step };
-    if (failureCache.size >= 20) failureCache.delete(failureCache.keys().next().value!);
-    failureCache.set(key, result);
-    return result;
-  } catch {
-    return { reason: fallbackReason(run.conclusion || 'failed', workflow), step: null };
-  }
 }
 
 function savedGitHubRun(run: SavedRun): EtlWorkflowRun {
@@ -321,9 +234,9 @@ function savedGitHubRun(run: SavedRun): EtlWorkflowRun {
     ...run,
     id: `${run.github_run_id}:${run.github_run_attempt}`,
     github_run_id: run.github_run_id!,
-    run_number: null,
+    run_number: run.github_run_number ?? null,
     run_attempt: run.github_run_attempt,
-    branch: null,
+    branch: run.github_branch ?? null,
     status: run.status === 'partial' ? 'failed' : run.status,
     regions_ok: run.trigger_source === 'github-log-recovery' ? null : run.regions_ok,
     regions_failed: run.trigger_source === 'github-log-recovery' ? null : run.regions_failed,
@@ -333,102 +246,17 @@ function savedGitHubRun(run: SavedRun): EtlWorkflowRun {
   };
 }
 
-async function mapGitHubRuns(
-  workflow: EtlWorkflow,
-  githubRuns: GitHubRun[],
-  saved: SavedRun[],
-): Promise<EtlWorkflowRun[]> {
-  const details = new Map(saved.map((row) => [`${row.github_run_id}:${row.github_run_attempt || 1}`, row]));
-  return Promise.all(githubRuns
-    .slice()
-    .sort((a, b) => Date.parse(b.run_started_at || b.created_at) - Date.parse(a.run_started_at || a.created_at))
-    .slice(0, 10)
-    .map(async (run): Promise<EtlWorkflowRun> => {
-      const attempt = run.run_attempt || 1;
-      const detail = details.get(`${run.id}:${attempt}`);
-      const counts = detail?.trigger_source === 'github-log-recovery' ? null : detail;
-      const completed = run.status === 'completed';
-      const status = completed
-        ? (run.conclusion === 'failure' ? 'failed' : run.conclusion || 'failed')
-        : run.status;
-      const startedAt = run.run_started_at || run.created_at;
-      const elapsed = completed ? (Date.parse(run.updated_at) - Date.parse(startedAt)) / 1000 : null;
-      let failureReason: string | null = null;
-      let failedStep: string | null = null;
-      if (completed && isFailedWorkflow(status)) {
-        failureReason = detail?.failure_reason || detail?.error_summary || null;
-        failedStep = detail?.failed_step || null;
-        if (!failureReason) {
-          const failure = await githubFailure(run, workflow);
-          failureReason = failure.reason;
-          failedStep = failedStep || failure.step;
-        }
-      }
-      return {
-        id: `${run.id}:${attempt}`,
-        workflow,
-        github_run_id: String(run.id),
-        run_number: run.run_number,
-        run_attempt: attempt,
-        status,
-        branch: run.head_branch,
-        trigger_source: run.event,
-        started_at: startedAt,
-        ended_at: completed ? run.updated_at : null,
-        duration_s: elapsed != null && Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null,
-        regions_ok: counts?.regions_ok ?? null,
-        regions_failed: counts?.regions_failed ?? null,
-        regions_skipped: counts?.regions_skipped ?? null,
-        region_results: detail?.region_results ?? null,
-        failure_reason: failureReason,
-        failed_step: failedStep,
-      };
-    }));
-}
-
-function githubHistoryError(reason: unknown): string {
-  return reason instanceof Error ? reason.message : 'Could not load GitHub workflow history.';
-}
-
 export async function fetchEtlWorkflowHistory(workflow: EtlWorkflow): Promise<{
   runs: EtlWorkflowRun[];
   warning: string | null;
 }> {
-  if (workflow === 'fuel-news') {
-    let response: { workflow_runs: GitHubRun[] };
-    try {
-      response = await githubJson(`/actions/workflows/${WORKFLOW_FILES[workflow]}/runs?per_page=10`);
-    } catch (error) {
-      return { runs: [], warning: githubHistoryError(error) };
-    }
-    if (!Array.isArray(response.workflow_runs)) {
-      throw new Error('GitHub returned an invalid workflow history response.');
-    }
-    return { runs: await mapGitHubRuns(workflow, response.workflow_runs, []), warning: null };
-  }
-
-  const [githubResult, savedResult] = await Promise.allSettled([
-    githubJson<{ workflow_runs: GitHubRun[] }>(`/actions/workflows/${WORKFLOW_FILES[workflow]}/runs?per_page=10`),
-    supabase.from('doe_etl_runs').select('*')
-      .eq('workflow', workflow)
-      .not('github_run_id', 'is', null)
-      .order('started_at', { ascending: false })
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(10),
-  ]);
-  const saved = savedResult.status === 'fulfilled' && !savedResult.value.error
-    ? (savedResult.value.data ?? []).filter((row) => row.github_run_id && row.workflow === workflow)
-    : [];
-
-  if (githubResult.status === 'rejected') {
-    const message = githubHistoryError(githubResult.reason);
-    return {
-      runs: saved.slice(0, 10).map(savedGitHubRun),
-      warning: saved.length ? `${message} Showing previously saved GitHub runs.` : message,
-    };
-  }
-  const githubRuns = githubResult.value.workflow_runs;
-  if (!Array.isArray(githubRuns)) throw new Error('GitHub returned an invalid workflow history response.');
-  return { runs: await mapGitHubRuns(workflow, githubRuns, saved), warning: null };
+  const { data, error } = await supabase.from('doe_etl_runs').select('*')
+    .eq('workflow', workflow)
+    .not('github_run_id', 'is', null)
+    .order('started_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(10);
+  if (error) throw error;
+  return { runs: (data ?? []).map(savedGitHubRun), warning: null };
 }
