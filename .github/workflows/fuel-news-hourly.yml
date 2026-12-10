@@ -1,12 +1,9 @@
-# Hourly RSS-first fuel-news import. Publisher article pages are not requested.
+# Supabase Cron dispatches this RSS import at the start of each hour.
 # Manual run: GitHub -> Actions -> Fuel News Import -> Run workflow
 
 name: Fuel News Import
 
 on:
-  schedule:
-    # Every hour on the hour.
-    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
