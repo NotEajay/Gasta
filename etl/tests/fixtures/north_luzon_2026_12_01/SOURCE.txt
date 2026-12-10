@@ -1,0 +1,1 @@
+DOE North Luzon Liquid Fuels Price Monitoring Report, December 1–7, 2026, page 7. Header cells only. Official source downloaded through DOE discovery. Blue background caused missed brand headers; thresholding recovers exact known aliases.

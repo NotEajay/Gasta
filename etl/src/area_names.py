@@ -77,6 +77,10 @@ def normalize_area_name(raw: str) -> str:
     text = re.sub(r"Paraaque|ParaÃ±aque|ParaÑaque", "Paranaque", text, flags=re.IGNORECASE)
     if not text:
         return ""
+    # Product labels can leak into a city cell after OCR line wrapping. They
+    # are not locations; leave the area unresolved for the table/block reader.
+    if re.fullmatch(r"DIESEL(?:\s*PLUS)?|KEROSENE|GASOLINE|UNLEADED|PRODUCT", text, re.IGNORECASE):
+        return ""
     # Reject labels that are mostly non-letters (OCR smash-ups).
     letters = sum(1 for ch in text if ch.isalpha())
     if letters < 4 or letters / max(len(text), 1) < 0.55:

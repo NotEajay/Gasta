@@ -42,18 +42,23 @@ def _deskew(image):
     return image
 
 
-def _table_images(image):
+def _table_images(image, *, _short_table: bool = False):
     """Remove long rules for body OCR; read the colored header separately."""
     image = _deskew(image)
     height, width = image.shape[:2]
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
+    # A short rule kernel must not treat the entire colored header as one
+    # vertical line. Local thresholding separates its actual dark cell rules.
+    binary = (cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                  cv2.THRESH_BINARY_INV, 31, 15) if _short_table
+              else cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1])
     horizontal = cv2.morphologyEx(binary, cv2.MORPH_OPEN,
                                  cv2.getStructuringElement(cv2.MORPH_RECT, (max(60, width // 35), 1)))
     vertical = cv2.morphologyEx(binary, cv2.MORPH_CLOSE,
                                cv2.getStructuringElement(cv2.MORPH_RECT, (1, 5)))
     vertical = cv2.morphologyEx(vertical, cv2.MORPH_OPEN,
-                               cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(100, height // 12))))
+                               cv2.getStructuringElement(cv2.MORPH_RECT,
+                                 (1, max(60, height // 40) if _short_table else max(100, height // 12))))
     contours, _ = cv2.findContours(horizontal, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     boundaries = sorted(y for x, y, w, h in map(cv2.boundingRect, contours)
                         if w >= width * 0.65 and y > height * 0.15)
@@ -79,10 +84,15 @@ def _table_images(image):
             groups[-1].append(x)
         # Page titles may also sit inside a long rectangle. A price table has
         # multiple product/brand columns; a title box does not.
-        if len(groups) >= 5:
+        if len(groups) >= 5 and groups[-1][-1] - groups[0][0] >= width * 0.6:
             columns = [int(np.mean(group)) for group in groups]
             header = max(0, top - 5), min(height, bottom + 3)
             break
+    if header is None and not _short_table:
+        # A last continuation may contain only three product rows. Its rules
+        # are shorter than the normal page-height kernel, but it still must
+        # expose a genuine multi-column grid before any header can be read.
+        return _table_images(image, _short_table=True)
     rules = cv2.dilate(cv2.bitwise_or(horizontal, vertical), np.ones((3, 3), np.uint8))
     body = cv2.inpaint(image, rules, 3, cv2.INPAINT_TELEA)
     return image, body, header, columns
@@ -108,6 +118,31 @@ def _words(image, directory: Path, name: str, *, top: int = 0, left: int = 0, sc
     return words
 
 
+def _read_header_label(crop, directory: Path, index: int) -> str:
+    """Recover low-contrast colored headers, accepting only known brand aliases.
+
+    The December 2026 North Luzon scan has readable SHELL/TOTAL/JETTI cells
+    that Tesseract misses on the blue background. Thresholding the same cell
+    recovers those labels without weakening the three-brand/grid checks.
+    """
+    from .parse_bulletin import ALIAS_TO_COMPANY
+
+    def label(words):
+        return ' '.join(word['text'] for word in words).upper().strip(':.,|{}[]_—–~- \t\"\'“”')
+
+    original = ' '.join(word['text'] for word in _words(crop, directory, f'header-{index}')).strip('|{}[]“”\"\':.,') or 'UNKNOWN'
+    clean = label([{'text': original}])
+    if clean in ALIAS_TO_COMPANY:
+        return clean
+    alternative = label(_words(crop, directory, f'header-{index}-line', psm=7))
+    if alternative in ALIAS_TO_COMPANY:
+        return alternative
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+    alternative = label(_words(binary, directory, f'header-{index}-contrast', psm=7))
+    return alternative if alternative in ALIAS_TO_COMPANY else original
+
+
 def extract_scanned_words(page, source: Path, page_number: int) -> list[dict]:
     """Return image-derived words in PDF coordinates, cached with source mtime."""
     cache = source.with_name(source.stem + '.tables-v7') / f'{page_number}.json'
@@ -129,12 +164,7 @@ def extract_scanned_words(page, source: Path, page_number: int) -> list[dict]:
                 if not crop.size:
                     continue
                 crop = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-                detected = _words(crop, directory, f'header-{index}')
-                label = ' '.join(word['text'] for word in detected).strip('|{}[]“”\"\':.,') or 'UNKNOWN'
-                if label.upper().strip(':.,|{}[]_—–~ \t') not in ALIAS_TO_COMPANY:
-                    alternative = ' '.join(word['text'] for word in _words(crop, directory, f'header-{index}-line', psm=7))
-                    if alternative.upper().strip(':.,|{}[]_—–~ \t') in ALIAS_TO_COMPANY:
-                        label = alternative
+                label = _read_header_label(crop, directory, index)
                 words.append({'text': label, 'x0': (left + right) / 2, 'x1': right,
                     'top': top, 'bottom': bottom, 'table_header': True,
                     'column_left': left, 'column_right': right})
@@ -145,8 +175,15 @@ def extract_scanned_words(page, source: Path, page_number: int) -> list[dict]:
         else:
             # A continuation page starts directly with products. Its grid can
             # be matched to the preceding header without discarding that row.
+            recognized_cells = [
+                {'company': ALIAS_TO_COMPANY[word['text'].upper().strip(':.,|{}[]_—–~ \t')],
+                 'left': word['column_left'], 'right': word['column_right']}
+                for word in words
+                if word['text'].upper().strip(':.,|{}[]_—–~ \t') in ALIAS_TO_COMPANY
+            ]
             words = [{'text': '', 'x0': 0, 'x1': 0, 'top': 0, 'bottom': 0,
-                      'table_columns': columns, 'recognized_headers': len(recognized)}]
+                      'table_columns': columns, 'recognized_headers': len(recognized),
+                      'recognized_header_cells': recognized_cells}]
         words.extend(_words(body, directory, 'body'))
     sx, sy = page.width / image.shape[1], page.height / image.shape[0]
     for word in words:
@@ -159,6 +196,9 @@ def extract_scanned_words(page, source: Path, page_number: int) -> list[dict]:
             word['column_right'] *= sx
         if 'table_columns' in word:
             word['table_columns'] = [column * sx for column in word['table_columns']]
+            for cell in word.get('recognized_header_cells', []):
+                cell['left'] *= sx
+                cell['right'] *= sx
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({'mtime': mtime, 'words': words}))
     return words

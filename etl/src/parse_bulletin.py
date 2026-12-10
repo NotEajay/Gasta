@@ -406,19 +406,54 @@ def detect_company_columns(anchors: list[ColumnAnchor]) -> list[str]:
 def _scanned_continuation_header(words: list[dict], previous: list[ColumnAnchor] | None) -> list[dict]:
     """Reuse a continuation's header only when its actual grid still matches."""
     marker = next((word for word in words if 'table_columns' in word), None)
-    if not previous or not marker or marker['recognized_headers']:
+    if not previous or not marker:
         return []
     columns = marker['table_columns']
-    if not columns:
+    if not columns or any(a.left is None or a.right is None for a in previous):
         return []
+    # OCR may detect the page margin as an extra trailing, non-brand cell.
+    # It cannot contribute prices and is absent from shorter continuations.
+    previous = [a for a in previous if a.company is not None
+                or not (a.left >= max(columns) - 3 and a.right > max(columns) + 3)]
+    if not previous:
+        return []
+    def grid_matches(shift: float, tolerance: float) -> bool:
+        return all(min(abs(c - (edge + shift)) for c in columns) <= tolerance
+                   for a in previous for edge in (a.left, a.right))
+    shift = 0.0
+    if not grid_matches(0, 3):
+        # Scanners can translate an otherwise identical page a few points.
+        # Permit only a small uniform translation with a tighter residual;
+        # changing a single column or switching table layouts still fails.
+        shift = columns[0] - previous[0].left
+        if abs(shift) > 4 or not grid_matches(shift, 1.5):
+            return []
+    if marker['recognized_headers']:
+        # A partly readable repeated header is safe only when every recognized
+        # company agrees with the preceding page at the same physical column.
+        # Unknown partial headers and changed layouts still fail closed.
+        cells = marker.get('recognized_header_cells', [])
+        if not cells:
+            return []
+        for cell in cells:
+            matching = [i for i, anchor in enumerate(previous)
+                        if abs(anchor.left + shift - cell['left']) <= 3
+                        and abs(anchor.right + shift - cell['right']) <= 3]
+            if len(matching) != 1:
+                return []
+            i = matching[0]
+            anchor = previous[i]
+            if anchor.company is not None and anchor.company != cell['company']:
+                return []
+            # An explicitly read current header may fill a previously unknown
+            # cell; no company is inferred from position alone.
+            previous[i] = ColumnAnchor(anchor.x, cell['company'], cell['company'], anchor.left, anchor.right)
     headers = []
     for anchor in previous:
         if anchor.left is None or anchor.right is None:
             return []
-        left = min(columns, key=lambda x: abs(x - anchor.left))
-        right = min(columns, key=lambda x: abs(x - anchor.right))
-        if abs(left - anchor.left) > 3 or abs(right - anchor.right) > 3:
-            return []
+        left = min(columns, key=lambda x: abs(x - (anchor.left + shift)))
+        right = min(columns, key=lambda x: abs(x - (anchor.right + shift)))
         headers.append({'text': anchor.label, 'x0': (left + right) / 2, 'x1': right,
             'top': -20, 'bottom': -10, 'table_header': True,
             'column_left': left, 'column_right': right})

@@ -69,6 +69,45 @@ def test_continuation_header_requires_matching_physical_column_boundaries():
     assert _scanned_continuation_header([{**marker, 'table_columns': [90, 140, 190]}], previous) == []
     assert _scanned_continuation_header([{**marker, 'recognized_headers': 1}], previous) == []
 
+
+def test_partial_repeated_header_requires_matching_company_and_full_grid():
+    previous = [ColumnAnchor(135, 'PETRON', 'PETRON', 110, 160),
+                ColumnAnchor(185, 'SHELL', 'SHELL', 160, 210)]
+    marker = {'table_columns': [110.5, 160.5, 210.5], 'recognized_headers': 1,
+              'recognized_header_cells': [{'company': 'SHELL', 'left': 160.5, 'right': 210.5}]}
+    assert len(_scanned_continuation_header([marker], previous)) == 2
+    assert _scanned_continuation_header([{**marker, 'recognized_header_cells': [
+        {'company': 'PETRON', 'left': 160.5, 'right': 210.5}]}], previous) == []
+    assert _scanned_continuation_header([{**marker, 'table_columns': [90, 140, 190]}], previous) == []
+
+
+def test_continuation_allows_small_uniform_scan_translation_but_not_changed_columns():
+    previous = [ColumnAnchor(135, 'PETRON', 'PETRON', 110, 160),
+                ColumnAnchor(185, 'SHELL', 'SHELL', 160, 210)]
+    marker = {'table_columns': [113.4, 163.4, 213.4], 'recognized_headers': 0}
+    assert len(_scanned_continuation_header([marker], previous)) == 2
+    assert _scanned_continuation_header([{**marker, 'table_columns': [110, 164, 210]}], previous) == []
+    assert _scanned_continuation_header([{**marker, 'table_columns': [120, 170, 220]}], previous) == []
+
+
+def test_current_partial_header_can_identify_previously_unknown_cell_without_guessing():
+    previous = [ColumnAnchor(135, 'PETRON', 'PETRON', 110, 160),
+                ColumnAnchor(185, 'UNKNOWN', None, 160, 210)]
+    marker = {'table_columns': [110, 160, 210], 'recognized_headers': 1,
+              'recognized_header_cells': [{'company': 'CALTEX', 'left': 160, 'right': 210}]}
+    assert [w['text'] for w in _scanned_continuation_header([marker], previous)] == ['PETRON', 'CALTEX']
+    assert previous[1].company is None
+
+
+def test_continuation_ignores_trailing_margin_cell_but_never_a_missing_brand_column():
+    previous = [ColumnAnchor(135, 'PETRON', 'PETRON', 110, 160),
+                ColumnAnchor(185, 'SHELL', 'SHELL', 160, 210),
+                ColumnAnchor(235, 'UNKNOWN', None, 210, 260)]
+    marker = {'table_columns': [110, 160, 210], 'recognized_headers': 0}
+    assert len(_scanned_continuation_header([marker], previous)) == 2
+    previous[2] = ColumnAnchor(235, 'CALTEX', 'CALTEX', 210, 260)
+    assert _scanned_continuation_header([marker], previous) == []
+
 # x positions copied from a real NCR bulletin's header row.
 HEADER = [
     ("AREA", 55.0),

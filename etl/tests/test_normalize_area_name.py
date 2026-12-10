@@ -7,6 +7,11 @@ import pytest
 from src.area_names import normalize_area_name
 
 
+@pytest.mark.parametrize('raw', ['DIESEL', 'Diesel Plus', 'KEROSENE', 'GASOLINE', 'UNLEADED', 'PRODUCT'])
+def test_product_labels_are_not_city_names(raw):
+    assert normalize_area_name(raw) == ''
+
+
 @pytest.mark.parametrize(
     "raw,expected",
     [
