@@ -2,7 +2,7 @@
   "expo": {
     "name": "GasTa!",
     "slug": "gasta",
-    "version": "1.0.6",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/images/gasta-launcher.png",
     "scheme": "gasta",
@@ -42,7 +42,7 @@
           ]
         }
       ],
-      "versionCode": 7
+      "versionCode": 9
     },
     "plugins": [
       "expo-router",
