@@ -7,7 +7,7 @@ test('community reports: actual migrated SQL, isolated database',async t=>{
  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated;`);
- for(const name of ['20240812000000_initial_schema.sql','20240812000001_seed_reference_data.sql','20240812000005_community_fuel_stations.sql','20240812000029_region_scoped_stations.sql','20260928000000_delete_community_fuel_report.sql','20261008000000_community_reports_historical_read.sql','20261009000002_official_station_directory.sql','20261111000001_multi_brand_station_identity.sql','20261201000001_community_report_expiry.sql','20261201000003_google_report_station_identity.sql'])await db.exec(fs.readFileSync(root+name,'utf8'));
+ for(const name of ['20240812000000_initial_schema.sql','20240812000001_seed_reference_data.sql','20240812000005_community_fuel_stations.sql','20240812000029_region_scoped_stations.sql','20260928000000_delete_community_fuel_report.sql','20261008000000_community_reports_historical_read.sql','20261009000002_official_station_directory.sql','20261111000001_multi_brand_station_identity.sql','20261201000001_community_report_expiry.sql','20261201000003_google_report_station_identity.sql','20261211000001_community_review.sql'])await db.exec(fs.readFileSync(root+name,'utf8'));
  await db.exec(`grant select on public.fuel_prices,public.fuel_price_bulletins,public.community_fuel_reports,public.community_fuel_report_confirmations,public.fuel_stations,public.regions,public.fuel_types,public.oil_companies to authenticated;
  insert into auth.users(id) values('${id(1)}'),('${id(2)}'),('${id(3)}'),('${id(4)}');
  insert into public.oil_companies(id,name,slug) values('${id(10)}','Audit Oil','audit-oil');`);
@@ -59,7 +59,20 @@ test('community reports: actual migrated SQL, isolated database',async t=>{
   await as(1,()=>db.query('select public.delete_community_fuel_report($1)',[fresh]));
  });
  await t.test('conflicting reports over ₱1 both need review',async()=>{conflict=(await as(1,()=>submit(65))).rows[0].id;other=(await as(2,()=>submit(66.01))).rows[0].id;assert.deepEqual((await db.query('select status from public.community_fuel_reports where id=any($1::uuid[])',[[conflict,other]])).rows.map(r=>r.status),['needs_review','needs_review'])});
- await t.test('review reports cannot be crowd confirmed',()=>as(3,()=>assert.rejects(()=>confirm(other,66.01),/Only pending/)));
+ await t.test('other drivers can see and resolve active conflicting prices',async()=>{
+  const visible=()=>db.query('select id,status from public.community_fuel_reports where id=any($1::uuid[])',[[conflict,other]]);
+  assert.equal((await as(3,visible)).rows.length,2);
+  await as(1,()=>assert.rejects(()=>confirm(conflict,65),/Authors cannot/));
+  await as(3,()=>assert.rejects(()=>confirm(conflict,66.01),/within/));
+  await as(3,()=>confirm(conflict,65));
+  await as(3,()=>assert.rejects(()=>confirm(conflict,65),/duplicate key/));
+  await as(4,()=>confirm(conflict,65));
+  assert.ok((await as(2,visible)).rows.every(r=>r.status==='needs_review'));
+  await as(2,()=>confirm(conflict,65));
+  assert.deepEqual((await as(3,visible)).rows,[{id:conflict,status:'verified'}]);
+  assert.ok((await as(2,visible)).rows.some(r=>r.id===other && r.status==='rejected'));
+  await as(3,()=>assert.rejects(()=>confirm(other,66.01),/Only pending/));
+ });
  await t.test('other user cannot delete pending; author can',async()=>{const pending=(await as(1,()=>submit(65.5))).rows[0].id;await as(2,()=>assert.rejects(()=>db.query('select public.delete_community_fuel_report($1)',[pending]),/own|author/i));await as(1,()=>db.query('select public.delete_community_fuel_report($1)',[pending]));assert.equal((await db.query('select id from public.community_fuel_reports where id=$1',[pending])).rows.length,0)});
  await t.test('Google-selected reports reuse exact place IDs without merging same-named branches',async()=>{
   const pick=(place,name='Audit Branch',company=id(10))=>db.query('select public.get_or_create_google_fuel_station($1,$2,$3,$4,$5,$6,$7) as id',[place,name,company,region,14.6,121,'Exact address']);

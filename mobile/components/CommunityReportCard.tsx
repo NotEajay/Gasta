@@ -32,8 +32,8 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
       {report.fuel_type?.name ? <FuelTypeBadge fuelCode={report.fuel_type.code} label={report.fuel_type.name} /> : null}
       <View style={[styles.status, { backgroundColor: tint }]}><Ionicons name={report.status === 'verified' ? 'shield-checkmark-outline' : 'time-outline'} size={12} color={ink} /><Text style={[styles.statusText, { color: ink }]}>{label}</Text></View>
     </View>
-    <Text style={styles.meta}>{report.confirmation_count} {report.status === 'pending' ? `/ ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations` : `confirmation${report.confirmation_count === 1 ? '' : 's'}`} · {formatRelativeReportAge(report.created_at)}{historical ? ` · ${formatDate(report.created_at)}` : ''}</Text>
-    {report.status === 'pending' && !expired ? <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, report.confirmation_count / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View> : null}
+    <Text style={styles.meta}>{report.confirmation_count} {warning ? `/ ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations` : `confirmation${report.confirmation_count === 1 ? '' : 's'}`} · {formatRelativeReportAge(report.created_at)}{historical ? ` · ${formatDate(report.created_at)}` : ''}</Text>
+    {warning ? <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, report.confirmation_count / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View> : null}
     {report.station?.address ? <View style={styles.address}><Ionicons name="location-outline" size={13} color={C.forestMuted} /><Text style={[styles.meta, styles.copy]}>{report.station.address}</Text></View> : null}
     {expired ? <Text style={styles.meta}>Historical observation · no longer used for current prices.</Text> : report.expires_at ? <Text style={styles.meta}>Valid until {formatDate(report.expires_at)} · may end sooner with a newer DOE week.</Text> : null}
     {action}

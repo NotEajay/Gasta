@@ -412,7 +412,7 @@ export async function fetchPendingReports(
       fuel_type:fuel_types ( code, name )
     `
     )
-    .eq('status', 'pending')
+    .in('status', ['pending', 'needs_review'])
     .gt('community_report_expires_at', new Date().toISOString())
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -666,7 +666,7 @@ async function fetchPendingReportsFallback(
     .select(
       'id, reported_price, confirmation_count, status, created_at, verified_at, expires_at:community_report_expires_at, notes, reported_by, station_id, fuel_type_id'
     )
-    .eq('status', 'pending')
+    .in('status', ['pending', 'needs_review'])
     .gt('community_report_expires_at', new Date().toISOString())
     .order('created_at', { ascending: false })
     .limit(limit);

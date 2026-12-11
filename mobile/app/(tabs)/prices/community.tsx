@@ -87,7 +87,7 @@ export default function CommunityPricesScreen() {
     if (sequence === loadSequence.current) setRefreshing(false);
   }, [user, recency]);
   useFocusEffect(useCallback(() => { void load(); return () => { loadSequence.current++; }; }, [load]));
-  const displayedReports = useMemo(() => reports.filter((report) => communityReportMatchesRecency(report.created_at, recency)).filter((report) => report.status !== 'pending'), [reports, recency]);
+  const displayedReports = useMemo(() => reports.filter((report) => communityReportMatchesRecency(report.created_at, recency)), [reports, recency]);
 
   const handleConfirm = async (report: PendingCommunityReport) => {
     if (!user) { router.push('/login'); return; }
@@ -99,7 +99,7 @@ export default function CommunityPricesScreen() {
       void load();
       setResult(updated?.status === 'verified'
         ? { type: 'success', operation: 'confirm', title: 'Price verified', message: 'This report now has enough independent confirmations.' }
-        : { type: 'success', operation: 'confirm', title: 'Price confirmed', message: `Your confirmation was recorded.${updated?.status === 'pending' ? ` ${updated.confirmation_count} of ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations received.` : ''}` });
+        : { type: 'success', operation: 'confirm', title: 'Price confirmed', message: `Your confirmation was recorded.${updated?.status === 'pending' || updated?.status === 'needs_review' ? ` ${updated.confirmation_count} of ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations received.` : ''}` });
     } catch {
       setResult({ type: 'error', operation: 'confirm', title: "Couldn't confirm price", message: "This report may have expired or changed. Refresh the feed and check its current status." });
     } finally { actionBusy.current = false; setConfirmingId(null); }
