@@ -9,7 +9,7 @@ const button=(h,label)=>find(h.tree,n=>n.type==='Pressable'&&text(n).trim()===la
 function screen({failConfirm=false,failDelete=false,status='pending'}={}){
  let own=[{id:'own',reported_by:'me',status:'pending',reported_price:70,station:{name:'My station'}}];
  const other={id:'other',reported_by:'someone',status:'pending',station:{name:'Other station'}};
- let confirms=0,deletes=0; const periods=[];const user={id:'me'};
+ let confirms=0,deletes=0; const votes=[]; const periods=[];const user={id:'me'};
  const h=harness(path.resolve(__dirname,'../app/(tabs)/prices/community.tsx'),{...theme,
  'expo-router':{useRouter:()=>({push(){},back(){}}),useLocalSearchParams:()=>({})},
  '@/context/AuthProvider':{useAuth:()=>({user,loading:false})},
@@ -19,10 +19,10 @@ function screen({failConfirm=false,failDelete=false,status='pending'}={}){
  '@/lib/services/communityReports':{
  fetchCommunityReports:async(_,args)=>{periods.push(args.recency);return[]},fetchPendingReports:async()=>[other],fetchMyCommunityReports:async()=>own,
  isExpiredCommunityReport:()=>false,communityReportMatchesRecency:()=>true,canDeleteCommunityReport:s=>s==='pending',
- confirmCommunityReport:async()=>{confirms++;if(failConfirm)throw Error('private postgres')},fetchCommunityReportStatus:async()=>({status,confirmation_count:status==='verified'?3:2}),
+ setPriceVote:async(id,value)=>{if(failConfirm)throw Error('private postgres');votes.push(value);other.my_price_vote=value;other.confirmation_count=value===1?1:0;other.dispute_count=value===-1?1:0},
  deleteCommunityReport:async()=>{deletes++;if(failDelete)throw Error('private postgres');own=[]},
  }});
- return{h,periods,get confirms(){return confirms},get deletes(){return deletes}};
+ return{h,votes,periods,get confirms(){return confirms},get deletes(){return deletes}};
 }
 test('community periods and global selector remain available',async()=>{
  const env=screen();await env.h.flush({});
@@ -42,12 +42,15 @@ test('delete failure is friendly and preserves report',async()=>{
  const env=screen({failDelete:true});await env.h.flush({});button(env.h,'My reports').props.onPress();await env.h.flush();button(env.h,'Delete report').props.onPress();await env.h.flush();await button(env.h,'Delete').props.onPress();await env.h.flush();
  assert(text(env.h.tree).includes("Couldn't delete report"));assert(!text(env.h.tree).includes('private postgres'));assert(button(env.h,'Delete report'));
 });
-for(const status of ['pending','verified'])test(`confirmation feedback uses actual ${status} status`,async()=>{
- const env=screen({status});await env.h.flush({});button(env.h,'Confirm').props.onPress();await env.h.flush();button(env.h,'Price is accurate').props.onPress();await env.h.flush();
- assert.equal(env.confirms,1);assert(text(env.h.tree).includes(status==='verified'?'Price verified':'2 of 3 confirmations received.'));
+const arrow=(h,up)=>find(h.tree,n=>n.props?.accessibilityLabel===(up?'Upvote accurate price':'Downvote inaccurate price'));
+test('select, switch and undo the highlighted arrow',async()=>{
+ const env=screen();await env.h.flush({});button(env.h,'Confirm').props.onPress();await env.h.flush();
+ for(const up of [true,false,false]){arrow(env.h,up).props.onPress();await env.h.flush();}
+ assert.deepEqual(env.votes,[1,-1,0]);assert.equal(arrow(env.h,false).props.accessibilityState.selected,false);
 });
-test('confirmation failure exposes no technical error',async()=>{
- const env=screen({failConfirm:true});await env.h.flush({});button(env.h,'Confirm').props.onPress();await env.h.flush();button(env.h,'Price is accurate').props.onPress();await env.h.flush();assert(text(env.h.tree).includes("Couldn't confirm price"));assert(!text(env.h.tree).includes('private postgres'));
+test('vote failure exposes no technical error',async()=>{
+ const env=screen({failConfirm:true});await env.h.flush({});button(env.h,'Confirm').props.onPress();await env.h.flush();
+ arrow(env.h,true).props.onPress();await env.h.flush();assert(text(env.h.tree).includes("Couldn't save vote"));assert(!text(env.h.tree).includes('private postgres'));
 });
 for(const platform of ['ios','android'])test(`${platform} general report opens the map selector after native dismissal`,async()=>{
  const company={id:'sea',name:'SEAOIL',slug:'seaoil'};

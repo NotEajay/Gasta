@@ -17,8 +17,8 @@ import { useAuth } from '@/context/AuthProvider';
 import { useResponsive } from '@/hooks/useResponsive';
 import { formatCurrency } from '@/lib/format';
 import {
-  canDeleteCommunityReport, communityReportMatchesRecency, confirmCommunityReport, isExpiredCommunityReport,
-  deleteCommunityReport, fetchCommunityReports, fetchCommunityReportStatus,
+  canDeleteCommunityReport, communityReportMatchesRecency, setPriceVote, isExpiredCommunityReport,
+  deleteCommunityReport, fetchCommunityReports,
   fetchMyCommunityReports, fetchPendingReports,
   type CommunityRecency, type PendingCommunityReport, type CommunityReport,
 } from '@/lib/services/communityReports';
@@ -89,19 +89,16 @@ export default function CommunityPricesScreen() {
   useFocusEffect(useCallback(() => { void load(); return () => { loadSequence.current++; }; }, [load]));
   const displayedReports = useMemo(() => reports.filter((report) => communityReportMatchesRecency(report.created_at, recency)), [reports, recency]);
 
-  const handleConfirm = async (report: PendingCommunityReport) => {
-    if (!user) { router.push('/login'); return; }
-    if (actionBusy.current || report.reported_by === user.id) return;
-    actionBusy.current = true; setConfirmingId(report.id);
+  const handleVote = async (report: PendingCommunityReport, direction: 1 | -1) => {
+    if (!user || actionBusy.current || report.reported_by === user.id) return;
+    actionBusy.current = true;
+    setConfirmingId(report.id);
     try {
-      await confirmCommunityReport(report.id);
-      const updated = await fetchCommunityReportStatus(report.id).catch(() => null);
-      void load();
-      setResult(updated?.status === 'verified'
-        ? { type: 'success', operation: 'confirm', title: 'Price verified', message: 'This report now has enough independent confirmations.' }
-        : { type: 'success', operation: 'confirm', title: 'Price confirmed', message: `Your confirmation was recorded.${updated?.status === 'pending' || updated?.status === 'needs_review' ? ` ${updated.confirmation_count} of ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations received.` : ''}` });
+      await setPriceVote(report.id, report.my_price_vote === direction ? 0 : direction);
+      await load();
     } catch {
-      setResult({ type: 'error', operation: 'confirm', title: "Couldn't confirm price", message: "This report may have expired or changed. Refresh the feed and check its current status." });
+      setResult({ type: 'error', operation: 'confirm', title: "Couldn't save vote",
+        message: 'Refresh the feed and check whether this price is still active.' });
     } finally { actionBusy.current = false; setConfirmingId(null); }
   };
   const requestDelete = (report: PendingCommunityReport) => {
@@ -130,8 +127,31 @@ export default function CommunityPricesScreen() {
   const actionFor = (report: PendingCommunityReport) => panel === 'mine'
     ? canDeleteCommunityReport(report.status) ? <Pressable accessibilityRole="button" accessibilityLabel={`Delete your report at ${report.station?.name ?? 'this station'}`} disabled={deletingId !== null || confirmingId !== null} onPress={() => requestDelete(report)} style={styles.deleteButton}><Ionicons name="trash-outline" size={14} color={C.error} /><Text style={styles.deleteText}>{deletingId === report.id ? 'Deleting…' : 'Delete report'}</Text></Pressable>
       : <Text style={styles.meta}>This report stays in your history.</Text>
-    : panel === 'pending' ? report.reported_by === user?.id ? <Text style={styles.meta}>Other drivers can confirm your report.</Text>
-      : <Pressable accessibilityRole="button" accessibilityLabel={`Confirm the price at ${report.station?.name ?? 'this station'}`} accessibilityState={{ busy: confirmingId === report.id }} disabled={confirmingId !== null || deletingId !== null} onPress={() => void handleConfirm(report)} style={styles.confirmButton}>{confirmingId === report.id ? <ActivityIndicator size="small" color={C.white} /> : <Ionicons name="checkmark" size={16} color={C.white} />}<Text style={styles.confirmText}>{confirmingId === report.id ? 'Confirming…' : 'Price is accurate'}</Text></Pressable>
+    : user && report.reported_by !== user.id && !isExpiredCommunityReport(report, clock)
+      && ['pending', 'needs_review', 'verified'].includes(report.status)
+      ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center',
+          borderRadius: 24, borderWidth: 1, borderColor: C.forestBorder, overflow: 'hidden' }}>
+          {([1, -1] as const).map(direction => {
+            const up = direction === 1;
+            const selected = report.my_price_vote === direction;
+            const color = up ? '#C2410C' : '#1D4ED8';
+            return <View key={direction} style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {!up && <Text accessibilityLiveRegion="polite" style={{ fontWeight: '700', minWidth: 30, textAlign: 'center' }}>
+                {report.confirmation_count - (report.dispute_count ?? 0)}
+              </Text>}
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={up ? 'Upvote accurate price' : 'Downvote inaccurate price'}
+                accessibilityHint={selected ? 'Tap to remove your vote' : 'Tap to select this vote'}
+                accessibilityState={{ selected, busy: confirmingId === report.id }}
+                disabled={confirmingId !== null || deletingId !== null}
+                onPress={() => void handleVote(report, direction)}
+                style={({ pressed }) => ({ width: 46, height: 44, alignItems: 'center', justifyContent: 'center',
+                  opacity: pressed ? 0.6 : 1, backgroundColor: selected ? color : 'transparent' })}>
+                <Ionicons name={up ? 'arrow-up' : 'arrow-down'} size={22} color={selected ? '#FFFFFF' : C.forestMuted} />
+              </Pressable>
+            </View>;
+          })}
+        </View>
     : undefined;
   return <>
     <FlatList style={styles.flex} data={!user && panel !== 'community' ? [] : data} keyExtractor={report => report.id}
@@ -148,7 +168,7 @@ export default function CommunityPricesScreen() {
         </View>
         <View style={styles.feedTabs}>{([{ value: 'community', label: 'Community' }, { value: 'pending', label: 'Confirm' }, { value: 'mine', label: 'My reports' }] as const).map(tab => <Pressable key={tab.value} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: panel === tab.value }} style={[styles.feedTab, panel === tab.value && styles.feedTabActive]} onPress={() => setPanel(tab.value)}><Text style={[styles.feedTabText, panel === tab.value && { color: C.forestDark }]}>{tab.label}</Text></Pressable>)}</View>
         {panel === 'community' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{RECENCY_OPTIONS.map(option => <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected: recency === option.value }} onPress={() => setRecency(option.value)} style={[styles.chip, recency === option.value && styles.chipActive]}><Text style={[styles.chipText, recency === option.value && styles.chipTextActive]}>{option.label}</Text></Pressable>)}</ScrollView> : null}
-        <Text style={styles.feedNote}>{panel === 'pending' ? 'Confirm only a price you personally observed.' : panel === 'mine' ? 'Track your contributions and their verification.' : `${VERIFY_CONFIRMATIONS_REQUIRED} independent confirmations · Current for up to 7 days or until a newer DOE week.`}</Text>
+        <Text style={styles.feedNote}>{panel === 'mine' ? 'Track your price reports.' : `↑ Accurate   ↓ Not accurate. Tap again to undo. A score of +${VERIFY_CONFIRMATIONS_REQUIRED} verifies a price. Three downvotes close the report.`}</Text>
         {loadError ? <View style={styles.notice}><Text style={styles.meta}>{loadError}</Text><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={styles.link}>Try again</Text></Pressable></View> : null}
       </>}
       ListEmptyComponent={!user && panel !== 'community' ? <AuthPrompt message="Sign in to report or confirm station prices." onSignIn={() => router.push('/login')} /> : busyFeeds[panel] ? <View style={styles.emptyLoading}><ActivityIndicator color={C.forest} /><Text style={styles.meta}>Loading prices…</Text></View> : loadError ? <EmptyState variant="canonical" title="Prices unavailable" message="Try refreshing to load this feed." /> : <EmptyState variant="canonical" title={panel === 'pending' ? 'All caught up' : panel === 'mine' ? 'Your first report starts here' : 'No reports for this period'} message={panel === 'pending' ? 'No current reports need confirmation.' : panel === 'mine' ? 'Choose a station on the map to share its pump price.' : 'Try another period or report a price.'} />}

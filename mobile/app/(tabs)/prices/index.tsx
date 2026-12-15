@@ -106,6 +106,7 @@ function buildStationPriceRows(
   const verifiedByStation = new Map(verified.map((row) => [row.station_id, row] as const));
   const pendingByName = new Map<string, PendingCommunityReport>();
   for (const report of pending) {
+    if (report.status === 'needs_review' || (report.dispute_count ?? 0) > 0) continue;
     if (report.fuel_type?.code && report.fuel_type.code !== fuelCode) continue;
     const name = report.station?.name;
     if (name && !pendingByName.has(name)) pendingByName.set(name, report);

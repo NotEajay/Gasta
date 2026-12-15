@@ -14,6 +14,7 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
 }) {
   const expired = isExpiredCommunityReport(report);
   const historical = report.status === 'verified' && isHistoricalCommunityReport(report);
+  const net = report.confirmation_count - (report.dispute_count ?? 0);
   const warning = !expired && (report.status === 'needs_review' || report.status === 'pending');
   const rejected = report.status === 'rejected';
   const label = expired && report.status !== 'verified' ? 'Expired' : report.status === 'verified' ? historical ? 'Verified · Historical' : 'Verified'
@@ -32,8 +33,8 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
       {report.fuel_type?.name ? <FuelTypeBadge fuelCode={report.fuel_type.code} label={report.fuel_type.name} /> : null}
       <View style={[styles.status, { backgroundColor: tint }]}><Ionicons name={report.status === 'verified' ? 'shield-checkmark-outline' : 'time-outline'} size={12} color={ink} /><Text style={[styles.statusText, { color: ink }]}>{label}</Text></View>
     </View>
-    <Text style={styles.meta}>{report.confirmation_count} {warning ? `/ ${VERIFY_CONFIRMATIONS_REQUIRED} confirmations` : `confirmation${report.confirmation_count === 1 ? '' : 's'}`} · {formatRelativeReportAge(report.created_at)}{historical ? ` · ${formatDate(report.created_at)}` : ''}</Text>
-    {warning ? <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, report.confirmation_count / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View> : null}
+    <Text style={styles.meta}>{report.confirmation_count} accurate · {report.dispute_count ?? 0} not accurate · {formatRelativeReportAge(report.created_at)}{historical ? ` · ${formatDate(report.created_at)}` : ''}</Text>
+    {warning ? <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, net / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View> : null}
     {report.station?.address ? <View style={styles.address}><Ionicons name="location-outline" size={13} color={C.forestMuted} /><Text style={[styles.meta, styles.copy]}>{report.station.address}</Text></View> : null}
     {expired ? <Text style={styles.meta}>Historical observation · no longer used for current prices.</Text> : report.expires_at ? <Text style={styles.meta}>Valid until {formatDate(report.expires_at)} · may end sooner with a newer DOE week.</Text> : null}
     {action}

@@ -69,6 +69,8 @@ export interface PendingCommunityReport {
   id: string;
   reported_price: number;
   confirmation_count: number;
+  dispute_count?: number;
+  my_price_vote?: number;
   status: string;
   created_at: string;
   /** Null until the report reaches `verified`; then set by the confirm RPC. */
@@ -392,7 +394,7 @@ export async function fetchPendingReports(
       `
       id,
       reported_price,
-      confirmation_count,
+      confirmation_count, dispute_count, my_price_vote,
       status,
       created_at,
       verified_at,
@@ -435,6 +437,8 @@ export async function fetchPendingReports(
     id: string;
     reported_price: number;
     confirmation_count: number;
+    dispute_count: number;
+    my_price_vote: number;
     status: string;
     created_at: string;
     verified_at: string | null;
@@ -467,6 +471,8 @@ export async function fetchPendingReports(
       id: row.id,
       reported_price: row.reported_price,
       confirmation_count: row.confirmation_count,
+      dispute_count: row.dispute_count ?? 0,
+      my_price_vote: row.my_price_vote ?? 0,
       status: row.status,
       created_at: row.created_at,
       verified_at: row.verified_at ?? null,
@@ -508,7 +514,7 @@ export async function fetchCommunityReports(
   const selectClause = `
       id,
       reported_price,
-      confirmation_count,
+      confirmation_count, dispute_count, my_price_vote,
       status,
       created_at,
       verified_at,
@@ -562,6 +568,8 @@ export async function fetchCommunityReports(
     id: string;
     reported_price: number;
     confirmation_count: number;
+    dispute_count: number;
+    my_price_vote: number;
     status: string;
     created_at: string;
     verified_at: string | null;
@@ -594,6 +602,8 @@ export async function fetchCommunityReports(
       id: row.id,
       reported_price: row.reported_price,
       confirmation_count: row.confirmation_count,
+      dispute_count: row.dispute_count ?? 0,
+      my_price_vote: row.my_price_vote ?? 0,
       status: row.status,
       created_at: row.created_at,
       verified_at: row.verified_at ?? null,
@@ -664,7 +674,7 @@ async function fetchPendingReportsFallback(
   let query = supabase
     .from('community_fuel_reports')
     .select(
-      'id, reported_price, confirmation_count, status, created_at, verified_at, expires_at:community_report_expires_at, notes, reported_by, station_id, fuel_type_id'
+      'id, reported_price, confirmation_count, dispute_count, my_price_vote, status, created_at, verified_at, expires_at:community_report_expires_at, notes, reported_by, station_id, fuel_type_id'
     )
     .in('status', ['pending', 'needs_review'])
     .gt('community_report_expires_at', new Date().toISOString())
@@ -676,7 +686,7 @@ async function fetchPendingReportsFallback(
 
   const { data: reports, error } = await query;
   if (error) throw error;
-  const rows = (reports ?? []) as unknown as Array<Pick<PendingCommunityReport, 'id' | 'reported_price' | 'confirmation_count' | 'status' | 'created_at' | 'verified_at' | 'expires_at' | 'notes' | 'reported_by'> & { station_id: string; fuel_type_id: string }>;
+  const rows = (reports ?? []) as unknown as Array<Pick<PendingCommunityReport, 'id' | 'reported_price' | 'confirmation_count' | 'dispute_count' | 'my_price_vote' | 'status' | 'created_at' | 'verified_at' | 'expires_at' | 'notes' | 'reported_by'> & { station_id: string; fuel_type_id: string }>;
   if (rows.length === 0) return [];
 
   const reportStationIds = [...new Set(rows.map((r) => r.station_id))];
@@ -735,6 +745,8 @@ async function fetchPendingReportsFallback(
     id: row.id,
     reported_price: row.reported_price,
     confirmation_count: row.confirmation_count,
+      dispute_count: row.dispute_count ?? 0,
+      my_price_vote: row.my_price_vote ?? 0,
     status: row.status,
     created_at: row.created_at,
     verified_at: row.verified_at ?? null,
@@ -779,6 +791,11 @@ export async function submitCommunityReport(input: {
   return data as string;
 }
 
+export async function setPriceVote(reportId: string, value: -1 | 0 | 1): Promise<void> {
+  const { error } = await supabase.rpc('set_price_vote', { p_report_id: reportId, p_vote: value });
+  if (error) throw error;
+}
+
 export async function confirmCommunityReport(reportId: string, observedPrice?: number): Promise<void> {
   const { error } = await supabase.rpc('confirm_community_fuel_report', {
     p_report_id: reportId,
@@ -798,7 +815,7 @@ export async function fetchMyCommunityReports(userId: string): Promise<PendingCo
       `
       id,
       reported_price,
-      confirmation_count,
+      confirmation_count, dispute_count, my_price_vote,
       status,
       created_at,
       verified_at,

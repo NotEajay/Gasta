@@ -7,7 +7,7 @@ test('community reports: actual migrated SQL, isolated database',async t=>{
  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated;`);
- for(const name of ['20240812000000_initial_schema.sql','20240812000001_seed_reference_data.sql','20240812000005_community_fuel_stations.sql','20240812000029_region_scoped_stations.sql','20260928000000_delete_community_fuel_report.sql','20261008000000_community_reports_historical_read.sql','20261009000002_official_station_directory.sql','20261111000001_multi_brand_station_identity.sql','20261201000001_community_report_expiry.sql','20261201000003_google_report_station_identity.sql','20261211000001_community_review.sql'])await db.exec(fs.readFileSync(root+name,'utf8'));
+ for(const name of ['20240812000000_initial_schema.sql','20240812000001_seed_reference_data.sql','20240812000005_community_fuel_stations.sql','20240812000029_region_scoped_stations.sql','20260928000000_delete_community_fuel_report.sql','20261008000000_community_reports_historical_read.sql','20261009000002_official_station_directory.sql','20261111000001_multi_brand_station_identity.sql','20261201000001_community_report_expiry.sql','20261201000003_google_report_station_identity.sql','20261211000001_community_review.sql','20261214000001_price_disputes.sql'])await db.exec(fs.readFileSync(root+name,'utf8'));
  await db.exec(`grant select on public.fuel_prices,public.fuel_price_bulletins,public.community_fuel_reports,public.community_fuel_report_confirmations,public.fuel_stations,public.regions,public.fuel_types,public.oil_companies to authenticated;
  insert into auth.users(id) values('${id(1)}'),('${id(2)}'),('${id(3)}'),('${id(4)}');
  insert into public.oil_companies(id,name,slug) values('${id(10)}','Audit Oil','audit-oil');`);
@@ -95,6 +95,50 @@ test('community reports: actual migrated SQL, isolated database',async t=>{
   // Verified view carries Place ID for an exact map join on subsequent visits.
   await db.query("insert into public.community_fuel_reports(station_id,fuel_type_id,reported_price,reported_by,status,verified_at) values($1,$2,65,$3,'verified',now())",[first,fuel,id(1)]);
   assert.equal((await db.query('select google_place_id from public.fresh_verified_community_prices where station_id=$1',[first])).rows[0].google_place_id,'ChIJ-audit-A');
+ });
+ await t.test('dispute a verified price, replace a mistaken vote and reject at three',async()=>{
+  const x=(await as(1,()=>submit(65))).rows[0].id;
+  const vote=()=>db.query('select public.dispute_community_price($1)',[x]);
+  const state=async()=> (await db.query('select status,confirmation_count,dispute_count from public.community_fuel_reports where id=$1',[x])).rows[0];
+  await as(1,()=>assert.rejects(vote,/Authors/));
+  for(const n of [2,3,4]) await as(n,()=>confirm(x,65));
+  assert.equal((await state()).status,'verified');
+  await as(2,vote);
+  assert.deepEqual(await state(),{status:'needs_review',confirmation_count:2,dispute_count:1});
+  assert.equal((await db.query('select * from public.fresh_verified_community_prices where report_id=$1',[x])).rows.length,0);
+  await as(2,()=>assert.rejects(vote,/duplicate/));
+  await as(2,()=>assert.rejects(()=>confirm(x,65),/already disputed/));
+  await as(3,vote); await as(4,vote);
+  assert.equal((await state()).status,'rejected');
+ });
+ await t.test('one dispute requires four confirmations and expired prices cannot receive votes',async()=>{
+  await db.query('insert into auth.users(id) values ($1), ($2)',[id(5),id(6)]);
+  const x=(await as(1,()=>submit(67))).rows[0].id;
+  const vote=()=>db.query('select public.dispute_community_price($1)',[x]);
+  await as(2,vote);
+  for(const n of [3,4,5]) await as(n,()=>confirm(x,67));
+  const state=async()=> (await db.query('select status from public.community_fuel_reports where id=$1',[x])).rows[0].status;
+  assert.equal(await state(),'needs_review');
+  await as(6,()=>confirm(x,67));
+  assert.equal(await state(),'verified');
+  await db.query("update public.community_fuel_reports set created_at=now()-interval '8 days' where id=$1",[x]);
+  await as(3,()=>assert.rejects(vote,/expired/));
+ });
+ await t.test('arrow voting supports switching, undo and re-verification', async()=>{
+  const x=(await as(1,()=>submit(70))).rows[0].id;
+  const vote=(n,v)=>as(n,()=>db.query('select public.set_price_vote($1,$2)',[x,v]));
+  const state=n=>as(n,async()=> (await db.query('select status,confirmation_count-dispute_count as score, public.my_price_vote(r) as mine from public.community_fuel_reports r where id=$1',[x])).rows[0]);
+  await assert.rejects(vote(1,1),/Authors/);
+  await assert.rejects(vote(2,2),/Invalid vote/);
+  await vote(2,1);await vote(2,1);assert.equal((await state(3)).mine,0);
+  assert.equal((await state(2)).score,1);
+  await vote(2,-1);assert.equal((await state(2)).score,-1);
+  await vote(2,0);assert.equal((await state(2)).mine,0);
+  await vote(2,-1);await vote(2,1);await vote(3,1);await vote(4,1);
+  assert.equal((await state(2)).status,'verified');
+  await vote(2,0);assert.equal((await state(3)).status,'needs_review');
+  await vote(2,1);await vote(5,-1);await vote(5,0);
+  assert.equal((await state(5)).status,'verified');
  });
  await t.test('unauthenticated submission rejected',()=>as(null,()=>assert.rejects(()=>submit(65),/Not authenticated/)));
  }finally{await db.close()}

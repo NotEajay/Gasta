@@ -642,6 +642,7 @@ export interface Database {
           reported_by: string;
           status: string;
           confirmation_count: number;
+          dispute_count: number;
           notes: string | null;
           verified_at: string | null;
           created_at: string;
@@ -655,6 +656,7 @@ export interface Database {
           reported_by: string;
           status?: string;
           confirmation_count?: number;
+          dispute_count?: number;
           notes?: string | null;
           verified_at?: string | null;
           created_at?: string;
@@ -668,6 +670,7 @@ export interface Database {
           reported_by?: string;
           status?: string;
           confirmation_count?: number;
+          dispute_count?: number;
           notes?: string | null;
           verified_at?: string | null;
           created_at?: string;
@@ -744,6 +747,14 @@ export interface Database {
           p_notes?: string | null;
         };
         Returns: string;
+      };
+      set_price_vote: {
+        Args: { p_report_id: string; p_vote: number };
+        Returns: undefined;
+      };
+      dispute_community_price: {
+        Args: { p_report_id: string };
+        Returns: undefined;
       };
       confirm_community_fuel_report: {
         Args: {
