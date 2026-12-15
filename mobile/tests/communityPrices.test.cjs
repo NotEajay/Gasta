@@ -75,3 +75,11 @@ for(const [status,historical,label] of [['verified',false,'Verified'],['verified
  await h.flush({report:{status,confirmation_count:2,reported_price:70,station:{name:'Real station'},fuel_type:{name:'RON 91'}},awaiting:true});
  assert(text(h.tree).includes(label));assert(text(h.tree).includes('₱70.00'));assert(find(h.tree,n=>n.props?.label==='RON 91')); assert(!text(h.tree).includes('Unknown address'));
 });
+
+test('vote controls identify accuracy and have an accessible net score',async()=>{
+ const env=screen();await env.h.flush({});button(env.h,'Confirm').props.onPress();await env.h.flush();
+ assert(text(arrow(env.h,true)).includes('Accurate'));assert(text(arrow(env.h,false)).includes('Not accurate'));
+ arrow(env.h,true).props.onPress();await env.h.flush();
+ assert.equal(arrow(env.h,true).props.accessibilityState.selected,true);
+ assert(find(env.h.tree,n=>n.props?.accessibilityLabel==='Vote score 1'));
+});

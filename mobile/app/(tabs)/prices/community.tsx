@@ -130,24 +130,35 @@ export default function CommunityPricesScreen() {
     : user && report.reported_by !== user.id && !isExpiredCommunityReport(report, clock)
       && ['pending', 'needs_review', 'verified'].includes(report.status)
       ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center',
-          borderRadius: 24, borderWidth: 1, borderColor: C.forestBorder, overflow: 'hidden' }}>
+          backgroundColor: C.cream, borderRadius: 14, borderWidth: 1, borderColor: C.glassBorderSubtle, padding: 3 }}>
           {([1, -1] as const).map(direction => {
             const up = direction === 1;
             const selected = report.my_price_vote === direction;
-            const color = up ? '#C2410C' : '#1D4ED8';
+            const color = up ? '#9A3412' : '#1D4ED8';
+            const tint = up ? '#FFEDD5' : '#DBEAFE';
+            const score = report.confirmation_count - (report.dispute_count ?? 0);
             return <View key={direction} style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {!up && <Text accessibilityLiveRegion="polite" style={{ fontWeight: '700', minWidth: 30, textAlign: 'center' }}>
-                {report.confirmation_count - (report.dispute_count ?? 0)}
-              </Text>}
+              {!up && <View style={{ minWidth: 43, paddingHorizontal: 5, alignItems: 'center' }}>
+                <Text accessibilityLiveRegion="polite" accessibilityLabel={`Vote score ${score}`}
+                  style={{ color: C.forestDark, fontSize: 17, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+                  {score > 0 ? `+${score}` : score}
+                </Text>
+                <Text style={{ color: C.forestMuted, fontSize: 10 }}>Score</Text>
+              </View>}
               <Pressable accessibilityRole="button"
                 accessibilityLabel={up ? 'Upvote accurate price' : 'Downvote inaccurate price'}
                 accessibilityHint={selected ? 'Tap to remove your vote' : 'Tap to select this vote'}
                 accessibilityState={{ selected, busy: confirmingId === report.id }}
                 disabled={confirmingId !== null || deletingId !== null}
                 onPress={() => void handleVote(report, direction)}
-                style={({ pressed }) => ({ width: 46, height: 44, alignItems: 'center', justifyContent: 'center',
-                  opacity: pressed ? 0.6 : 1, backgroundColor: selected ? color : 'transparent' })}>
-                <Ionicons name={up ? 'arrow-up' : 'arrow-down'} size={22} color={selected ? '#FFFFFF' : C.forestMuted} />
+                style={({ pressed }) => ({ minWidth: 66, minHeight: 48, paddingHorizontal: 6, borderRadius: 10,
+                  alignItems: 'center', justifyContent: 'center', gap: 2,
+                  opacity: pressed || confirmingId === report.id ? 0.65 : 1,
+                  backgroundColor: selected ? tint : 'transparent' })}>
+                <Ionicons name={up ? 'arrow-up' : 'arrow-down'} size={20} color={selected ? color : C.forestMuted} />
+                <Text style={{ color: selected ? color : C.forestMuted, fontSize: 10, lineHeight: 14, fontWeight: selected ? '700' : '500' }}>
+                  {up ? 'Accurate' : 'Not accurate'}
+                </Text>
               </Pressable>
             </View>;
           })}
@@ -168,7 +179,7 @@ export default function CommunityPricesScreen() {
         </View>
         <View style={styles.feedTabs}>{([{ value: 'community', label: 'Community' }, { value: 'pending', label: 'Confirm' }, { value: 'mine', label: 'My reports' }] as const).map(tab => <Pressable key={tab.value} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: panel === tab.value }} style={[styles.feedTab, panel === tab.value && styles.feedTabActive]} onPress={() => setPanel(tab.value)}><Text style={[styles.feedTabText, panel === tab.value && { color: C.forestDark }]}>{tab.label}</Text></Pressable>)}</View>
         {panel === 'community' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{RECENCY_OPTIONS.map(option => <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected: recency === option.value }} onPress={() => setRecency(option.value)} style={[styles.chip, recency === option.value && styles.chipActive]}><Text style={[styles.chipText, recency === option.value && styles.chipTextActive]}>{option.label}</Text></Pressable>)}</ScrollView> : null}
-        <Text style={styles.feedNote}>{panel === 'mine' ? 'Track your price reports.' : `↑ Accurate   ↓ Not accurate. Tap again to undo. A score of +${VERIFY_CONFIRMATIONS_REQUIRED} verifies a price. Three downvotes close the report.`}</Text>
+        <Text style={styles.feedNote}>{panel === 'mine' ? 'Track your price reports.' : `Upvote accurate prices. Downvote inaccurate prices. Tap again to undo. A score of +${VERIFY_CONFIRMATIONS_REQUIRED} verifies a price. Three downvotes close the report.`}</Text>
         {loadError ? <View style={styles.notice}><Text style={styles.meta}>{loadError}</Text><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={styles.link}>Try again</Text></Pressable></View> : null}
       </>}
       ListEmptyComponent={!user && panel !== 'community' ? <AuthPrompt message="Sign in to report or confirm station prices." onSignIn={() => router.push('/login')} /> : busyFeeds[panel] ? <View style={styles.emptyLoading}><ActivityIndicator color={C.forest} /><Text style={styles.meta}>Loading prices…</Text></View> : loadError ? <EmptyState variant="canonical" title="Prices unavailable" message="Try refreshing to load this feed." /> : <EmptyState variant="canonical" title={panel === 'pending' ? 'All caught up' : panel === 'mine' ? 'Your first report starts here' : 'No reports for this period'} message={panel === 'pending' ? 'No current reports need confirmation.' : panel === 'mine' ? 'Choose a station on the map to share its pump price.' : 'Try another period or report a price.'} />}
