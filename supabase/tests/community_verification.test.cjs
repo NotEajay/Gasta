@@ -140,6 +140,56 @@ test('community reports: actual migrated SQL, isolated database',async t=>{
   await vote(2,1);await vote(5,-1);await vote(5,0);
   assert.equal((await state(5)).status,'verified');
  });
+ // Exercise upgrade from the previous voting rules, including existing records.
+ await db.exec(fs.readFileSync(root+'20261215000001_net_price_votes.sql','utf8'));
+ await t.test('5-5 remains open, 8-5 verifies without another report and 5-8 rejects',async()=>{
+  for(let n=200;n<=214;n++) await db.query('insert into auth.users(id) values ($1)',[id(n)]);
+  for(const dir of [1,-1]){
+   const price=dir===1?85:95;
+   const x=(await as(1,()=>submit(price))).rows[0].id;
+   const vote=(n,v)=>as(n,()=>db.query('select public.set_price_vote($1,$2)',[x,v]));
+   const status=async()=> (await db.query('select status from public.community_fuel_reports where id=$1',[x])).rows[0].status;
+   for(let n=200;n<203;n++) await vote(n,1);
+   assert.equal(await status(),'verified');
+   assert.equal((await db.query('select * from public.fresh_verified_community_prices where report_id=$1',[x])).rows.length,1);
+   await vote(202,0);
+   assert.notEqual(await status(),'verified');
+   for(let n=202;n<205;n++) await vote(n,1);
+   for(let n=205;n<207;n++) await vote(n,-1);
+   assert.equal(await status(),'verified');
+   for(let n=207;n<210;n++) await vote(n,-1);
+   assert.equal(await status(),'needs_review');
+   assert.equal((await db.query('select * from public.fresh_verified_community_prices where report_id=$1',[x])).rows.length,0);
+   for(let n=210;n<213;n++) await vote(n,dir);
+   assert.equal(await status(),dir===1?'verified':'rejected');
+  }
+ });
+ await db.exec(fs.readFileSync(root+'20261215000002_screen_price_votes.sql','utf8'));
+ const cast=(n,x,v=1)=>as(n,()=>db.query('select public.set_price_vote($1,$2)',[x,v]));
+ const tally=async x=>(await db.query('select confirmation_count,held_upvotes,status from public.community_fuel_reports where id=$1',[x])).rows[0];
+ const make=async n=>(await as(n,()=>submit(77))).rows[0].id;
+ await t.test('five rapid votes are excluded and undo cannot launder them',async()=>{
+  const x=await make(214);
+  for(let n=200;n<205;n++)await cast(n,x);
+  assert.deepEqual(await tally(x),{confirmation_count:0,held_upvotes:5,status:'needs_review'});
+  await cast(200,x,0);await cast(200,x);
+  assert.equal((await tally(x)).held_upvotes,5);
+  await as(200,()=>assert.rejects(()=>db.query('select * from public.community_vote_holds'),/permission denied/));
+  await db.query("update public.community_fuel_report_confirmations set created_at=now()-interval '3 minutes' where report_id=$1",[x]);
+  for(let n=205;n<208;n++)await cast(n,x);
+  assert.equal((await tally(x)).status,'verified');
+  await cast(207,x,0);assert.equal((await tally(x)).status,'needs_review');
+ });
+ await t.test('same trio across five consecutive reports',async()=>{
+  let x;
+  for(let i=0;i<5;i++){x=await make(213);for(let n=200;n<203;n++)await cast(n,x);}
+  assert.equal((await tally(x)).held_upvotes,3);
+ });
+ await t.test('three reciprocal votes each way',async()=>{
+  for(let i=0;i<3;i++)await cast(210,await make(211));
+  let x;for(let i=0;i<3;i++){x=await make(210);await cast(211,x);}
+  assert.equal((await tally(x)).held_upvotes,1);
+ });
  await t.test('unauthenticated submission rejected',()=>as(null,()=>assert.rejects(()=>submit(65),/Not authenticated/)));
  }finally{await db.close()}
 });

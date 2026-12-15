@@ -20,6 +20,8 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
   const warning = !expired && (report.status === 'needs_review' || report.status === 'pending');
   const rejected = report.status === 'rejected';
   const label = expired && report.status !== 'verified' ? 'Expired' : report.status === 'verified' ? historical ? 'Verified · Historical' : 'Verified'
+    : warning && (report.held_upvotes ?? 0) > 0 ? 'Flagged'
+    : warning && net === 0 && report.confirmation_count > 0 ? 'Disputed'
     : report.status === 'needs_review' ? 'Needs review' : rejected ? 'Rejected'
     : awaiting ? 'Needs confirmation' : 'Pending';
   const tint = rejected ? palette.dangerSoft : warning ? colors.warningSoft : (historical || expired) ? C.creamDark : colors.successSoft;
@@ -50,6 +52,7 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
       <Text style={[styles.meta, styles.copy]}>{report.station.address}</Text>
     </View> : null}
     {expired ? <Text style={styles.meta}>Historical observation · no longer used for current prices.</Text> : report.expires_at ? <Text style={styles.meta}>Valid until {formatDate(report.expires_at)} · may end sooner with a newer DOE week.</Text> : null}
+    {(report.held_upvotes ?? 0) > 0 ? <Text style={styles.meta}>Voting pattern detected. Excluded upvotes: {report.held_upvotes}. Only eligible votes count toward the score.</Text> : null}
     <View style={styles.footer}>
       {action}
       <View style={styles.voteDetails}>
@@ -59,7 +62,7 @@ export default function CommunityReportCard({ report, own = false, awaiting = fa
         </View>
         {warning ? <View style={styles.progressRow}>
           <View style={styles.track}><View style={[styles.progress, { width: `${Math.min(100, Math.max(0, net / VERIFY_CONFIRMATIONS_REQUIRED * 100))}%` }]} /></View>
-          <Text style={styles.age}>{net}/{VERIFY_CONFIRMATIONS_REQUIRED} to verify</Text>
+          <Text style={styles.age}>{`Score ${net} · target +${VERIFY_CONFIRMATIONS_REQUIRED}`}</Text>
         </View> : null}
       </View>
     </View>

@@ -65,14 +65,14 @@ for(const platform of ['ios','android'])test(`${platform} general report opens t
  const context=find(h.tree,n=>n.props&&'context' in n.props).props.context;
  assert.equal(context.region,'SOUTH_LUZON');assert.equal(context.source,'community-general');assert.equal(context.slug,'seaoil');
 });
-for(const [status,historical,label] of [['verified',false,'Verified'],['verified',true,'Verified · Historical'],['needs_review',false,'Needs review'],['rejected',false,'Rejected'],['pending',false,'Needs confirmation']])test(`card displays ${label} without inventing address`,async()=>{
+for(const [status,historical,label,up=2,down=0,held=0] of [['verified',false,'Verified'],['verified',true,'Verified · Historical'],['needs_review',false,'Needs review'],['rejected',false,'Rejected'],['pending',false,'Needs confirmation'],['needs_review',false,'Disputed',5,5],['needs_review',false,'Flagged',0,0,5]])test(`card displays ${label} without inventing address`,async()=>{
  const h=harness(path.resolve(__dirname,'../components/CommunityReportCard.tsx'),{...theme,
  '@/constants/Theme':{GasTaColors:{},colors:{},palette:{},radii:{},spacing:{}},
  '@/constants/communityReports':{VERIFY_CONFIRMATIONS_REQUIRED:3},
  '@/lib/format':{formatCurrency:()=> '₱70.00',formatRelativeReportAge:()=> '2h ago',formatDate:()=> 'Oct 9'},
  '@/lib/services/communityReports':{isExpiredCommunityReport:()=>false,isHistoricalCommunityReport:()=>historical},
  });
- await h.flush({report:{status,confirmation_count:2,reported_price:70,station:{name:'Real station'},fuel_type:{name:'RON 91'}},awaiting:true});
+ await h.flush({report:{status,confirmation_count:up,dispute_count:down,held_upvotes:held,reported_price:70,station:{name:'Real station'},fuel_type:{name:'RON 91'}},awaiting:true});
  assert(text(h.tree).includes(label));assert(text(h.tree).includes('₱70.00'));assert(find(h.tree,n=>n.props?.label==='RON 91')); assert(!text(h.tree).includes('Unknown address'));
 });
 
